@@ -1,0 +1,464 @@
+import { getTodayAgenda } from "../agent/agenda-service.js";
+import { confirmPlan } from "../agent/executor.js";
+import {
+  getLifecycleStatusByRequestId,
+  recordFeedback,
+  selectPlan,
+  trackTripEvent,
+} from "../agent/lifecycle-service.js";
+import { getCurrentConversation, getLatestLifecycleAggregate } from "../agent/plan-store.js";
+import {
+  formatAgendaPresentation,
+  formatChatHelp,
+  formatClarificationQuestion,
+  formatExecutionPresentation,
+  formatLifecyclePresentation,
+  formatNoActiveConversation,
+  formatPlanPresentation,
+  formatSelectionAcknowledgement,
+} from "../cli/presenters.js";
+import { type TripEventType } from "../domain/lifecycle.js";
+import { getAuthorizedCoarseLocation } from "../agent/ip-geolocation-service.js";
+import { generatePlans } from "../agent/planner.js";
+import { parseIntent } from "../tools/parse-intent.js";
+import {
+  clearPendingClarification,
+  type ChatSessionState,
+  markConfirmed,
+  markInTrip,
+  resetChatSession,
+  setActivePlan,
+  setPendingClarification,
+  setPresentedPlans,
+} from "./session.js";
+
+export type ChatReply = {
+  text: string;
+  shouldExit?: boolean;
+};
+
+function normalizeText(input: string): string {
+  return input.trim();
+}
+
+function isHelpCommand(input: string): boolean {
+  return /^(help|h|帮助|)$/iu.test(normalizeText(input));
+}
+
+function isExitCommand(input: string): boolean {
+  return /^(exit|quit|bye|退出)$/iu.test(normalizeText(input));
+}
+
+function isRestartCommand(input: string): boolean {
+  return /^(restart|reset|重新开始|重置)$/iu.test(normalizeText(input));
+}
+
+function isStatusCommand(input: string): boolean {
+  return /(status|现在状态|状态怎么样|当前状态|进展|怎么样了)/iu.test(input);
+}
+
+function isAgendaCommand(input: string): boolean {
+  return /(我今天有什么安排|我今天的安排|今天有什么安排|今天安排|今天日程)/iu.test(input);
+}
+
+function parseSelectionOrdinal(input: string): number | undefined {
+  if (/(备选|第二个|第2个|选2|option\s*2)/iu.test(input)) {
+    return 2;
+  }
+
+  if (/(推荐|第一个|第1个|选1|option\s*1|第一条)/iu.test(input)) {
+    return 1;
+  }
+
+  const match = input.match(/(?:选|choose|option)\s*([12])/iu);
+  if (match) {
+    return Number(match[1]);
+  }
+
+  return undefined;
+}
+
+function parseAddOns(input: string): Array<"cake" | "flowers" | "balloons" | "gift"> {
+  const lower = input.toLowerCase();
+  const addOns: Array<"cake" | "flowers" | "balloons" | "gift"> = [];
+
+  if (/(cake|蛋糕)/u.test(lower)) {
+    addOns.push("cake");
+  }
+
+  if (/(flowers|flower|鲜花)/u.test(lower)) {
+    addOns.push("flowers");
+  }
+
+  if (/(balloons|balloon|气球)/u.test(lower)) {
+    addOns.push("balloons");
+  }
+
+  if (/(gift|礼物)/u.test(lower)) {
+    addOns.push("gift");
+  }
+
+  return Array.from(new Set(addOns));
+}
+
+function isConfirmCommand(input: string): boolean {
+  return /(确认|confirm|book it|安排吧|就这个|定这个)/iu.test(input);
+}
+
+function parseTripEvent(input: string): TripEventType | undefined {
+  if (/(取消|cancel)/iu.test(input)) {
+    return "cancelled";
+  }
+
+  if (/(完成了|结束了|completed|complete|玩完了)/iu.test(input)) {
+    return "completed";
+  }
+
+  if (/(开始吃饭|开饭|入座|meal started)/iu.test(input)) {
+    return "meal_started";
+  }
+
+  if (/(开始活动|开始玩|activity started)/iu.test(input)) {
+    return "activity_started";
+  }
+
+  if (/(到了|到达|arrived|到店)/iu.test(input)) {
+    return "arrived";
+  }
+
+  if (/(出发了|出发|departed|上路)/iu.test(input)) {
+    return "departed";
+  }
+
+  if (/(有问题|出问题|异常|issue)/iu.test(input)) {
+    return "issue_reported";
+  }
+
+  return undefined;
+}
+
+function parseFeedbackRating(input: string): number | undefined {
+  const directMatch = input.match(/(?:评分|打分|这次|反馈|rate|rating)\D*([1-5])(?:\s*\/\s*5|分)?/iu);
+  if (directMatch) {
+    return Number(directMatch[1]);
+  }
+
+  const shortMatch = normalizeText(input).match(/^([1-5])\s*分$/u);
+  if (shortMatch) {
+    return Number(shortMatch[1]);
+  }
+
+  return undefined;
+}
+
+function resolveBudgetFit(input: string): "under" | "good" | "over" | undefined {
+  if (/(太贵|偏贵|超预算)/u.test(input)) {
+    return "over";
+  }
+
+  if (/(便宜|省钱)/u.test(input)) {
+    return "under";
+  }
+
+  if (/(预算合适|价格合适|刚好)/u.test(input)) {
+    return "good";
+  }
+
+  return undefined;
+}
+
+function resolvePacingFit(input: string): "too_short" | "good" | "too_long" | undefined {
+  if (/(太赶|太短|节奏太快)/u.test(input)) {
+    return "too_short";
+  }
+
+  if (/(太久|太长|拖沓)/u.test(input)) {
+    return "too_long";
+  }
+
+  if (/(节奏不错|节奏合适)/u.test(input)) {
+    return "good";
+  }
+
+  return undefined;
+}
+
+function resolveSimpleFit(input: string, goodPatterns: RegExp, badPatterns: RegExp): "good" | "bad" | undefined {
+  if (badPatterns.test(input)) {
+    return "bad";
+  }
+
+  if (goodPatterns.test(input)) {
+    return "good";
+  }
+
+  return undefined;
+}
+
+function buildFeedbackSignals(input: string): string[] {
+  const signals: string[] = [];
+
+  if (/(排队|队太长)/u.test(input)) {
+    signals.push("queue_too_long");
+  }
+
+  if (/(安静|氛围好)/u.test(input)) {
+    signals.push("prefer_quiet_dinner");
+  }
+
+  return signals;
+}
+
+function resolveActiveRequestId(session: ChatSessionState): string | undefined {
+  return session.activeRequestId ?? getCurrentConversation()?.requestId ?? getLatestLifecycleAggregate()?.requestId;
+}
+
+function mergeClarificationInput(session: ChatSessionState, input: string): string {
+  if (!session.pendingClarification) {
+    return input;
+  }
+
+  return `${session.pendingClarification.originalUserInput}\n补充上下文：${input}`;
+}
+
+function hydrateSessionFromAggregate(session: ChatSessionState, requestId: string) {
+  const aggregate = getLifecycleStatusByRequestId(requestId);
+  session.activeRequestId = aggregate.requestId;
+  session.activePlanId = aggregate.confirmedPlanId ?? aggregate.selectedPlanId;
+  return aggregate;
+}
+
+function isNearbyIntent(input: string): boolean {
+  return /(附近|就近|周边|离我近|离这近|around here|nearby|close to me)/iu.test(input);
+}
+
+function isConsentGranted(input: string): boolean {
+  return /^(允许|同意|可以|好|yes|yep|ok|好的)$/iu.test(input.trim());
+}
+
+function isConsentDenied(input: string): boolean {
+  return /^(拒绝|不允许|不要|不用|no|nope)$/iu.test(input.trim());
+}
+
+async function replyWithPlansOrClarification(intent: Awaited<ReturnType<typeof parseIntent>>, session: ChatSessionState): Promise<ChatReply> {
+  if (intent.needsReview && intent.clarification) {
+    setPendingClarification(session, {
+      originalUserInput: intent.request.rawText,
+      lastQuestion: intent.clarification.question,
+      missingFields: intent.clarification.missingFields,
+      turnCount: (session.pendingClarification?.turnCount ?? 0) + 1,
+      resumeMode: session.mode === "clarifying" ? session.pendingClarification?.resumeMode ?? "idle" : session.mode,
+      kind: "missing_info",
+    });
+    return { text: formatClarificationQuestion(intent.clarification.question, intent.clarification.missingFields) };
+  }
+
+  clearPendingClarification(session);
+  const plans = await generatePlans(intent);
+  setPresentedPlans(session, intent.request.requestId, plans.map((plan) => plan.planId));
+  return { text: formatPlanPresentation(intent, plans) };
+}
+
+export async function handleChatTurn(input: string, session: ChatSessionState): Promise<ChatReply> {
+  const trimmed = normalizeText(input);
+
+  if (!trimmed) {
+    return {
+      text: "我在，直接输入你的出游需求，或者说 help 查看可用操作。",
+    };
+  }
+
+  if (isHelpCommand(trimmed)) {
+    return { text: formatChatHelp() };
+  }
+
+  if (isExitCommand(trimmed)) {
+    return { text: "已退出 outing-agent 对话模式。", shouldExit: true };
+  }
+
+  if (isRestartCommand(trimmed)) {
+    resetChatSession(session);
+    return { text: "已清空当前会话。直接输入新的出游需求即可开始。" };
+  }
+
+  if (isStatusCommand(trimmed)) {
+    const requestId = resolveActiveRequestId(session);
+    if (!requestId) {
+      return { text: formatNoActiveConversation() };
+    }
+
+    const aggregate = hydrateSessionFromAggregate(session, requestId);
+    return { text: formatLifecyclePresentation(aggregate) };
+  }
+
+  if (isAgendaCommand(trimmed)) {
+    const agenda = await getTodayAgenda();
+    return { text: formatAgendaPresentation(agenda) };
+  }
+
+  const selectionOrdinal = parseSelectionOrdinal(trimmed);
+  if (selectionOrdinal) {
+    const candidateIds = session.lastPresentedPlanIds.length > 0
+      ? session.lastPresentedPlanIds
+      : resolveActiveRequestId(session)
+        ? hydrateSessionFromAggregate(session, resolveActiveRequestId(session)!).plans.map((plan) => plan.planId)
+        : [];
+
+    const planId = candidateIds[selectionOrdinal - 1];
+    if (!planId) {
+      return { text: "当前没有可选方案。请先输入一个新的出游需求生成方案。" };
+    }
+
+    const aggregate = selectPlan(planId);
+    const plan = aggregate.plans.find((candidate) => candidate.planId === planId);
+    if (!plan) {
+      throw new Error(`Plan ${planId} not found.`);
+    }
+
+    session.activeRequestId = aggregate.requestId;
+    setActivePlan(session, planId);
+    return { text: formatSelectionAcknowledgement(plan, selectionOrdinal) };
+  }
+
+  if (isConfirmCommand(trimmed)) {
+    let planId = session.activePlanId;
+    if (!planId) {
+      planId = session.lastPresentedPlanIds[0];
+    }
+
+    if (!planId) {
+      const requestId = resolveActiveRequestId(session);
+      if (requestId) {
+        const aggregate = hydrateSessionFromAggregate(session, requestId);
+        planId = aggregate.selectedPlanId ?? aggregate.confirmedPlanId ?? aggregate.plans[0]?.planId;
+      }
+    }
+
+    if (!planId) {
+      return { text: "当前没有可确认的方案。请先输入一个新的出游需求，或先说“选第一个”。" };
+    }
+
+    if (!session.activePlanId) {
+      setActivePlan(session, planId);
+    }
+
+    const summary = await confirmPlan(planId, parseAddOns(trimmed));
+    markConfirmed(session);
+    return { text: formatExecutionPresentation(summary) };
+  }
+
+  const eventType = parseTripEvent(trimmed);
+  if (eventType) {
+    const requestId = resolveActiveRequestId(session);
+    if (!requestId) {
+      return { text: formatNoActiveConversation() };
+    }
+
+    const aggregate = trackTripEvent(requestId, eventType, trimmed);
+    if (["departed", "arrived", "activity_started", "meal_started"].includes(eventType)) {
+      markInTrip(session);
+    }
+
+    return { text: formatLifecyclePresentation(aggregate) };
+  }
+
+  const rating = parseFeedbackRating(trimmed);
+  if (rating) {
+    const requestId = resolveActiveRequestId(session);
+    if (!requestId) {
+      return { text: formatNoActiveConversation() };
+    }
+
+    const result = recordFeedback(requestId, {
+      requestId,
+      planId: session.activePlanId,
+      overallRating: rating,
+      wouldReuse: /(还会再来|还会用|会复用|would reuse)/iu.test(trimmed),
+      liked: /(喜欢|不错|满意|挺好)/u.test(trimmed) ? [trimmed] : [],
+      disliked: /(不喜欢|一般|太贵|排队|太吵)/u.test(trimmed) ? [trimmed] : [],
+      stepFeedback: [],
+      budgetFit: resolveBudgetFit(trimmed),
+      pacingFit: resolvePacingFit(trimmed),
+      weatherFit: resolveSimpleFit(trimmed, /(天气合适|天气不错)/u, /(天气不好|天气不合适)/u),
+      mobilityFit: resolveSimpleFit(trimmed, /(方便|无障碍|推车方便)/u, /(不方便|不友好)/u),
+      addOnFeedback: [],
+      freeformNotes: trimmed,
+      normalizedSignals: buildFeedbackSignals(trimmed),
+    });
+
+    return { text: formatLifecyclePresentation(result) };
+  }
+
+  if (session.pendingClarification?.kind === "location_consent") {
+    if (isConsentGranted(trimmed)) {
+      const originalUserInput = session.pendingClarification.originalUserInput;
+      clearPendingClarification(session);
+      session.locationConsentState = "granted";
+
+      const coarseLocation = await getAuthorizedCoarseLocation();
+      if (!coarseLocation) {
+        setPendingClarification(session, {
+          originalUserInput,
+          lastQuestion: "我没有拿到粗定位，你直接发一个地点名就行，比如“北京海淀”或“望京”。",
+          missingFields: ["location"],
+          turnCount: 1,
+          resumeMode: "idle",
+          kind: "missing_info",
+        });
+        return {
+          text: formatClarificationQuestion(
+            "我没有拿到粗定位，你直接发一个地点名就行，比如“北京海淀”或“望京”。",
+            ["location"],
+          ),
+        };
+      }
+
+      session.authorizedDeviceLocation = coarseLocation;
+      const intent = await parseIntent(originalUserInput, {
+        authorizedDeviceLocation: coarseLocation,
+      });
+      return replyWithPlansOrClarification(intent, session);
+    }
+
+    if (isConsentDenied(trimmed)) {
+      const originalUserInput = session.pendingClarification.originalUserInput;
+      clearPendingClarification(session);
+      session.locationConsentState = "denied";
+      setPendingClarification(session, {
+        originalUserInput,
+        lastQuestion: "你发一个地点名就行，比如“北京海淀”或“国贸”。",
+        missingFields: ["location"],
+        turnCount: 1,
+        resumeMode: "idle",
+        kind: "missing_info",
+      });
+      return {
+        text: formatClarificationQuestion("你发一个地点名就行，比如“北京海淀”或“国贸”。", ["location"]),
+      };
+    }
+  }
+
+  const mergedInput = mergeClarificationInput(session, trimmed);
+  const intent = await parseIntent(mergedInput, {
+    authorizedDeviceLocation: session.authorizedDeviceLocation,
+  });
+  const needsLocation = intent.needsReview
+    && Boolean(intent.clarification?.missingFields.includes("location"))
+    && isNearbyIntent(mergedInput);
+
+  if (needsLocation && !session.authorizedDeviceLocation && session.locationConsentState !== "denied") {
+    const question = "你还没提供位置。是否允许我基于当前公网 IP 获取粗定位（城市/区县级，不是精确定位）来继续推荐？回复“允许”或“拒绝”，也可以直接发地点名。";
+    setPendingClarification(session, {
+      originalUserInput: mergedInput,
+      lastQuestion: question,
+      missingFields: ["location"],
+      turnCount: (session.pendingClarification?.turnCount ?? 0) + 1,
+      resumeMode: session.mode === "clarifying" ? session.pendingClarification?.resumeMode ?? "idle" : session.mode,
+      kind: "location_consent",
+      consentTarget: "ip_geolocation",
+    });
+    return { text: question };
+  }
+
+  return replyWithPlansOrClarification(intent, session);
+}

@@ -1,0 +1,295 @@
+import { createInterface } from "node:readline/promises";
+import { stdin as input, stdout as output } from "node:process";
+import { Command } from "commander";
+import { getCurrentConversation } from "../agent/plan-store.js";
+import { confirmPlan } from "../agent/executor.js";
+import { getLifecycleStatusByPlanId, getLifecycleStatusByRequestId, recordFeedback, selectPlan, trackTripEvent, } from "../agent/lifecycle-service.js";
+import { buildLogReport } from "../agent/log-viewer.js";
+import { logEvent } from "../agent/logger.js";
+import { generatePlans } from "../agent/planner.js";
+import { parseIntent } from "../tools/parse-intent.js";
+import { handleChatTurn } from "../chat/router.js";
+import { createChatSessionState } from "../chat/session.js";
+import { formatChatWelcome, formatExecutionPresentation, formatLifecyclePresentation, formatPlanPresentation, } from "./presenters.js";
+const program = new Command();
+function parseCsvList(values) {
+    return (values ?? []).flatMap((value) => value.split(",")).map((value) => value.trim()).filter(Boolean);
+}
+function parseBoolean(value) {
+    if (value === undefined) {
+        return undefined;
+    }
+    return value === "true";
+}
+function printJson(value) {
+    console.log(JSON.stringify(value, null, 2));
+}
+function printText(value) {
+    console.log(value);
+}
+function parseOptionalNumber(value) {
+    if (!value) {
+        return undefined;
+    }
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+}
+async function runChatMode() {
+    const session = createChatSessionState();
+    printText(formatChatWelcome(Boolean(getCurrentConversation()?.requestId)));
+    const rl = createInterface({ input, output });
+    try {
+        while (true) {
+            const line = await rl.question("> ");
+            const reply = await handleChatTurn(line, session);
+            printText(reply.text);
+            if (reply.shouldExit) {
+                break;
+            }
+        }
+    }
+    finally {
+        rl.close();
+    }
+}
+program
+    .name("outing-agent")
+    .description("Local outing planning and execution demo")
+    .version("0.1.0");
+program
+    .command("plan")
+    .requiredOption("-r, --request <text>", "Natural-language outing request")
+    .option("--json", "Print machine-readable JSON")
+    .action(async (options) => {
+    try {
+        logEvent({
+            component: "cli",
+            eventType: "cli.command",
+            payload: {
+                command: "plan",
+                request: options.request,
+            },
+        });
+        const intent = await parseIntent(options.request);
+        const plans = await generatePlans(intent);
+        const output = {
+            requestId: intent.request.requestId,
+            intentSummary: {
+                outingMode: intent.outingMode,
+                budgetLevel: intent.request.budgetLevel,
+                weatherPreference: intent.request.weatherPreference,
+                celebrationType: intent.request.celebrationType,
+                mobilityNeeds: intent.request.mobilityNeeds,
+            },
+            plans: plans.map((plan) => ({
+                planId: plan.planId,
+                title: plan.title,
+                fallbackLevel: plan.fallbackLevel,
+                suitabilityScore: plan.suitabilityScore,
+                reservationNeeded: plan.reservationNeeded,
+                rationale: plan.rationale,
+                fitSummary: plan.fitSummary,
+                recommendedAddOns: plan.recommendedAddOns,
+                executionPreview: plan.executionPreview,
+                executionReminders: plan.executionReminders,
+                operationalRiskLevel: plan.operationalRiskLevel,
+                fallbackStrategySummary: plan.fallbackStrategySummary,
+                readyToGoChecklist: plan.readyToGoChecklist,
+                executionPolicySummary: plan.executionPolicySummary,
+                shareMessage: plan.shareMessage,
+                notes: plan.notes,
+                steps: plan.steps,
+            })),
+        };
+        if (options.json) {
+            printJson(output);
+            return;
+        }
+        printText(formatPlanPresentation(intent, plans));
+    }
+    catch (error) {
+        console.error(error instanceof Error ? error.message : "Planning failed.");
+        process.exitCode = 1;
+    }
+});
+program
+    .command("confirm")
+    .requiredOption("-p, --plan-id <planId>", "Generated plan identifier")
+    .option("-a, --addon <addon...>", "Optional add-ons such as cake or flowers")
+    .option("--json", "Print machine-readable JSON")
+    .action(async (options) => {
+    logEvent({
+        component: "cli",
+        eventType: "cli.command",
+        planId: options.planId,
+        payload: {
+            command: "confirm",
+            addon: options.addon ?? [],
+        },
+    });
+    const summary = await confirmPlan(options.planId, options.addon ?? []);
+    if (options.json) {
+        printJson(summary);
+        return;
+    }
+    printText(formatExecutionPresentation(summary));
+});
+program
+    .command("select")
+    .requiredOption("-p, --plan-id <planId>", "Generated plan identifier")
+    .action((options) => {
+    logEvent({
+        component: "cli",
+        eventType: "cli.command",
+        planId: options.planId,
+        payload: {
+            command: "select",
+        },
+    });
+    printJson(selectPlan(options.planId));
+});
+program
+    .command("status")
+    .option("-r, --request-id <requestId>", "Request identifier")
+    .option("-p, --plan-id <planId>", "Generated plan identifier")
+    .option("--json", "Print machine-readable JSON")
+    .action((options) => {
+    logEvent({
+        component: "cli",
+        eventType: "cli.command",
+        requestId: options.requestId,
+        planId: options.planId,
+        payload: {
+            command: "status",
+        },
+    });
+    if (options.requestId) {
+        const aggregate = getLifecycleStatusByRequestId(options.requestId);
+        if (options.json) {
+            printJson(aggregate);
+            return;
+        }
+        printText(formatLifecyclePresentation(aggregate));
+        return;
+    }
+    if (options.planId) {
+        const aggregate = getLifecycleStatusByPlanId(options.planId);
+        if (options.json) {
+            printJson(aggregate);
+            return;
+        }
+        printText(formatLifecyclePresentation(aggregate));
+        return;
+    }
+    throw new Error("Please provide either --request-id or --plan-id.");
+});
+program
+    .command("track")
+    .requiredOption("-r, --request-id <requestId>", "Request identifier")
+    .requiredOption("-e, --event <event>", "Trip event type")
+    .option("-s, --step-id <stepId>", "Optional step identifier")
+    .option("-n, --note <note>", "Optional note")
+    .action((options) => {
+    logEvent({
+        component: "cli",
+        eventType: "cli.command",
+        requestId: options.requestId,
+        payload: {
+            command: "track",
+            event: options.event,
+            stepId: options.stepId,
+            note: options.note ?? "",
+        },
+    });
+    printJson(trackTripEvent(options.requestId, options.event, options.note ?? "", options.stepId));
+});
+program
+    .command("feedback")
+    .requiredOption("-r, --request-id <requestId>", "Request identifier")
+    .requiredOption("--rating <rating>", "Overall rating from 1 to 5")
+    .option("-p, --plan-id <planId>", "Optional plan identifier")
+    .option("--would-reuse <boolean>", "Whether the user would reuse this outing style")
+    .option("--liked <values...>", "Comma-separated or repeated liked signals")
+    .option("--disliked <values...>", "Comma-separated or repeated disliked signals")
+    .option("--budget-fit <fit>", "Budget fit: under, good, over")
+    .option("--pacing-fit <fit>", "Pacing fit: too_short, good, too_long")
+    .option("--weather-fit <fit>", "Weather fit: good, bad")
+    .option("--mobility-fit <fit>", "Mobility fit: good, bad")
+    .option("--signal <values...>", "Normalized signals to persist")
+    .option("-n, --note <note>", "Freeform feedback note")
+    .action((options) => {
+    logEvent({
+        component: "cli",
+        eventType: "cli.command",
+        requestId: options.requestId,
+        planId: options.planId,
+        payload: {
+            command: "feedback",
+            rating: Number(options.rating),
+            wouldReuse: parseBoolean(options.wouldReuse),
+            liked: parseCsvList(options.liked),
+            disliked: parseCsvList(options.disliked),
+            budgetFit: options.budgetFit,
+            pacingFit: options.pacingFit,
+            weatherFit: options.weatherFit,
+            mobilityFit: options.mobilityFit,
+            normalizedSignals: parseCsvList(options.signal),
+            note: options.note ?? "",
+        },
+    });
+    printJson(recordFeedback(options.requestId, {
+        requestId: options.requestId,
+        planId: options.planId,
+        overallRating: Number(options.rating),
+        wouldReuse: parseBoolean(options.wouldReuse),
+        liked: parseCsvList(options.liked),
+        disliked: parseCsvList(options.disliked),
+        stepFeedback: [],
+        budgetFit: options.budgetFit,
+        pacingFit: options.pacingFit,
+        weatherFit: options.weatherFit,
+        mobilityFit: options.mobilityFit,
+        addOnFeedback: [],
+        freeformNotes: options.note ?? "",
+        normalizedSignals: parseCsvList(options.signal),
+    }));
+});
+program
+    .command("logs")
+    .option("-r, --request-id <requestId>", "Filter by request identifier")
+    .option("-p, --plan-id <planId>", "Filter by plan identifier")
+    .option("-e, --event-type <eventType>", "Filter by event type")
+    .option("-c, --component <component>", "Filter by component")
+    .option("-l, --limit <limit>", "Only keep the last N matched events")
+    .action((options) => {
+    logEvent({
+        component: "cli",
+        eventType: "cli.command",
+        requestId: options.requestId,
+        planId: options.planId,
+        payload: {
+            command: "logs",
+            eventType: options.eventType,
+            component: options.component,
+            limit: parseOptionalNumber(options.limit),
+        },
+    });
+    printJson(buildLogReport({
+        requestId: options.requestId,
+        planId: options.planId,
+        eventType: options.eventType,
+        component: options.component,
+        limit: parseOptionalNumber(options.limit),
+    }));
+});
+async function main() {
+    if (process.argv.slice(2).length === 0) {
+        await runChatMode();
+        return;
+    }
+    await program.parseAsync();
+}
+main().catch((error) => {
+    console.error(error instanceof Error ? error.message : "CLI execution failed.");
+    process.exitCode = 1;
+});

@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { getMockOutingProvider } from "../../src/providers/mock-provider.js";
+describe("MockOutingProvider", () => {
+    it("resolves known locations", async () => {
+        const provider = getMockOutingProvider();
+        const location = await provider.resolveLocation({ queryText: "北京海淀" });
+        expect(location?.displayName).toBe("北京市海淀区");
+        expect(location?.coordinates).toEqual({ lat: 39.9854, lng: 116.3055 });
+    });
+    it("filters couple indoor activities by budget and weather", async () => {
+        const provider = getMockOutingProvider();
+        const anchor = await provider.resolveLocation({ queryText: "海淀黄庄" });
+        const activities = await provider.listActivities({
+            anchor: anchor,
+            groupType: "couple",
+            outingMode: "couple",
+            maxDistanceKm: 5,
+            budgetLevel: "medium",
+            weatherPreference: "indoor",
+            mobilityNeeds: [],
+            keywords: ["约会"],
+        });
+        expect(activities.map((activity) => activity.activityId)).toEqual(["activity_couple_art_cafe"]);
+        expect(activities[0]?.distanceKm).toBeLessThanOrEqual(5);
+    });
+    it("filters mixed-group restaurants by mobility and budget", async () => {
+        const provider = getMockOutingProvider();
+        const anchor = await provider.resolveLocation({ queryText: "北京海淀" });
+        const restaurants = await provider.listRestaurants({
+            anchor: anchor,
+            maxDistanceKm: 5,
+            groupType: "mixed_group",
+            outingMode: "mixed_group",
+            dietaryNotes: [],
+            budgetLevel: "low",
+            weatherPreference: "flexible",
+            mobilityNeeds: ["accessible"],
+            celebrationType: "none",
+            keywords: [],
+        });
+        expect(restaurants.map((restaurant) => restaurant.restaurantId)).toEqual(["restaurant_mixed_group_dimsum"]);
+    });
+});

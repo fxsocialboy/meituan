@@ -1,0 +1,368 @@
+{
+  "requests": {
+    "req-log-coverage": {
+      "requestId": "req-log-coverage",
+      "intent": {
+        "request": {
+          "requestId": "req-log-coverage",
+          "rawText": "今天下午和朋友出去玩几个小时，4个人，别太远",
+          "scenarioHint": "friends",
+          "locationText": "北京海淀",
+          "location": {
+            "queryText": "北京海淀",
+            "displayName": "北京市海淀区",
+            "city": "北京",
+            "district": "海淀区",
+            "province": "北京",
+            "country": "中国",
+            "coordinates": {
+              "lat": 39.9854,
+              "lng": 116.3055
+            },
+            "provider": "mock",
+            "confidence": 0.95,
+            "searchRadiusKm": 5,
+            "source": "geocoded"
+          },
+          "preferredStartTime": "14:00",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "flexible",
+          "celebrationType": "none",
+          "mobilityNeeds": [],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "medium",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "friends",
+        "groupProfile": {
+          "groupType": "friends",
+          "adults": 4,
+          "children": 0,
+          "childAges": [],
+          "dietaryNotes": [],
+          "socialNotes": [
+            "4 adults",
+            "2 men",
+            "2 women"
+          ]
+        },
+        "keywords": [
+          "朋友",
+          "4个人"
+        ],
+        "optionalAddOns": [
+          "cake",
+          "flowers"
+        ],
+        "needsReview": false
+      },
+      "lifecycleState": "evaluated",
+      "plans": [
+        {
+          "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+          "title": "展览 + 聚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:00",
+              "endTime": "15:40",
+              "durationMinutes": 100,
+              "bufferBeforeMinutes": 0,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "100 minute activity block",
+                "booking recommended before departure",
+                "gallery visit"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_friends_gallery_restaurant_friends_bistro",
+              "targetName": "Transit to Lane 8 Social Bistro",
+              "startTime": "16:00",
+              "endTime": "16:08",
+              "durationMinutes": 8,
+              "travelMinutesFromPrevious": 8,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "8 minute transfer",
+                "flexible transfer mode"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_friends_bistro",
+              "targetName": "Lane 8 Social Bistro",
+              "startTime": "16:38",
+              "endTime": "18:13",
+              "durationMinutes": 95,
+              "bufferBeforeMinutes": 30,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "bistro",
+                "queue about 15 minutes",
+                "advance queue recommended",
+                "sharing dishes"
+              ]
+            }
+          ],
+          "suitabilityScore": 64,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 14:00 出发，先去West Bund Photo Gallery，然后去Lane 8 Social Bistro，发给朋友们确认就行。",
+          "rationale": "friends outing · medium budget · flexible weather plan · short transfer between play and meal · West Bund Photo Gallery 距离北京市海淀区约 13km; Lane 8 Social Bistro 距离北京市海淀区约 13.2km · suggested add-ons: cake, flowers · activity slots are tightening",
+          "fitSummary": [
+            "West Bund Photo Gallery 距离北京市海淀区约 13km",
+            "Lane 8 Social Bistro 距离北京市海淀区约 13.2km",
+            "活动和用餐之间转场约 0.3km",
+            "exhibition matches friends outing",
+            "works for a 4-person social group",
+            "can be locked in before leaving home"
+          ],
+          "recommendedAddOns": [
+            "cake",
+            "flowers"
+          ],
+          "executionPreview": [
+            "reserve Lane 8 Social Bistro",
+            "join queue or hold booking if needed",
+            "book West Bund Photo Gallery",
+            "leave 8 minutes for the transfer to dinner",
+            "prepare add-ons: cake, flowers",
+            "prepare for restaurant queue handling",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:00 前 30 分钟完成确认。",
+            "确认后尽快执行预订，避免现场排队或名额不足。",
+            "Lane 8 Social Bistro 可能需要排队，建议先取号再安排后续节奏。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。",
+            "如需仪式感，建议优先准备 cake、flowers。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [
+            "If the dinner queue spikes, switch the meal step to Near Home Garden Cafe.",
+            "If activity booking pressure rises, pivot the outing step to Old Street Citywalk Snack Route."
+          ],
+          "readyToGoChecklist": [
+            "Secure a queue number for Lane 8 Social Bistro.",
+            "Lock the activity booking for West Bund Photo Gallery.",
+            "Leave roughly 38 minutes between activity end and being seated for dinner.",
+            "Optional extras can be arranged after core bookings: cake, flowers."
+          ],
+          "executionPolicySummary": [
+            "Lane 8 Social Bistro is the primary blocker step for departure readiness.",
+            "West Bund Photo Gallery also needs a confirmed booking before leaving.",
+            "Transit is budgeted at 8 minutes and should be preserved to protect dinner timing.",
+            "Add-ons are optional: cake, flowers."
+          ],
+          "notes": [
+            "primary",
+            "West Bund Photo Gallery 距离北京市海淀区约 13km",
+            "Lane 8 Social Bistro 距离北京市海淀区约 13.2km",
+            "活动和用餐之间转场约 0.3km",
+            "activity slots are tightening",
+            "activity requires advance booking",
+            "restaurant queue may take about 15 minutes"
+          ]
+        }
+      ],
+      "selectedPlanId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+      "confirmedPlanId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+      "confirmedAt": "2026-05-17T06:53:36.657Z",
+      "executionSummary": {
+        "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+        "actions": [
+          {
+            "actionId": "35224ae4-dfde-4a39-a7fe-26f5e464b976",
+            "actionType": "join_waitlist",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "waitlist-rest-1003",
+            "message": "已加入排队队列：Lane 8 Social Bistro",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "waitlisted"
+          },
+          {
+            "actionId": "544a7fa5-a8f0-4335-b169-580b6a2b2c59",
+            "actionType": "reserve_restaurant",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1003",
+            "message": "已提交餐厅预订：Lane 8 Social Bistro",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "1d0ce747-132e-4c67-92c9-86f8fb03f75e",
+            "actionType": "hold_activity_slot",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "slot-activity_friends_gallery",
+            "message": "已锁定活动名额：West Bund Photo Gallery",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "held"
+          },
+          {
+            "actionId": "cdbb2f2c-2b9d-481e-a33c-c9d08a1df5f1",
+            "actionType": "book_activity",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "activity-activity_friends_gallery",
+            "message": "已提交活动预订：West Bund Photo Gallery",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "cdb45a5f-fcae-4e60-ba6b-00168d003882",
+            "actionType": "order_addon",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "cake-cake",
+            "message": "已提交附加服务：cake",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "de5dccd3-8096-4ed9-9bad-ce18231d623b",
+            "actionType": "send_share",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "share-friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "message": "已生成并发送分享文案：展览 + 聚餐",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 14:00 出发，先去West Bund Photo Gallery，然后去Lane 8 Social Bistro，发给朋友们确认就行。",
+        "selectedAddOns": [
+          "cake"
+        ],
+        "usedRecommendedAddOns": false,
+        "executionStatus": "ready_to_go",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [],
+        "departureAdvice": [
+          "按计划在 14:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。"
+        ],
+        "receiptSummary": [
+          "已完成 6 个动作",
+          "所有核心动作都已处理完成",
+          "当前方案已达到可直接出发状态"
+        ],
+        "outcomeMessage": "主要预订和分享动作都已提交完成，可以直接把行程发给同行人。",
+        "nextSteps": [
+          "按计划在 14:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。",
+          "直接把分享文案发给同行人即可。"
+        ]
+      },
+      "securedReservationRefs": [
+        "waitlist-rest-1003",
+        "reserve-rest-1003",
+        "slot-activity_friends_gallery",
+        "activity-activity_friends_gallery",
+        "cake-cake",
+        "share-friends_activity_friends_gallery_restaurant_friends_bistro_primary"
+      ],
+      "tripEvents": [
+        {
+          "eventId": "ae95e307-3edb-4839-aaf9-2a3627f4964a",
+          "requestId": "req-log-coverage",
+          "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+          "eventType": "completed",
+          "note": "great outing",
+          "createdAt": "2026-05-17T06:53:36.762Z"
+        }
+      ],
+      "feedback": {
+        "requestId": "req-log-coverage",
+        "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+        "overallRating": 4,
+        "wouldReuse": true,
+        "liked": [
+          "gallery"
+        ],
+        "disliked": [
+          "long_queue"
+        ],
+        "stepFeedback": [],
+        "budgetFit": "good",
+        "pacingFit": "good",
+        "weatherFit": "good",
+        "mobilityFit": "good",
+        "addOnFeedback": [],
+        "normalizedSignals": [
+          "queue_too_long",
+          "prefer_repeat_style",
+          "prefer_gallery",
+          "avoid_long_queue"
+        ],
+        "freeformNotes": "good flow",
+        "createdAt": "2026-05-17T06:53:36.797Z"
+      },
+      "preferenceSnapshot": {
+        "preferredActivityTypes": [
+          "West Bund Photo Gallery"
+        ],
+        "preferredCuisines": [
+          "Lane 8 Social Bistro"
+        ],
+        "avoidedActivityTypes": [],
+        "avoidedCuisines": [],
+        "preferredAddOns": [],
+        "dislikedAddOns": [],
+        "preferredBudgetLevel": "medium",
+        "preferredWeatherPreference": "flexible",
+        "mobilityDefaults": [],
+        "queueTolerance": "low",
+        "positiveSignals": [
+          "gallery",
+          "prefer_repeat_style",
+          "prefer_gallery"
+        ],
+        "negativeSignals": [
+          "long_queue",
+          "queue_too_long",
+          "avoid_long_queue"
+        ]
+      },
+      "createdAt": "2026-05-17T06:53:36.632Z",
+      "updatedAt": "2026-05-17T06:53:36.797Z"
+    }
+  },
+  "currentConversation": {
+    "requestId": "req-log-coverage",
+    "updatedAt": "2026-05-17T06:53:36.635Z"
+  }
+}

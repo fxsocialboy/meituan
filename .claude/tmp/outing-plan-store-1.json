@@ -1,0 +1,876 @@
+{
+  "requests": {
+    "req-lifecycle": {
+      "requestId": "req-lifecycle",
+      "intent": {
+        "request": {
+          "requestId": "req-lifecycle",
+          "rawText": "今天下午想和对象约会，室内一点，预算中等",
+          "scenarioHint": "couple",
+          "preferredStartTime": "15:00",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "indoor",
+          "celebrationType": "anniversary",
+          "mobilityNeeds": [],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "medium",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "couple",
+        "groupProfile": {
+          "groupType": "couple",
+          "adults": 2,
+          "children": 0,
+          "childAges": [],
+          "dietaryNotes": [
+            "dieting-friendly"
+          ],
+          "socialNotes": [
+            "date night"
+          ]
+        },
+        "keywords": [
+          "约会",
+          "纪念日"
+        ],
+        "optionalAddOns": [],
+        "needsReview": false
+      },
+      "lifecycleState": "evaluated",
+      "plans": [
+        {
+          "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+          "title": "陶艺 + 晚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_couple_art_cafe",
+              "targetName": "Moonlight Pottery Studio",
+              "startTime": "15:00",
+              "endTime": "16:50",
+              "durationMinutes": 110,
+              "bufferBeforeMinutes": 0,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "workshop",
+                "110 minute activity block",
+                "booking recommended before departure",
+                "indoor date"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_couple_art_cafe_restaurant_couple_bistro",
+              "targetName": "Transit to Olive Terrace Wine-Free Kitchen",
+              "startTime": "17:10",
+              "endTime": "17:23",
+              "durationMinutes": 13,
+              "travelMinutesFromPrevious": 13,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "13 minute transfer",
+                "flexible transfer mode"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_couple_bistro",
+              "targetName": "Olive Terrace Wine-Free Kitchen",
+              "startTime": "17:38",
+              "endTime": "19:08",
+              "durationMinutes": 90,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "mediterranean",
+                "queue about 0 minutes",
+                "no advance queue needed",
+                "quiet table"
+              ]
+            }
+          ],
+          "suitabilityScore": 61,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 15:00 出发，先去Moonlight Pottery Studio，然后去Olive Terrace Wine-Free Kitchen，按室内方案安排，适合纪念日，整体更有约会氛围，发给对方确认就行。",
+          "rationale": "couple outing · medium budget · indoor preference · short transfer between play and meal · workshop matches couple outing; supports a romantic date atmosphere · suggested add-ons: flowers, gift · activity slots are almost gone",
+          "fitSummary": [
+            "workshop matches couple outing",
+            "supports a romantic date atmosphere",
+            "indoor preference is satisfied",
+            "can be locked in before leaving home",
+            "medium budget fit",
+            "restaurant is not suitable for celebration requests"
+          ],
+          "recommendedAddOns": [
+            "flowers",
+            "gift"
+          ],
+          "executionPreview": [
+            "reserve Olive Terrace Wine-Free Kitchen",
+            "join queue or hold booking if needed",
+            "book Moonlight Pottery Studio",
+            "leave 13 minutes for the transfer to dinner",
+            "prepare add-ons: flowers, gift",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 15:00 前 30 分钟完成确认。",
+            "确认后尽快执行预订，避免现场排队或名额不足。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。",
+            "本方案按室内节奏设计，临时改户外可能影响整体体验。",
+            "如需仪式感，建议优先准备 flowers、gift。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [
+            "If activity booking pressure rises, pivot the outing step to Twilight Riverside Cruise."
+          ],
+          "readyToGoChecklist": [
+            "Secure a table for Olive Terrace Wine-Free Kitchen.",
+            "Lock the activity booking for Moonlight Pottery Studio.",
+            "Leave roughly 28 minutes between activity end and being seated for dinner.",
+            "Optional extras can be arranged after core bookings: flowers, gift."
+          ],
+          "executionPolicySummary": [
+            "Olive Terrace Wine-Free Kitchen is the primary blocker step for departure readiness.",
+            "Moonlight Pottery Studio also needs a confirmed booking before leaving.",
+            "Transit is budgeted at 13 minutes and should be preserved to protect dinner timing.",
+            "Add-ons are optional: flowers, gift."
+          ],
+          "notes": [
+            "primary",
+            "workshop matches couple outing",
+            "supports a romantic date atmosphere",
+            "indoor preference is satisfied",
+            "activity slots are almost gone",
+            "activity requires advance booking",
+            "activity hold only lasts about 15 minutes",
+            "party size is right at the restaurant limit"
+          ]
+        }
+      ],
+      "selectedPlanId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+      "confirmedPlanId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+      "confirmedAt": "2026-04-29T08:41:19.466Z",
+      "executionSummary": {
+        "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+        "actions": [
+          {
+            "actionId": "ecbbedfe-e6d9-4a7a-8555-12385fa18a50",
+            "actionType": "reserve_restaurant",
+            "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1007",
+            "message": "已提交餐厅预订：Olive Terrace Wine-Free Kitchen",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "5c4b9d8c-0df7-409f-acf5-4529aca7ee70",
+            "actionType": "hold_activity_slot",
+            "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "slot-activity_couple_art_cafe",
+            "message": "已锁定活动名额：Moonlight Pottery Studio",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "held"
+          },
+          {
+            "actionId": "3ad1efa1-063d-488a-8d50-98e9b832b560",
+            "actionType": "book_activity",
+            "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "activity-activity_couple_art_cafe",
+            "message": "已提交活动预订：Moonlight Pottery Studio",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "93a60310-1425-4b19-90cb-c07404f1db80",
+            "actionType": "order_addon",
+            "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "status": "failed",
+            "referenceId": "flowers-flowers",
+            "message": "附加服务下单失败：flowers",
+            "failureReason": "Local florist unavailable",
+            "blocking": false,
+            "degraded": true,
+            "retryable": false,
+            "outcomeCode": "rejected"
+          },
+          {
+            "actionId": "38d2e4ce-20b4-4736-977b-00eaf03188ec",
+            "actionType": "order_addon",
+            "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "gift-gift",
+            "message": "已提交附加服务：gift",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "53b7b4a2-bea1-46f2-87ba-2a110ecb0139",
+            "actionType": "send_share",
+            "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "share-couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "message": "已生成并发送分享文案：陶艺 + 晚餐",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 15:00 出发，先去Moonlight Pottery Studio，然后去Olive Terrace Wine-Free Kitchen，按室内方案安排，适合纪念日，整体更有约会氛围，发给对方确认就行。",
+        "selectedAddOns": [
+          "flowers",
+          "gift"
+        ],
+        "usedRecommendedAddOns": true,
+        "executionStatus": "partially_ready",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [
+          "Local florist unavailable"
+        ],
+        "departureAdvice": [
+          "按计划在 15:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。"
+        ],
+        "receiptSummary": [
+          "已完成 5 个动作",
+          "1 个动作失败",
+          "Local florist unavailable"
+        ],
+        "outcomeMessage": "大部分动作已完成，核心行程可执行，但有部分非阻塞项未达成。",
+        "nextSteps": [
+          "按计划在 15:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。",
+          "如需附加服务，建议改用其他商家或去掉失败的 add-on 后重试。"
+        ]
+      },
+      "securedReservationRefs": [
+        "reserve-rest-1007",
+        "slot-activity_couple_art_cafe",
+        "activity-activity_couple_art_cafe",
+        "flowers-flowers",
+        "gift-gift",
+        "share-couple_activity_couple_art_cafe_restaurant_couple_bistro_primary"
+      ],
+      "tripEvents": [
+        {
+          "eventId": "5d2bd2c0-01ca-4da0-b682-2ec1d6094ec2",
+          "requestId": "req-lifecycle",
+          "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+          "eventType": "completed",
+          "note": "all good",
+          "createdAt": "2026-04-29T08:41:19.473Z"
+        }
+      ],
+      "feedback": {
+        "requestId": "req-lifecycle",
+        "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+        "overallRating": 5,
+        "wouldReuse": true,
+        "liked": [
+          "quiet dinner",
+          "pottery"
+        ],
+        "disliked": [],
+        "stepFeedback": [],
+        "budgetFit": "good",
+        "pacingFit": "good",
+        "weatherFit": "good",
+        "mobilityFit": "good",
+        "addOnFeedback": [
+          {
+            "addon": "gift",
+            "rating": 5,
+            "note": "worked well"
+          }
+        ],
+        "normalizedSignals": [
+          "prefer_quiet_dinner",
+          "prefer_repeat_style",
+          "prefer_quiet dinner",
+          "prefer_pottery"
+        ],
+        "freeformNotes": "great outing",
+        "createdAt": "2026-04-29T08:41:19.475Z"
+      },
+      "preferenceSnapshot": {
+        "preferredActivityTypes": [
+          "Moonlight Pottery Studio"
+        ],
+        "preferredCuisines": [
+          "Olive Terrace Wine-Free Kitchen"
+        ],
+        "avoidedActivityTypes": [],
+        "avoidedCuisines": [],
+        "preferredAddOns": [
+          "gift"
+        ],
+        "dislikedAddOns": [],
+        "preferredBudgetLevel": "medium",
+        "preferredWeatherPreference": "indoor",
+        "mobilityDefaults": [],
+        "queueTolerance": "high",
+        "positiveSignals": [
+          "quiet dinner",
+          "pottery",
+          "prefer_quiet_dinner",
+          "prefer_repeat_style",
+          "prefer_quiet dinner",
+          "prefer_pottery"
+        ],
+        "negativeSignals": []
+      },
+      "createdAt": "2026-04-29T08:41:19.462Z",
+      "updatedAt": "2026-04-29T08:41:19.475Z",
+      "lastError": "Local florist unavailable"
+    },
+    "req-couple": {
+      "requestId": "req-couple",
+      "intent": {
+        "request": {
+          "requestId": "req-couple",
+          "rawText": "今天下午想和对象约会，室内一点，预算中等",
+          "scenarioHint": "couple",
+          "locationText": "北京海淀",
+          "location": {
+            "queryText": "北京海淀",
+            "displayName": "北京市海淀区",
+            "city": "北京",
+            "district": "海淀区",
+            "province": "北京",
+            "country": "中国",
+            "coordinates": {
+              "lat": 39.9854,
+              "lng": 116.3055
+            },
+            "provider": "mock",
+            "confidence": 0.95,
+            "searchRadiusKm": 5,
+            "source": "geocoded"
+          },
+          "preferredStartTime": "15:00",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "indoor",
+          "celebrationType": "anniversary",
+          "mobilityNeeds": [],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "medium",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "couple",
+        "groupProfile": {
+          "groupType": "couple",
+          "adults": 2,
+          "children": 0,
+          "childAges": [],
+          "dietaryNotes": [
+            "dieting-friendly"
+          ],
+          "socialNotes": [
+            "date night"
+          ]
+        },
+        "keywords": [
+          "约会",
+          "纪念日"
+        ],
+        "optionalAddOns": [
+          "flowers"
+        ],
+        "needsReview": false
+      },
+      "lifecycleState": "planned",
+      "plans": [
+        {
+          "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+          "title": "陶艺 + 晚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_couple_art_cafe",
+              "targetName": "Moonlight Pottery Studio",
+              "startTime": "15:00",
+              "endTime": "16:50",
+              "durationMinutes": 110,
+              "bufferBeforeMinutes": 0,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "workshop",
+                "110 minute activity block",
+                "booking recommended before departure",
+                "indoor date"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_couple_art_cafe_restaurant_couple_bistro",
+              "targetName": "Transit to Olive Terrace Wine-Free Kitchen",
+              "startTime": "17:10",
+              "endTime": "17:18",
+              "durationMinutes": 8,
+              "travelMinutesFromPrevious": 8,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "8 minute transfer",
+                "flexible transfer mode"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_couple_bistro",
+              "targetName": "Olive Terrace Wine-Free Kitchen",
+              "startTime": "17:33",
+              "endTime": "19:03",
+              "durationMinutes": 90,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "mediterranean",
+                "queue about 0 minutes",
+                "no advance queue needed",
+                "quiet table"
+              ]
+            }
+          ],
+          "suitabilityScore": 61,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 15:00 出发，先去Moonlight Pottery Studio，然后去Olive Terrace Wine-Free Kitchen，按室内方案安排，适合纪念日，整体更有约会氛围，发给对方确认就行。",
+          "rationale": "couple outing · medium budget · indoor preference · short transfer between play and meal · Moonlight Pottery Studio 距离北京市海淀区约 1km; Olive Terrace Wine-Free Kitchen 距离北京市海淀区约 1.1km · suggested add-ons: flowers, gift · activity slots are almost gone",
+          "fitSummary": [
+            "Moonlight Pottery Studio 距离北京市海淀区约 1km",
+            "Olive Terrace Wine-Free Kitchen 距离北京市海淀区约 1.1km",
+            "活动和用餐之间转场约 0.2km",
+            "workshop matches couple outing",
+            "supports a romantic date atmosphere",
+            "indoor preference is satisfied"
+          ],
+          "recommendedAddOns": [
+            "flowers",
+            "gift"
+          ],
+          "executionPreview": [
+            "reserve Olive Terrace Wine-Free Kitchen",
+            "join queue or hold booking if needed",
+            "book Moonlight Pottery Studio",
+            "leave 8 minutes for the transfer to dinner",
+            "prepare add-ons: flowers, gift",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 15:00 前 30 分钟完成确认。",
+            "确认后尽快执行预订，避免现场排队或名额不足。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。",
+            "本方案按室内节奏设计，临时改户外可能影响整体体验。",
+            "如需仪式感，建议优先准备 flowers、gift。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [
+            "If activity booking pressure rises, pivot the outing step to Twilight Riverside Cruise."
+          ],
+          "readyToGoChecklist": [
+            "Secure a table for Olive Terrace Wine-Free Kitchen.",
+            "Lock the activity booking for Moonlight Pottery Studio.",
+            "Leave roughly 23 minutes between activity end and being seated for dinner.",
+            "Optional extras can be arranged after core bookings: flowers, gift."
+          ],
+          "executionPolicySummary": [
+            "Olive Terrace Wine-Free Kitchen is the primary blocker step for departure readiness.",
+            "Moonlight Pottery Studio also needs a confirmed booking before leaving.",
+            "Transit is budgeted at 8 minutes and should be preserved to protect dinner timing.",
+            "Add-ons are optional: flowers, gift."
+          ],
+          "notes": [
+            "primary",
+            "Moonlight Pottery Studio 距离北京市海淀区约 1km",
+            "Olive Terrace Wine-Free Kitchen 距离北京市海淀区约 1.1km",
+            "活动和用餐之间转场约 0.2km",
+            "activity slots are almost gone",
+            "activity requires advance booking",
+            "activity hold only lasts about 15 minutes",
+            "party size is right at the restaurant limit"
+          ]
+        }
+      ],
+      "securedReservationRefs": [],
+      "tripEvents": [],
+      "preferenceSnapshot": {
+        "preferredActivityTypes": [
+          "Moonlight Pottery Studio"
+        ],
+        "preferredCuisines": [
+          "Olive Terrace Wine-Free Kitchen"
+        ],
+        "avoidedActivityTypes": [],
+        "avoidedCuisines": [],
+        "preferredAddOns": [
+          "gift"
+        ],
+        "dislikedAddOns": [],
+        "preferredBudgetLevel": "medium",
+        "preferredWeatherPreference": "indoor",
+        "mobilityDefaults": [],
+        "queueTolerance": "high",
+        "positiveSignals": [
+          "quiet dinner",
+          "pottery",
+          "prefer_quiet_dinner",
+          "prefer_repeat_style",
+          "prefer_quiet dinner",
+          "prefer_pottery"
+        ],
+        "negativeSignals": []
+      },
+      "createdAt": "2026-04-29T08:46:15.771Z",
+      "updatedAt": "2026-05-17T04:05:04.734Z"
+    },
+    "req-friends-short": {
+      "requestId": "req-friends-short",
+      "intent": {
+        "request": {
+          "requestId": "req-friends-short",
+          "rawText": "下午和朋友4个人出去玩，别排太久，离家近一点",
+          "scenarioHint": "friends",
+          "locationText": "北京海淀",
+          "location": {
+            "queryText": "北京海淀",
+            "displayName": "北京市海淀区",
+            "city": "北京",
+            "district": "海淀区",
+            "province": "北京",
+            "country": "中国",
+            "coordinates": {
+              "lat": 39.9854,
+              "lng": 116.3055
+            },
+            "provider": "mock",
+            "confidence": 0.95,
+            "searchRadiusKm": 5,
+            "source": "geocoded"
+          },
+          "preferredStartTime": "14:30",
+          "durationHours": 4,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "flexible",
+          "celebrationType": "none",
+          "mobilityNeeds": [],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "low",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "friends",
+        "groupProfile": {
+          "groupType": "friends",
+          "adults": 4,
+          "children": 0,
+          "childAges": [],
+          "dietaryNotes": [],
+          "socialNotes": [
+            "short outing"
+          ]
+        },
+        "keywords": [
+          "朋友",
+          "4个人"
+        ],
+        "optionalAddOns": [],
+        "needsReview": false
+      },
+      "lifecycleState": "planned",
+      "plans": [
+        {
+          "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+          "title": "展览 + 小馆子",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:30",
+              "endTime": "16:10",
+              "durationMinutes": 100,
+              "bufferBeforeMinutes": 0,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "100 minute activity block",
+                "booking recommended before departure",
+                "artsy stop"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_friends_gallery_restaurant_friends_bistro",
+              "targetName": "Transit to Lane 8 Social Bistro",
+              "startTime": "16:30",
+              "endTime": "16:38",
+              "durationMinutes": 8,
+              "travelMinutesFromPrevious": 8,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "8 minute transfer",
+                "flexible transfer mode"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_friends_bistro",
+              "targetName": "Lane 8 Social Bistro",
+              "startTime": "17:03",
+              "endTime": "18:38",
+              "durationMinutes": 95,
+              "bufferBeforeMinutes": 25,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "bistro",
+                "queue about 15 minutes",
+                "advance queue recommended",
+                "fallback dinner"
+              ]
+            }
+          ],
+          "suitabilityScore": 45,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 14:30 出发，先去West Bund Photo Gallery，然后去Lane 8 Social Bistro，发给朋友们确认就行。",
+          "rationale": "friends outing · medium budget · flexible weather plan · short transfer between play and meal · West Bund Photo Gallery 距离北京市海淀区约 13km; Lane 8 Social Bistro 距离北京市海淀区约 13.2km · activity slots are tightening",
+          "fitSummary": [
+            "West Bund Photo Gallery 距离北京市海淀区约 13km",
+            "Lane 8 Social Bistro 距离北京市海淀区约 13.2km",
+            "活动和用餐之间转场约 0.3km",
+            "exhibition matches friends outing",
+            "works for a 4-person social group",
+            "can be locked in before leaving home"
+          ],
+          "recommendedAddOns": [],
+          "executionPreview": [
+            "reserve Lane 8 Social Bistro",
+            "join queue or hold booking if needed",
+            "book West Bund Photo Gallery",
+            "leave 8 minutes for the transfer to dinner",
+            "prepare for restaurant queue handling",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:30 前 30 分钟完成确认。",
+            "确认后尽快执行预订，避免现场排队或名额不足。",
+            "Lane 8 Social Bistro 可能需要排队，建议先取号再安排后续节奏。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。"
+          ],
+          "operationalRiskLevel": "high",
+          "fallbackStrategySummary": [
+            "If the dinner queue spikes, switch the meal step to Near Home Garden Cafe.",
+            "If activity booking pressure rises, pivot the outing step to Old Street Citywalk Snack Route."
+          ],
+          "readyToGoChecklist": [
+            "Secure a queue number for Lane 8 Social Bistro.",
+            "Lock the activity booking for West Bund Photo Gallery.",
+            "Leave roughly 33 minutes between activity end and being seated for dinner."
+          ],
+          "executionPolicySummary": [
+            "Lane 8 Social Bistro is the primary blocker step for departure readiness.",
+            "West Bund Photo Gallery also needs a confirmed booking before leaving.",
+            "Transit is budgeted at 8 minutes and should be preserved to protect dinner timing."
+          ],
+          "notes": [
+            "lower queue risk",
+            "West Bund Photo Gallery 距离北京市海淀区约 13km",
+            "Lane 8 Social Bistro 距离北京市海淀区约 13.2km",
+            "活动和用餐之间转场约 0.3km",
+            "activity slots are tightening",
+            "activity requires advance booking",
+            "restaurant queue may take about 15 minutes",
+            "schedule runs longer than the requested outing window"
+          ]
+        },
+        {
+          "planId": "friends_activity_friends_gallery_restaurant_friends_bbq_fallback",
+          "title": "烧烤 + 展览",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:30",
+              "endTime": "16:10",
+              "durationMinutes": 100,
+              "bufferBeforeMinutes": 0,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "100 minute activity block",
+                "booking recommended before departure",
+                "artsy stop"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_friends_gallery_restaurant_friends_bbq",
+              "targetName": "Transit to Charcoal Yard BBQ",
+              "startTime": "16:30",
+              "endTime": "16:38",
+              "durationMinutes": 8,
+              "travelMinutesFromPrevious": 8,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "8 minute transfer",
+                "flexible transfer mode"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_friends_bbq",
+              "targetName": "Charcoal Yard BBQ",
+              "startTime": "17:03",
+              "endTime": "18:38",
+              "durationMinutes": 95,
+              "bufferBeforeMinutes": 25,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "bbq",
+                "queue about 45 minutes",
+                "advance queue recommended",
+                "popular dinner"
+              ]
+            }
+          ],
+          "suitabilityScore": 20,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 14:30 出发，先去West Bund Photo Gallery，然后去Charcoal Yard BBQ，发给朋友们确认就行。",
+          "rationale": "friends outing · medium budget · flexible weather plan · short transfer between play and meal · West Bund Photo Gallery 距离北京市海淀区约 13km; Charcoal Yard BBQ 距离北京市海淀区约 13.4km · activity slots are tightening · backup choice with lower execution risk",
+          "fitSummary": [
+            "West Bund Photo Gallery 距离北京市海淀区约 13km",
+            "Charcoal Yard BBQ 距离北京市海淀区约 13.4km",
+            "活动和用餐之间转场约 0.4km",
+            "exhibition matches friends outing",
+            "works for a 4-person social group",
+            "can be locked in before leaving home"
+          ],
+          "recommendedAddOns": [],
+          "executionPreview": [
+            "reserve Charcoal Yard BBQ",
+            "join queue or hold booking if needed",
+            "book West Bund Photo Gallery",
+            "leave 8 minutes for the transfer to dinner",
+            "prepare for restaurant queue handling",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:30 前 30 分钟完成确认。",
+            "确认后尽快执行预订，避免现场排队或名额不足。",
+            "Charcoal Yard BBQ 可能需要排队，建议先取号再安排后续节奏。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。"
+          ],
+          "operationalRiskLevel": "high",
+          "fallbackStrategySummary": [
+            "If the dinner queue spikes, switch the meal step to Lane 8 Social Bistro.",
+            "If activity booking pressure rises, pivot the outing step to Old Street Citywalk Snack Route."
+          ],
+          "readyToGoChecklist": [
+            "Secure a queue number for Charcoal Yard BBQ.",
+            "Lock the activity booking for West Bund Photo Gallery.",
+            "Leave roughly 33 minutes between activity end and being seated for dinner."
+          ],
+          "executionPolicySummary": [
+            "Charcoal Yard BBQ is the primary blocker step for departure readiness.",
+            "West Bund Photo Gallery also needs a confirmed booking before leaving.",
+            "Transit is budgeted at 8 minutes and should be preserved to protect dinner timing."
+          ],
+          "notes": [
+            "high queue risk",
+            "West Bund Photo Gallery 距离北京市海淀区约 13km",
+            "Charcoal Yard BBQ 距离北京市海淀区约 13.4km",
+            "活动和用餐之间转场约 0.4km",
+            "activity slots are tightening",
+            "activity requires advance booking",
+            "restaurant has no immediate table availability",
+            "restaurant queue may take about 45 minutes",
+            "restaurant queue is volatile",
+            "schedule runs longer than the requested outing window"
+          ]
+        }
+      ],
+      "securedReservationRefs": [],
+      "tripEvents": [],
+      "preferenceSnapshot": {
+        "preferredActivityTypes": [],
+        "preferredCuisines": [],
+        "avoidedActivityTypes": [],
+        "avoidedCuisines": [],
+        "preferredAddOns": [],
+        "dislikedAddOns": [],
+        "mobilityDefaults": [],
+        "queueTolerance": "high",
+        "positiveSignals": [],
+        "negativeSignals": []
+      },
+      "createdAt": "2026-04-29T08:46:15.814Z",
+      "updatedAt": "2026-05-17T04:05:04.843Z"
+    }
+  },
+  "currentConversation": {
+    "requestId": "req-friends-short",
+    "updatedAt": "2026-05-17T04:05:04.832Z"
+  }
+}

@@ -1,0 +1,112 @@
+import { clearCurrentConversation, getCurrentConversation, getLatestLifecycleAggregate, setCurrentConversation, } from "../agent/plan-store.js";
+function deriveMode() {
+    const currentConversation = getCurrentConversation();
+    if (!currentConversation?.requestId) {
+        return "idle";
+    }
+    const latest = getLatestLifecycleAggregate();
+    if (!latest || latest.requestId !== currentConversation.requestId) {
+        return currentConversation.planId ? "selected" : "idle";
+    }
+    switch (latest.lifecycleState) {
+        case "planned":
+            return "plans_shown";
+        case "selected":
+            return "selected";
+        case "confirmed":
+        case "booking_in_progress":
+        case "ready_to_go":
+        case "attention_needed":
+            return "confirmed";
+        case "in_trip":
+        case "consumed":
+        case "evaluated":
+            return "in_trip";
+        default:
+            return currentConversation.planId ? "selected" : "idle";
+    }
+}
+export function createChatSessionState() {
+    const currentConversation = getCurrentConversation();
+    const latest = getLatestLifecycleAggregate();
+    const activeRequestId = currentConversation?.requestId ?? latest?.requestId;
+    const activePlanId = currentConversation?.planId ?? latest?.confirmedPlanId ?? latest?.selectedPlanId;
+    return {
+        activeRequestId,
+        activePlanId,
+        lastPresentedPlanIds: [],
+        mode: activeRequestId ? deriveMode() : "idle",
+        pendingClarification: undefined,
+        authorizedDeviceLocation: undefined,
+        locationConsentState: undefined,
+    };
+}
+export function setPendingClarification(session, clarification) {
+    session.pendingClarification = clarification;
+    session.mode = "clarifying";
+    return session;
+}
+export function clearPendingClarification(session) {
+    const clarification = session.pendingClarification;
+    session.pendingClarification = undefined;
+    if (session.mode === "clarifying") {
+        session.mode = clarification?.resumeMode ?? "idle";
+    }
+    return session;
+}
+export function setPresentedPlans(session, requestId, planIds) {
+    session.activeRequestId = requestId;
+    session.activePlanId = undefined;
+    session.lastPresentedPlanIds = planIds;
+    session.mode = "plans_shown";
+    session.pendingClarification = undefined;
+    setCurrentConversation({ requestId });
+    return session;
+}
+export function setActivePlan(session, planId) {
+    const requestId = session.activeRequestId ?? getCurrentConversation()?.requestId;
+    if (!requestId) {
+        throw new Error("No active request in session.");
+    }
+    session.activeRequestId = requestId;
+    session.activePlanId = planId;
+    session.pendingClarification = undefined;
+    session.mode = session.mode === "in_trip" ? "in_trip" : "selected";
+    setCurrentConversation({ requestId, planId });
+    return session;
+}
+export function markConfirmed(session) {
+    if (!session.activeRequestId) {
+        throw new Error("No active request in session.");
+    }
+    session.pendingClarification = undefined;
+    session.mode = "confirmed";
+    setCurrentConversation({
+        requestId: session.activeRequestId,
+        planId: session.activePlanId,
+    });
+    return session;
+}
+export function markInTrip(session) {
+    if (!session.activeRequestId) {
+        throw new Error("No active request in session.");
+    }
+    session.pendingClarification = undefined;
+    session.mode = "in_trip";
+    setCurrentConversation({
+        requestId: session.activeRequestId,
+        planId: session.activePlanId,
+    });
+    return session;
+}
+export function resetChatSession(session) {
+    session.activeRequestId = undefined;
+    session.activePlanId = undefined;
+    session.lastPresentedPlanIds = [];
+    session.pendingClarification = undefined;
+    session.authorizedDeviceLocation = undefined;
+    session.locationConsentState = undefined;
+    session.mode = "idle";
+    clearCurrentConversation();
+    return session;
+}

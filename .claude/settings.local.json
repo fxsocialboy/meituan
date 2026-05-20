@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node \"/Users/bytedance/MTHackson/.ttadk/plugins/ttadk/core/resources/scripts/create-new-feature.js\" \"outing-plan-exec\" --json)",
+      "Bash(grep -E \"\\\\.\\(ts|tsx|js|jsx|json|md|yaml|yml|py|go|rs|java|kt|swift\\)$\")",
+      "WebSearch",
+      "Bash(grep -E \"adk/.*/\\(plan|research\\)\\\\.md$|research\\\\.md$|plan\\\\.md$\")",
+      "Bash(node *)",
+      "Bash(python3 *)",
+      "Bash(npm install *)",
+      "Bash(npm run *)",
+      "Bash(npm test *)",
+      "mcp__tika__mcp__tika",
+      "Bash(grep -E '/\\(src|lib|packages|cmd|internal|tests|test|__tests__\\)/.*\\\\.\\(ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|kt|scala|json|yaml|yml\\)$')",
+      "Bash(grep -E \"/\\(agent|chat|cli|demo|domain|providers|tools\\)$\")",
+      "Bash(git -C \"/Users/bytedance/MTHackson\" status --short)",
+      "Bash(git -C \"/Users/bytedance/MTHackson\" log --oneline -5)",
+      "Bash(grep -E --line-buffered \"/\\(src|app|server|services|lib|internal|pkg|cmd|configs?|config\\)/|/package.json$|/go.mod$|/Cargo.toml$|/pom.xml$|/pyproject.toml$\")"
+    ]
+  },
+  "enabledMcpjsonServers": [
+    "lark-docs",
+    "tika"
+  ]
+}

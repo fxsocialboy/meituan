@@ -1,0 +1,383 @@
+import { type AgendaItem, type AgendaSnapshot } from "../domain/agenda.js";
+import { type ExecutionSummary } from "../domain/execution.js";
+import { type ClarificationField, type ParsedIntent } from "../domain/intent.js";
+import { type PlanCandidate, type PlanStep } from "../domain/itinerary.js";
+import { type RequestLifecycleAggregate } from "../domain/lifecycle.js";
+
+function joinChinese(items: string[]): string {
+  return items.filter(Boolean).join("、");
+}
+
+function formatBudget(level: ParsedIntent["request"]["budgetLevel"]): string {
+  switch (level) {
+    case "low":
+      return "预算偏低";
+    case "medium":
+      return "预算中等";
+    case "high":
+      return "预算较高";
+  }
+}
+
+function formatWeather(preference: ParsedIntent["request"]["weatherPreference"]): string {
+  switch (preference) {
+    case "indoor":
+      return "室内优先";
+    case "outdoor":
+      return "户外优先";
+    case "flexible":
+      return "天气灵活";
+  }
+}
+
+function formatCelebration(type: ParsedIntent["request"]["celebrationType"]): string | undefined {
+  switch (type) {
+    case "birthday":
+      return "生日场景";
+    case "anniversary":
+      return "纪念日场景";
+    case "none":
+      return undefined;
+  }
+}
+
+function formatOutingMode(mode: ParsedIntent["outingMode"]): string {
+  switch (mode) {
+    case "family":
+      return "家庭";
+    case "friends":
+      return "朋友";
+    case "couple":
+      return "情侣";
+    case "mixed_group":
+      return "混合人群";
+  }
+}
+
+function formatGroupSummary(intent: ParsedIntent): string {
+  const { adults, children, childAges } = intent.groupProfile;
+  const parts = [`${adults} 位成人`];
+
+  if (children > 0) {
+    parts.push(`${children} 位小朋友`);
+  }
+
+  if (childAges.length > 0) {
+    parts.push(`孩子年龄 ${childAges.join("/")} 岁`);
+  }
+
+  return `${formatOutingMode(intent.outingMode)} · ${parts.join(" · ")}`;
+}
+
+function formatLocationAnchor(intent: ParsedIntent): string | undefined {
+  if (!intent.request.location) {
+    return undefined;
+  }
+
+  const { displayName, provider, searchRadiusKm } = intent.request.location;
+  return `检索锚点：${displayName} · 半径 ${searchRadiusKm} 公里 · provider ${provider}`;
+}
+
+function formatStepType(stepType: PlanStep["stepType"]): string {
+  switch (stepType) {
+    case "activity":
+      return "活动";
+    case "meal":
+      return "用餐";
+    case "transit":
+      return "转场";
+    case "add_on":
+      return "附加服务";
+  }
+}
+
+function formatExecutionPolicy(step: PlanStep): string | undefined {
+  if (!step.executionPolicy && !step.failureImpact) {
+    return undefined;
+  }
+
+  const policy = step.executionPolicy
+    ? {
+        required: "必须完成",
+        recommended: "建议完成",
+        optional: "可选",
+      }[step.executionPolicy]
+    : undefined;
+  const impact = step.failureImpact
+    ? {
+        blocker: "失败会阻塞出发",
+        degrade: "失败会影响体验",
+        cosmetic: "失败影响较小",
+      }[step.failureImpact]
+    : undefined;
+
+  return [policy, impact].filter(Boolean).join("，");
+}
+
+function formatPlanStep(step: PlanStep): string {
+  const noteParts = [
+    step.travelMinutesFromPrevious ? `路程 ${step.travelMinutesFromPrevious} 分钟` : undefined,
+    step.bufferBeforeMinutes ? `前置缓冲 ${step.bufferBeforeMinutes} 分钟` : undefined,
+    step.bufferAfterMinutes ? `后置缓冲 ${step.bufferAfterMinutes} 分钟` : undefined,
+    formatExecutionPolicy(step),
+    step.notes[0],
+  ].filter(Boolean);
+
+  return `${step.startTime}-${step.endTime} ${formatStepType(step.stepType)}：${step.targetName}${noteParts.length ? `（${noteParts.join("；")}）` : ""}`;
+}
+
+function formatRisk(level: PlanCandidate["operationalRiskLevel"]): string {
+  switch (level) {
+    case "low":
+      return "低";
+    case "medium":
+      return "中";
+    case "high":
+      return "高";
+  }
+}
+
+function formatExecutionStatus(status: ExecutionSummary["executionStatus"]): string {
+  switch (status) {
+    case "ready_to_go":
+      return "现在可以直接出发";
+    case "partially_ready":
+      return "核心行程已锁定，可出发但有轻微降级";
+    case "needs_attention":
+      return "还有关键动作待处理，暂不建议直接出发";
+    case "failed":
+      return "关键动作失败，当前方案未锁定成功";
+  }
+}
+
+function formatLifecycleState(state: RequestLifecycleAggregate["lifecycleState"]): string {
+  switch (state) {
+    case "received":
+      return "已收到需求";
+    case "planned":
+      return "已生成方案";
+    case "selected":
+      return "已选择方案";
+    case "confirmed":
+      return "已确认执行";
+    case "booking_in_progress":
+      return "正在锁定资源";
+    case "booked":
+      return "预订已完成";
+    case "ready_to_go":
+      return "已准备就绪";
+    case "attention_needed":
+      return "仍需处理关键事项";
+    case "in_trip":
+      return "行程进行中";
+    case "consumed":
+      return "行程已完成";
+    case "evaluated":
+      return "已记录反馈";
+    case "failed":
+      return "执行失败";
+    case "cancelled":
+      return "已取消";
+  }
+}
+
+function formatLifecycleHeadline(aggregate: RequestLifecycleAggregate): string {
+  if (aggregate.executionSummary?.readyToGo) {
+    return aggregate.executionSummary.executionStatus === "partially_ready" ? "可出发，但有少量降级项" : "已准备就绪";
+  }
+
+  return formatLifecycleState(aggregate.lifecycleState);
+}
+
+function take(items: string[], limit: number): string[] {
+  return items.filter(Boolean).slice(0, limit);
+}
+
+function formatSection(title: string, items: string[], fallback?: string): string[] {
+  const values = items.filter(Boolean);
+  if (values.length === 0) {
+    return fallback ? [`${title}：${fallback}`] : [];
+  }
+
+  return [title, ...values.map((item) => `- ${item}`)];
+}
+
+function formatAgendaTime(item: AgendaItem): string {
+  if (item.startTimeLabel && item.endTimeLabel) {
+    return `${item.startTimeLabel}-${item.endTimeLabel}`;
+  }
+
+  return item.startTimeLabel ?? item.endTimeLabel ?? "时间待定";
+}
+
+function formatAgendaItem(item: AgendaItem): string {
+  const references = [
+    item.requestId ? `request ${item.requestId}` : undefined,
+    item.planId ? `plan ${item.planId}` : undefined,
+  ].filter(Boolean);
+
+  return `${formatAgendaTime(item)}｜${item.title}｜${item.statusLabel}${references.length ? `｜${references.join(" · ")}` : ""}`;
+}
+
+export function formatPlanPresentation(intent: ParsedIntent, plans: PlanCandidate[]): string {
+  const preferenceSummary = [
+    formatBudget(intent.request.budgetLevel),
+    formatWeather(intent.request.weatherPreference),
+    formatCelebration(intent.request.celebrationType),
+    intent.request.mobilityNeeds.length ? `行动需求 ${joinChinese(intent.request.mobilityNeeds)}` : undefined,
+    intent.groupProfile.dietaryNotes.length ? `饮食偏好 ${joinChinese(intent.groupProfile.dietaryNotes)}` : undefined,
+  ].filter(Boolean);
+
+  const header = [
+    `已生成 ${plans.length} 条可执行方案，请求 ID：${intent.request.requestId}`,
+    `${formatGroupSummary(intent)} · ${intent.request.preferredStartTime ?? "下午灵活出发"} 开始 · ${intent.request.durationHours ? `${intent.request.durationHours} 小时` : "时长待确认"} · ${intent.request.maxDistanceKm} 公里内`,
+    formatLocationAnchor(intent),
+    preferenceSummary.length ? `偏好：${preferenceSummary.join(" · ")}` : undefined,
+  ].filter(Boolean);
+
+  const renderedPlans = plans.map((plan, index) => {
+    const label = index === 0 ? "方案 1（推荐）" : `方案 ${index + 1}（备选）`;
+    const sections = [
+      `${label}｜${plan.title}`,
+      `planId：${plan.planId}`,
+      `适配分 ${plan.suitabilityScore} · 执行风险 ${formatRisk(plan.operationalRiskLevel)} · ${plan.reservationNeeded ? "建议先锁定预订" : "无需额外预订压力"}`,
+      `理由：${plan.rationale}`,
+      ...formatSection("行程安排", plan.steps.map(formatPlanStep)),
+      ...formatSection("适配亮点", take(plan.fitSummary, 3)),
+      ...formatSection("确认后会自动推进", take(plan.executionPreview, 4)),
+      ...formatSection("出发前检查", take(plan.readyToGoChecklist, 3)),
+      ...formatSection("兜底策略", take(plan.fallbackStrategySummary, 2)),
+      plan.recommendedAddOns.length ? `推荐附加项：${joinChinese(plan.recommendedAddOns)}` : undefined,
+      `确认命令：npm run dev -- confirm --plan-id ${plan.planId}`,
+    ].filter(Boolean);
+
+    return sections.join("\n");
+  });
+
+  return [...header, ...renderedPlans.flatMap((value) => ["", value])].join("\n").trim();
+}
+
+export function formatExecutionPresentation(summary: ExecutionSummary): string {
+  const succeeded = summary.actions.filter((action) => action.status === "succeeded").map((action) => action.message);
+  const failedBlocking = summary.actions
+    .filter((action) => action.status === "failed" && action.blocking)
+    .map((action) => action.failureReason ?? action.message);
+  const failedNonBlocking = summary.actions
+    .filter((action) => action.status === "failed" && !action.blocking)
+    .map((action) => action.failureReason ?? action.message);
+  const skipped = summary.actions.filter((action) => action.status === "skipped").map((action) => action.message);
+  const departureSet = new Set(summary.departureAdvice);
+  const nextSteps = summary.nextSteps.filter((step) => !departureSet.has(step));
+
+  const lines = [
+    `${formatExecutionStatus(summary.executionStatus)}。`,
+    `方案 ID：${summary.planId}`,
+    summary.selectedAddOns.length
+      ? `附加项：${joinChinese(summary.selectedAddOns)}${summary.usedRecommendedAddOns ? "（已自动采用推荐项）" : ""}`
+      : "附加项：未选择",
+    `结果说明：${summary.outcomeMessage}`,
+    ...formatSection("已完成动作", succeeded, "暂无成功动作"),
+    ...formatSection("仍需处理", failedBlocking.length ? failedBlocking : summary.blockingIssues),
+    ...formatSection("非阻塞降级项", failedNonBlocking.length ? failedNonBlocking : summary.degradedExperienceNotes),
+    ...formatSection("已跳过动作", skipped),
+    ...formatSection("出发建议", summary.departureAdvice),
+    ...formatSection("下一步", nextSteps),
+    `分享文案：${summary.shareMessage}`,
+  ].filter(Boolean);
+
+  return lines.join("\n");
+}
+
+export function formatLifecyclePresentation(aggregate: RequestLifecycleAggregate): string {
+  const activePlanId = aggregate.confirmedPlanId ?? aggregate.selectedPlanId;
+  const activePlan = activePlanId ? aggregate.plans.find((plan) => plan.planId === activePlanId) : aggregate.plans[0];
+  const latestEvent = aggregate.tripEvents.at(-1);
+  const executionStatus = aggregate.executionSummary ? formatExecutionStatus(aggregate.executionSummary.executionStatus) : undefined;
+  const feedbackSummary = aggregate.feedback ? `已评分 ${aggregate.feedback.overallRating}/5` : undefined;
+
+  const lines = [
+    `请求 ${aggregate.requestId}：${formatLifecycleHeadline(aggregate)}`,
+    activePlan ? `当前方案：${activePlan.title}（${activePlan.planId}）` : undefined,
+    executionStatus ? `出发状态：${executionStatus}` : undefined,
+    aggregate.securedReservationRefs.length ? `已锁定资源：${joinChinese(aggregate.securedReservationRefs)}` : "已锁定资源：暂无",
+    aggregate.fallbackReason ? `关注事项：${aggregate.fallbackReason}` : undefined,
+    latestEvent ? `最近动态：${latestEvent.eventType}${latestEvent.note ? `（${latestEvent.note}）` : ""}` : undefined,
+    feedbackSummary,
+    ...(aggregate.executionSummary ? formatSection("执行摘要", take(aggregate.executionSummary.receiptSummary, 3)) : []),
+    ...(aggregate.executionSummary ? formatSection("建议动作", take(aggregate.executionSummary.nextSteps, 3)) : []),
+  ].filter(Boolean);
+
+  return lines.join("\n");
+}
+
+export function formatAgendaPresentation(snapshot: AgendaSnapshot): string {
+  const greeting = snapshot.userContext?.displayName ? `${snapshot.userContext.displayName}，这是你今天的安排。` : "这是你今天的安排。";
+  const lines = [
+    greeting,
+    ...formatSection("本地出游安排", snapshot.localItems.map(formatAgendaItem), "暂无"),
+    ...formatSection("外部日程", snapshot.externalItems.map(formatAgendaItem), snapshot.externalSourceConfigured ? "暂无" : "未接入"),
+    ...formatSection("说明", snapshot.notes),
+  ];
+
+  return lines.join("\n");
+}
+
+export function formatChatWelcome(hasActiveConversation: boolean): string {
+  return [
+    "欢迎使用 outing-agent 对话模式。",
+    hasActiveConversation ? "已检测到最近一次会话，你可以直接问“状态怎么样”“我今天有什么安排”、说“确认”，或重新输入一个新需求开始规划。" : "直接输入你的出游需求即可开始，例如：今天下午想和老婆孩子出去玩几个小时，别太远，室内一点。",
+    "常用说法：选第一个 / 确认，带 cake / 状态怎么样 / 我今天有什么安排 / 我们到了 / 完成了 / 这次 4 分。",
+    "输入 help 查看帮助，输入 exit 退出。",
+  ].join("\n");
+}
+
+export function formatChatHelp(): string {
+  return [
+    "你可以直接像聊天一样使用：",
+    "- 输入一个新的出游需求：生成方案",
+    "- 说“选第一个”或“选备选”：选择方案",
+    "- 说“确认”或“确认，带 cake flowers”：执行方案",
+    "- 说“状态怎么样”：查看当前状态",
+    "- 说“我今天有什么安排”或“今天日程”：查看今天的 agenda",
+    "- 说“我们出发了 / 我们到了 / 开始活动 / 开始吃饭 / 完成了”：记录行程进展",
+    "- 说“这次 4 分，餐厅不错但排队有点久”：记录反馈",
+    "- 说“restart”：清空当前会话指针",
+    "- 说“exit”：退出对话模式",
+  ].join("\n");
+}
+
+function formatClarificationField(field: ClarificationField): string {
+  switch (field) {
+    case "outing_mode":
+      return "同行人类型";
+    case "group_size":
+      return "人数";
+    case "children_ages":
+      return "孩子年龄";
+    case "start_time":
+      return "开始时间";
+    case "duration":
+      return "时长";
+    case "preferences":
+      return "主要偏好";
+    case "location":
+      return "地点";
+  }
+}
+
+export function formatClarificationQuestion(question: string, missingFields: ClarificationField[]): string {
+  const summary = missingFields.length ? `还缺：${joinChinese(missingFields.map(formatClarificationField))}` : undefined;
+  return [question, summary, "补充一句就行，我会接着往下规划。"].filter(Boolean).join("\n");
+}
+
+export function formatSelectionAcknowledgement(plan: PlanCandidate, ordinal?: number): string {
+  return [
+    ordinal ? `已选中方案 ${ordinal}：${plan.title}` : `已选中方案：${plan.title}`,
+    `planId：${plan.planId}`,
+    "你现在可以直接说“确认”，也可以说“确认，带 cake flowers”来一起安排附加项。",
+  ].join("\n");
+}
+
+export function formatNoActiveConversation(): string {
+  return "当前没有活动中的会话。请先直接输入一个新的出游需求。";
+}

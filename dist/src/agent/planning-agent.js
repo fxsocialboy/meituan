@@ -1,0 +1,308 @@
+import { buildShareMessage } from "./share-message.js";
+import { logEvent } from "./logger.js";
+import { buildPreferencePromptBlock } from "./preference-engine.js";
+import { callLlm } from "./llm-client.js";
+import { planningAgentResultSchema } from "../domain/planning-agent.js";
+import { getOutingProvider } from "../providers/index.js";
+import { checkActivityAvailability, checkRestaurantAvailability } from "../tools/check-availability.js";
+import { checkActivityFit, checkRestaurantFit } from "../tools/check-fit.js";
+import { checkQueue } from "../tools/check-queue.js";
+import { searchActivities } from "../tools/search-activities.js";
+import { searchRestaurants } from "../tools/search-restaurants.js";
+const MAX_TURNS = 6;
+const planningSystemPrompt = [
+    "You are an outing planning agent.",
+    "Use the provided tools to inspect candidates and feasibility before proposing plans.",
+    "Nearby search is already grounded on a resolved geographic anchor in the parsed intent.",
+    "Prefer plans that stay close to the resolved anchor and keep the activity-to-meal transfer short.",
+    "Return JSON only when you give the final answer.",
+    "Each final plan must include one activity step and one meal step.",
+    "Never invent target IDs. Only use IDs returned by the tools.",
+    "Return at most 2 plans, ordered best-first.",
+].join(" ");
+const planningRepairPrompt = [
+    "Return corrected JSON only.",
+    "The JSON must match this shape:",
+    '{"plans":[{"title":"string","steps":[{"stepType":"activity","targetId":"string","startTime":"HH:MM","endTime":"HH:MM","notes":["..."]},{"stepType":"meal","targetId":"string","startTime":"HH:MM","endTime":"HH:MM","notes":["..."]}],"notes":["..."],"shareMessage":"optional string","reservationNeeded":true,"suitabilityScore":85}]}',
+    "Do not wrap the JSON in markdown fences.",
+].join(" ");
+const planningTools = [
+    {
+        name: "search_activities",
+        description: "List nearby activities that fit the parsed group type and distance constraints.",
+        input_schema: { type: "object", properties: {} },
+    },
+    {
+        name: "search_restaurants",
+        description: "List nearby restaurants that fit the parsed group profile and distance constraints.",
+        input_schema: { type: "object", properties: {} },
+    },
+    {
+        name: "check_activity_fit",
+        description: "Check whether a specific activity matches the outing request.",
+        input_schema: {
+            type: "object",
+            properties: {
+                activityId: { type: "string" },
+            },
+            required: ["activityId"],
+        },
+    },
+    {
+        name: "check_restaurant_fit",
+        description: "Check whether a specific restaurant matches the outing request.",
+        input_schema: {
+            type: "object",
+            properties: {
+                restaurantId: { type: "string" },
+            },
+            required: ["restaurantId"],
+        },
+    },
+    {
+        name: "check_activity_availability",
+        description: "Look up whether a specific activity is currently available.",
+        input_schema: {
+            type: "object",
+            properties: {
+                activityId: { type: "string" },
+            },
+            required: ["activityId"],
+        },
+    },
+    {
+        name: "check_restaurant_availability",
+        description: "Look up whether a specific restaurant currently has availability and queue requirements.",
+        input_schema: {
+            type: "object",
+            properties: {
+                restaurantId: { type: "string" },
+            },
+            required: ["restaurantId"],
+        },
+    },
+    {
+        name: "check_queue",
+        description: "Summarize queue guidance for a specific restaurant.",
+        input_schema: {
+            type: "object",
+            properties: {
+                restaurantId: { type: "string" },
+            },
+            required: ["restaurantId"],
+        },
+    },
+];
+function toAssistantContent(content) {
+    const assistantContent = [];
+    for (const block of content) {
+        if (block.type === "text") {
+            assistantContent.push({ type: "text", text: block.text });
+            continue;
+        }
+        if (block.type === "tool_use") {
+            assistantContent.push({ type: "tool_use", id: block.id, name: block.name, input: block.input });
+        }
+    }
+    return assistantContent;
+}
+function extractJson(text) {
+    const trimmed = text.trim();
+    if (!trimmed) {
+        throw new Error("Planner returned an empty response.");
+    }
+    if (trimmed.startsWith("```") && trimmed.endsWith("```")) {
+        const withoutFence = trimmed.replace(/^```(?:json)?\s*/u, "").replace(/\s*```$/u, "");
+        return JSON.parse(withoutFence);
+    }
+    return JSON.parse(trimmed);
+}
+function parsePlanningResult(text) {
+    return planningAgentResultSchema.parse(extractJson(text));
+}
+function buildPlanningUserPrompt(intent, preferenceSummary) {
+    const preferenceBlock = buildPreferencePromptBlock(preferenceSummary);
+    return [
+        "Plan a nearby 4-6 hour afternoon outing.",
+        "Use tools before choosing venues.",
+        "Honor the current request first; use prior preferences only as a tiebreaker when the new request is underspecified.",
+        preferenceBlock,
+        "Parsed intent:",
+        JSON.stringify(intent, null, 2),
+        "Return JSON only for the final answer.",
+    ]
+        .filter(Boolean)
+        .join("\n");
+}
+function buildRepairMessage(intent, rawText, errorMessage) {
+    return [
+        "The previous planner response was invalid.",
+        `Validation error: ${errorMessage}`,
+        "Parsed intent:",
+        JSON.stringify(intent, null, 2),
+        "Previous response:",
+        rawText,
+    ].join("\n");
+}
+async function getActivityById(activityId) {
+    const activity = await getOutingProvider().getActivity(activityId);
+    if (!activity) {
+        throw new Error(`Unknown activityId: ${activityId}`);
+    }
+    return activity;
+}
+async function getRestaurantById(restaurantId) {
+    const restaurant = await getOutingProvider().getRestaurant(restaurantId);
+    if (!restaurant) {
+        throw new Error(`Unknown restaurantId: ${restaurantId}`);
+    }
+    return restaurant;
+}
+function asObject(input) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+        return {};
+    }
+    return input;
+}
+function buildToolResult(toolUseId, result, isError = false) {
+    return {
+        type: "tool_result",
+        tool_use_id: toolUseId,
+        content: JSON.stringify(result, null, 2),
+        is_error: isError,
+    };
+}
+function logToolResult(intent, toolUse, result) {
+    logEvent({
+        component: "planning-agent",
+        eventType: "agent.tool_result",
+        requestId: intent.request.requestId,
+        payload: {
+            toolUseId: toolUse.id,
+            toolName: toolUse.name,
+            result,
+        },
+    });
+    return result;
+}
+async function handleToolUse(intent, toolUse) {
+    const input = asObject(toolUse.input);
+    logEvent({
+        component: "planning-agent",
+        eventType: "agent.tool_call",
+        requestId: intent.request.requestId,
+        payload: {
+            toolUseId: toolUse.id,
+            toolName: toolUse.name,
+            input,
+        },
+    });
+    try {
+        switch (toolUse.name) {
+            case "search_activities":
+                return logToolResult(intent, toolUse, buildToolResult(toolUse.id, await searchActivities(intent)));
+            case "search_restaurants":
+                return logToolResult(intent, toolUse, buildToolResult(toolUse.id, await searchRestaurants(intent)));
+            case "check_activity_fit": {
+                const activity = await getActivityById(String(input.activityId ?? ""));
+                return logToolResult(intent, toolUse, buildToolResult(toolUse.id, checkActivityFit(intent, activity)));
+            }
+            case "check_restaurant_fit": {
+                const restaurant = await getRestaurantById(String(input.restaurantId ?? ""));
+                return logToolResult(intent, toolUse, buildToolResult(toolUse.id, checkRestaurantFit(intent, restaurant)));
+            }
+            case "check_activity_availability":
+                return logToolResult(intent, toolUse, buildToolResult(toolUse.id, (await checkActivityAvailability(String(input.activityId ?? ""))) ?? null));
+            case "check_restaurant_availability":
+                return logToolResult(intent, toolUse, buildToolResult(toolUse.id, (await checkRestaurantAvailability(String(input.restaurantId ?? ""))) ?? null));
+            case "check_queue": {
+                const restaurant = await getRestaurantById(String(input.restaurantId ?? ""));
+                const availability = await checkRestaurantAvailability(restaurant.restaurantId);
+                return logToolResult(intent, toolUse, buildToolResult(toolUse.id, checkQueue(restaurant.queueMinutes, availability?.queueRequired)));
+            }
+            default:
+                return logToolResult(intent, toolUse, buildToolResult(toolUse.id, { error: `Unsupported tool: ${toolUse.name}` }, true));
+        }
+    }
+    catch (error) {
+        return logToolResult(intent, toolUse, buildToolResult(toolUse.id, { error: error instanceof Error ? error.message : "Unknown tool error." }, true));
+    }
+}
+async function repairPlanningResult(intent, rawText, errorMessage) {
+    logEvent({
+        component: "planning-agent",
+        eventType: "llm.repair_attempt",
+        requestId: intent.request.requestId,
+        payload: {
+            rawText,
+            errorMessage,
+        },
+    });
+    const response = await callLlm({
+        system: planningRepairPrompt,
+        messages: [{ role: "user", content: buildRepairMessage(intent, rawText, errorMessage) }],
+        maxTokens: 1400,
+    });
+    return planningAgentResultSchema.parse(extractJson(response.text));
+}
+export async function runPlanningAgent(intent, preferenceSummary) {
+    const messages = [
+        {
+            role: "user",
+            content: buildPlanningUserPrompt(intent, preferenceSummary),
+        },
+    ];
+    for (let turn = 0; turn < MAX_TURNS; turn += 1) {
+        const response = await callLlm({
+            system: planningSystemPrompt,
+            messages,
+            tools: planningTools,
+            maxTokens: 1800,
+        });
+        const assistantContent = toAssistantContent(response.content);
+        if (assistantContent.length) {
+            messages.push({ role: "assistant", content: assistantContent });
+        }
+        const toolUses = response.content.filter((block) => block.type === "tool_use");
+        if (toolUses.length) {
+            messages.push({
+                role: "user",
+                content: await Promise.all(toolUses.map((toolUse) => handleToolUse(intent, toolUse))),
+            });
+            continue;
+        }
+        try {
+            const result = parsePlanningResult(response.text);
+            return {
+                plans: await Promise.all(result.plans.map(async (plan) => {
+                    const activityId = plan.steps.find((step) => step.stepType === "activity")?.targetId;
+                    const restaurantId = plan.steps.find((step) => step.stepType === "meal")?.targetId;
+                    const shareMessage = plan.shareMessage || !activityId || !restaurantId
+                        ? plan.shareMessage
+                        : buildShareMessage(intent, (await getActivityById(activityId)).name, (await getRestaurantById(restaurantId)).name);
+                    return {
+                        ...plan,
+                        shareMessage,
+                    };
+                })),
+            };
+        }
+        catch (error) {
+            logEvent({
+                component: "planning-agent",
+                eventType: "llm.validation_error",
+                requestId: intent.request.requestId,
+                traceId: response.traceId,
+                payload: {
+                    responseText: response.text,
+                    errorMessage: error instanceof Error ? error.message : "Planner output did not match the schema.",
+                },
+            });
+            if (turn !== MAX_TURNS - 1) {
+                return repairPlanningResult(intent, response.text, error instanceof Error ? error.message : "Planner output did not match the schema.");
+            }
+            throw new Error("Planner returned invalid structured output. Please retry.");
+        }
+    }
+    throw new Error("Planner exhausted its tool-calling budget without producing a final plan.");
+}

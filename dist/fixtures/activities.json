@@ -1,0 +1,47 @@
+[
+    {
+        "activityId": "activity_family_playground",
+        "name": "Sunshine Indoor Playground",
+        "type": "playground",
+        "suitableFor": ["family", "child-friendly"],
+        "durationMinutes": 90,
+        "distanceKm": 3.2,
+        "bookingRequired": false
+    },
+    {
+        "activityId": "activity_family_aquarium",
+        "name": "Mini Ocean Discovery Hall",
+        "type": "exhibition",
+        "suitableFor": ["family", "child-friendly"],
+        "durationMinutes": 80,
+        "distanceKm": 4.1,
+        "bookingRequired": true
+    },
+    {
+        "activityId": "activity_friends_gallery",
+        "name": "West Bund Photo Gallery",
+        "type": "exhibition",
+        "suitableFor": ["friends", "adults"],
+        "durationMinutes": 100,
+        "distanceKm": 4.5,
+        "bookingRequired": true
+    },
+    {
+        "activityId": "activity_friends_citywalk",
+        "name": "Old Street Citywalk Snack Route",
+        "type": "citywalk",
+        "suitableFor": ["friends", "adults"],
+        "durationMinutes": 120,
+        "distanceKm": 2.8,
+        "bookingRequired": false
+    },
+    {
+        "activityId": "activity_shared_park",
+        "name": "Riverside Leisure Park",
+        "type": "park",
+        "suitableFor": ["family", "friends", "child-friendly", "adults"],
+        "durationMinutes": 60,
+        "distanceKm": 1.9,
+        "bookingRequired": false
+    }
+]

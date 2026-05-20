@@ -1,0 +1,47 @@
+[
+  {
+    "restaurantId": "restaurant_family_lightmeal",
+    "name": "Green Bowl Light Kitchen",
+    "cuisine": "light_meal",
+    "dietaryTags": ["dieting-friendly", "family-friendly", "salad", "protein"],
+    "capacityState": "available",
+    "queueMinutes": 5,
+    "distanceKm": 2.4
+  },
+  {
+    "restaurantId": "restaurant_family_hotpot",
+    "name": "Mushroom Soup Hotpot House",
+    "cuisine": "hotpot",
+    "dietaryTags": ["family-friendly", "vegetables"],
+    "capacityState": "limited",
+    "queueMinutes": 20,
+    "distanceKm": 3.6
+  },
+  {
+    "restaurantId": "restaurant_friends_bistro",
+    "name": "Lane 8 Social Bistro",
+    "cuisine": "bistro",
+    "dietaryTags": ["friends", "sharing", "cocktail-free"],
+    "capacityState": "limited",
+    "queueMinutes": 15,
+    "distanceKm": 3.1
+  },
+  {
+    "restaurantId": "restaurant_friends_bbq",
+    "name": "Charcoal Yard BBQ",
+    "cuisine": "bbq",
+    "dietaryTags": ["friends", "sharing"],
+    "capacityState": "full",
+    "queueMinutes": 45,
+    "distanceKm": 3.9
+  },
+  {
+    "restaurantId": "restaurant_shared_cafe",
+    "name": "Near Home Garden Cafe",
+    "cuisine": "cafe",
+    "dietaryTags": ["friends", "family-friendly", "dieting-friendly"],
+    "capacityState": "available",
+    "queueMinutes": 0,
+    "distanceKm": 1.7
+  }
+]

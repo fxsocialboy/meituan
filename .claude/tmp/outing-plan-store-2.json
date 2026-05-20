@@ -1,0 +1,1839 @@
+{
+  "requests": {
+    "req-log-coverage": {
+      "requestId": "req-log-coverage",
+      "intent": {
+        "request": {
+          "requestId": "req-log-coverage",
+          "rawText": "今天下午和朋友出去玩几个小时，4个人，别太远",
+          "scenarioHint": "friends",
+          "preferredStartTime": "14:00",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "flexible",
+          "celebrationType": "none",
+          "mobilityNeeds": [],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "medium",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "friends",
+        "groupProfile": {
+          "groupType": "friends",
+          "adults": 4,
+          "children": 0,
+          "childAges": [],
+          "dietaryNotes": [],
+          "socialNotes": [
+            "4 adults",
+            "2 men",
+            "2 women"
+          ]
+        },
+        "keywords": [
+          "朋友",
+          "4个人"
+        ],
+        "optionalAddOns": [
+          "cake",
+          "flowers"
+        ],
+        "needsReview": false
+      },
+      "lifecycleState": "evaluated",
+      "plans": [
+        {
+          "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+          "title": "展览 + 聚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:00",
+              "endTime": "15:40",
+              "notes": [
+                "gallery visit"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_friends_bistro",
+              "targetName": "Lane 8 Social Bistro",
+              "startTime": "16:00",
+              "endTime": "17:30",
+              "notes": [
+                "bistro",
+                "queue about 15 minutes",
+                "advance queue recommended",
+                "sharing dishes"
+              ]
+            },
+            {
+              "stepId": "step-add_on",
+              "stepType": "add_on",
+              "targetId": "activity_friends_citywalk",
+              "targetName": "Old Street Citywalk Snack Route",
+              "startTime": "17:45",
+              "endTime": "19:00",
+              "notes": [
+                "optional follow-up activity"
+              ]
+            }
+          ],
+          "suitabilityScore": 71,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 14:00 出发，先去West Bund Photo Gallery，然后去Lane 8 Social Bistro，发给朋友们确认就行。",
+          "rationale": "friends outing · medium budget · flexible weather plan · exhibition matches friends outing; works for a 4-person social group · suggested add-ons: cake, flowers · activity requires advance booking",
+          "fitSummary": [
+            "exhibition matches friends outing",
+            "works for a 4-person social group",
+            "medium budget fit",
+            "bistro option matches the group"
+          ],
+          "recommendedAddOns": [
+            "cake",
+            "flowers"
+          ],
+          "executionPreview": [
+            "reserve Lane 8 Social Bistro",
+            "join queue or hold booking if needed",
+            "book West Bund Photo Gallery",
+            "prepare add-ons: cake, flowers",
+            "prepare for restaurant queue handling",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:00 前 30 分钟完成确认。",
+            "确认后尽快执行预订，避免现场排队或名额不足。",
+            "Lane 8 Social Bistro 可能需要排队，建议先取号再安排后续节奏。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。",
+            "如需仪式感，建议优先准备 cake、flowers。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [],
+          "readyToGoChecklist": [],
+          "executionPolicySummary": [],
+          "notes": [
+            "primary",
+            "exhibition matches friends outing",
+            "works for a 4-person social group",
+            "medium budget fit",
+            "activity requires advance booking",
+            "restaurant queue may take about 15 minutes"
+          ]
+        }
+      ],
+      "selectedPlanId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+      "confirmedPlanId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+      "confirmedAt": "2026-04-29T08:01:27.319Z",
+      "executionSummary": {
+        "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+        "actions": [
+          {
+            "actionId": "49991ddb-b466-47c7-843a-6f11bcd6f8b2",
+            "actionType": "join_waitlist",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "waitlist-rest-1003",
+            "message": "已加入排队队列：Lane 8 Social Bistro",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "cf09be6c-2240-43e0-84c4-d63440769f1a",
+            "actionType": "reserve_restaurant",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1003",
+            "message": "已提交餐厅预订：Lane 8 Social Bistro",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "0215f74e-cce4-45b5-9c33-87098c8c54d3",
+            "actionType": "hold_activity_slot",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "slot-activity_friends_gallery",
+            "message": "已锁定活动名额：West Bund Photo Gallery",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "df72e2f8-412e-43de-bd2a-fcb6d93dc7da",
+            "actionType": "book_activity",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "activity-activity_friends_gallery",
+            "message": "已提交活动预订：West Bund Photo Gallery",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "7dcd3b25-d7e7-4c51-b474-ccb8335c2e15",
+            "actionType": "order_addon",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "cake-cake",
+            "message": "已提交附加服务：cake",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "83da5c83-9151-481a-8686-fdf45c3e9a55",
+            "actionType": "send_share",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "share-friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "message": "已生成并发送分享文案：展览 + 聚餐",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 14:00 出发，先去West Bund Photo Gallery，然后去Lane 8 Social Bistro，发给朋友们确认就行。",
+        "selectedAddOns": [
+          "cake"
+        ],
+        "usedRecommendedAddOns": false,
+        "executionStatus": "ready_to_go",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [],
+        "departureAdvice": [],
+        "receiptSummary": [
+          "已完成 6 个动作",
+          "所有动作都已成功提交"
+        ],
+        "outcomeMessage": "主要预订和分享动作都已提交完成，可以直接把行程发给同行人。",
+        "nextSteps": [
+          "直接把分享文案发给同行人即可。",
+          "出发前 30 分钟再看一次排队和到店情况。"
+        ]
+      },
+      "securedReservationRefs": [],
+      "tripEvents": [
+        {
+          "eventId": "59b96ea0-0e0c-4021-9f83-97ff6e8f6388",
+          "requestId": "req-log-coverage",
+          "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+          "eventType": "completed",
+          "note": "great outing",
+          "createdAt": "2026-04-29T08:01:27.351Z"
+        }
+      ],
+      "feedback": {
+        "requestId": "req-log-coverage",
+        "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+        "overallRating": 4,
+        "wouldReuse": true,
+        "liked": [
+          "gallery"
+        ],
+        "disliked": [
+          "long_queue"
+        ],
+        "stepFeedback": [],
+        "budgetFit": "good",
+        "pacingFit": "good",
+        "weatherFit": "good",
+        "mobilityFit": "good",
+        "addOnFeedback": [],
+        "normalizedSignals": [
+          "queue_too_long",
+          "prefer_repeat_style",
+          "prefer_gallery",
+          "avoid_long_queue"
+        ],
+        "freeformNotes": "good flow",
+        "createdAt": "2026-04-29T08:01:27.356Z"
+      },
+      "preferenceSnapshot": {
+        "preferredActivityTypes": [
+          "West Bund Photo Gallery"
+        ],
+        "preferredCuisines": [
+          "Lane 8 Social Bistro"
+        ],
+        "avoidedActivityTypes": [],
+        "avoidedCuisines": [],
+        "preferredAddOns": [],
+        "dislikedAddOns": [],
+        "preferredBudgetLevel": "medium",
+        "preferredWeatherPreference": "flexible",
+        "mobilityDefaults": [],
+        "queueTolerance": "low",
+        "positiveSignals": [
+          "gallery",
+          "prefer_repeat_style",
+          "prefer_gallery"
+        ],
+        "negativeSignals": [
+          "long_queue",
+          "queue_too_long",
+          "avoid_long_queue"
+        ]
+      },
+      "createdAt": "2026-04-29T08:01:27.310Z",
+      "updatedAt": "2026-04-29T08:01:27.356Z"
+    },
+    "req-couple": {
+      "requestId": "req-couple",
+      "intent": {
+        "request": {
+          "requestId": "req-couple",
+          "rawText": "今天下午想和对象约会，室内一点，预算中等",
+          "scenarioHint": "couple",
+          "preferredStartTime": "15:00",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "indoor",
+          "celebrationType": "anniversary",
+          "mobilityNeeds": [],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "medium",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "couple",
+        "groupProfile": {
+          "groupType": "couple",
+          "adults": 2,
+          "children": 0,
+          "childAges": [],
+          "dietaryNotes": [
+            "dieting-friendly"
+          ],
+          "socialNotes": [
+            "date night"
+          ]
+        },
+        "keywords": [
+          "约会",
+          "纪念日"
+        ],
+        "optionalAddOns": [
+          "flowers"
+        ],
+        "needsReview": false
+      },
+      "lifecycleState": "planned",
+      "plans": [
+        {
+          "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+          "title": "陶艺 + 晚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_couple_art_cafe",
+              "targetName": "Moonlight Pottery Studio",
+              "startTime": "15:00",
+              "endTime": "16:50",
+              "durationMinutes": 110,
+              "bufferBeforeMinutes": 0,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "workshop",
+                "110 minute activity block",
+                "booking recommended before departure",
+                "indoor date"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_couple_art_cafe_restaurant_couple_bistro",
+              "targetName": "Transit to Olive Terrace Wine-Free Kitchen",
+              "startTime": "17:10",
+              "endTime": "17:23",
+              "durationMinutes": 13,
+              "travelMinutesFromPrevious": 13,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "13 minute transfer",
+                "flexible transfer mode"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_couple_bistro",
+              "targetName": "Olive Terrace Wine-Free Kitchen",
+              "startTime": "17:38",
+              "endTime": "19:08",
+              "durationMinutes": 90,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "mediterranean",
+                "queue about 0 minutes",
+                "no advance queue needed",
+                "quiet table"
+              ]
+            }
+          ],
+          "suitabilityScore": 61,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 15:00 出发，先去Moonlight Pottery Studio，然后去Olive Terrace Wine-Free Kitchen，按室内方案安排，适合纪念日，整体更有约会氛围，发给对方确认就行。",
+          "rationale": "couple outing · medium budget · indoor preference · short transfer between play and meal · workshop matches couple outing; supports a romantic date atmosphere · suggested add-ons: flowers, gift · activity slots are almost gone",
+          "fitSummary": [
+            "workshop matches couple outing",
+            "supports a romantic date atmosphere",
+            "indoor preference is satisfied",
+            "can be locked in before leaving home",
+            "medium budget fit",
+            "restaurant is not suitable for celebration requests"
+          ],
+          "recommendedAddOns": [
+            "flowers",
+            "gift"
+          ],
+          "executionPreview": [
+            "reserve Olive Terrace Wine-Free Kitchen",
+            "join queue or hold booking if needed",
+            "book Moonlight Pottery Studio",
+            "leave 13 minutes for the transfer to dinner",
+            "prepare add-ons: flowers, gift",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 15:00 前 30 分钟完成确认。",
+            "确认后尽快执行预订，避免现场排队或名额不足。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。",
+            "本方案按室内节奏设计，临时改户外可能影响整体体验。",
+            "如需仪式感，建议优先准备 flowers、gift。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [
+            "If activity booking pressure rises, pivot the outing step to Twilight Riverside Cruise."
+          ],
+          "readyToGoChecklist": [
+            "Secure a table for Olive Terrace Wine-Free Kitchen.",
+            "Lock the activity booking for Moonlight Pottery Studio.",
+            "Leave roughly 28 minutes between activity end and being seated for dinner.",
+            "Optional extras can be arranged after core bookings: flowers, gift."
+          ],
+          "executionPolicySummary": [
+            "Olive Terrace Wine-Free Kitchen is the primary blocker step for departure readiness.",
+            "Moonlight Pottery Studio also needs a confirmed booking before leaving.",
+            "Transit is budgeted at 13 minutes and should be preserved to protect dinner timing.",
+            "Add-ons are optional: flowers, gift."
+          ],
+          "notes": [
+            "primary",
+            "workshop matches couple outing",
+            "supports a romantic date atmosphere",
+            "indoor preference is satisfied",
+            "activity slots are almost gone",
+            "activity requires advance booking",
+            "activity hold only lasts about 15 minutes",
+            "party size is right at the restaurant limit"
+          ]
+        }
+      ],
+      "selectedPlanId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+      "confirmedPlanId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+      "confirmedAt": "2026-04-29T08:41:11.127Z",
+      "executionSummary": {
+        "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+        "actions": [
+          {
+            "actionId": "64d6174c-9a69-43ae-a3e1-2e05e78ba074",
+            "actionType": "reserve_restaurant",
+            "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1007",
+            "message": "已提交餐厅预订：Olive Terrace Wine-Free Kitchen",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "b2223f7e-2314-444d-9b81-641eb7a6b232",
+            "actionType": "hold_activity_slot",
+            "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "slot-activity_couple_art_cafe",
+            "message": "已锁定活动名额：Moonlight Pottery Studio",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "held"
+          },
+          {
+            "actionId": "ff972cf0-d6ed-44bb-9ad8-b2bc2cd4fedc",
+            "actionType": "book_activity",
+            "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "activity-activity_couple_art_cafe",
+            "message": "已提交活动预订：Moonlight Pottery Studio",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "3059290e-57ef-4416-a30e-c532fb335e0a",
+            "actionType": "order_addon",
+            "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "status": "failed",
+            "referenceId": "flowers-flowers",
+            "message": "附加服务下单失败：flowers",
+            "failureReason": "Local florist unavailable",
+            "blocking": false,
+            "degraded": true,
+            "retryable": false,
+            "outcomeCode": "rejected"
+          },
+          {
+            "actionId": "e5f237ff-f616-4eec-9fad-c7d59079280b",
+            "actionType": "order_addon",
+            "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "gift-gift",
+            "message": "已提交附加服务：gift",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "6a85e42b-4528-42e5-b2bd-4ea3c6e2d088",
+            "actionType": "send_share",
+            "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "share-couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+            "message": "已生成并发送分享文案：陶艺 + 晚餐",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 15:00 出发，先去Moonlight Pottery Studio，然后去Olive Terrace Wine-Free Kitchen，按室内方案安排，适合纪念日，整体更有约会氛围，发给对方确认就行。",
+        "selectedAddOns": [
+          "flowers",
+          "gift"
+        ],
+        "usedRecommendedAddOns": true,
+        "executionStatus": "partially_ready",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [
+          "Local florist unavailable"
+        ],
+        "departureAdvice": [
+          "按计划在 15:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。"
+        ],
+        "receiptSummary": [
+          "已完成 5 个动作",
+          "1 个动作失败",
+          "Local florist unavailable"
+        ],
+        "outcomeMessage": "大部分动作已完成，核心行程可执行，但有部分非阻塞项未达成。",
+        "nextSteps": [
+          "按计划在 15:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。",
+          "如需附加服务，建议改用其他商家或去掉失败的 add-on 后重试。"
+        ]
+      },
+      "securedReservationRefs": [
+        "reserve-rest-1007",
+        "slot-activity_couple_art_cafe",
+        "activity-activity_couple_art_cafe",
+        "flowers-flowers",
+        "gift-gift",
+        "share-couple_activity_couple_art_cafe_restaurant_couple_bistro_primary"
+      ],
+      "tripEvents": [],
+      "preferenceSnapshot": {
+        "preferredActivityTypes": [],
+        "preferredCuisines": [],
+        "avoidedActivityTypes": [],
+        "avoidedCuisines": [],
+        "preferredAddOns": [],
+        "dislikedAddOns": [],
+        "mobilityDefaults": [],
+        "queueTolerance": "high",
+        "positiveSignals": [],
+        "negativeSignals": []
+      },
+      "createdAt": "2026-04-29T08:33:07.936Z",
+      "updatedAt": "2026-05-06T11:01:33.243Z"
+    },
+    "req-exec": {
+      "requestId": "req-exec",
+      "intent": {
+        "request": {
+          "requestId": "req-exec",
+          "rawText": "今天下午想和对象约会，室内一点，预算中等",
+          "scenarioHint": "couple",
+          "preferredStartTime": "15:00",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "indoor",
+          "celebrationType": "anniversary",
+          "mobilityNeeds": [],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "medium",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "couple",
+        "groupProfile": {
+          "groupType": "couple",
+          "adults": 2,
+          "children": 0,
+          "childAges": [],
+          "dietaryNotes": [
+            "dieting-friendly"
+          ],
+          "socialNotes": [
+            "date night"
+          ]
+        },
+        "keywords": [
+          "约会",
+          "纪念日"
+        ],
+        "optionalAddOns": [
+          "flowers"
+        ],
+        "needsReview": false
+      },
+      "lifecycleState": "planned",
+      "plans": [
+        {
+          "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+          "title": "陶艺 + 晚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_couple_art_cafe",
+              "targetName": "Moonlight Pottery Studio",
+              "startTime": "15:00",
+              "endTime": "16:50",
+              "durationMinutes": 110,
+              "bufferBeforeMinutes": 0,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "workshop",
+                "110 minute activity block",
+                "booking recommended before departure",
+                "indoor date"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_couple_art_cafe_restaurant_couple_bistro",
+              "targetName": "Transit to Olive Terrace Wine-Free Kitchen",
+              "startTime": "17:10",
+              "endTime": "17:23",
+              "durationMinutes": 13,
+              "travelMinutesFromPrevious": 13,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "13 minute transfer",
+                "flexible transfer mode"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_couple_bistro",
+              "targetName": "Olive Terrace Wine-Free Kitchen",
+              "startTime": "17:38",
+              "endTime": "19:08",
+              "durationMinutes": 90,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "mediterranean",
+                "queue about 0 minutes",
+                "no advance queue needed",
+                "quiet table"
+              ]
+            }
+          ],
+          "suitabilityScore": 61,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 15:00 出发，先去Moonlight Pottery Studio，然后去Olive Terrace Wine-Free Kitchen，按室内方案安排，适合纪念日，整体更有约会氛围，发给对方确认就行。",
+          "rationale": "couple outing · medium budget · indoor preference · short transfer between play and meal · workshop matches couple outing; supports a romantic date atmosphere · suggested add-ons: flowers, gift · activity slots are almost gone",
+          "fitSummary": [
+            "workshop matches couple outing",
+            "supports a romantic date atmosphere",
+            "indoor preference is satisfied",
+            "can be locked in before leaving home",
+            "medium budget fit",
+            "restaurant is not suitable for celebration requests"
+          ],
+          "recommendedAddOns": [
+            "flowers",
+            "gift"
+          ],
+          "executionPreview": [
+            "reserve Olive Terrace Wine-Free Kitchen",
+            "join queue or hold booking if needed",
+            "book Moonlight Pottery Studio",
+            "leave 13 minutes for the transfer to dinner",
+            "prepare add-ons: flowers, gift",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 15:00 前 30 分钟完成确认。",
+            "确认后尽快执行预订，避免现场排队或名额不足。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。",
+            "本方案按室内节奏设计，临时改户外可能影响整体体验。",
+            "如需仪式感，建议优先准备 flowers、gift。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [
+            "If activity booking pressure rises, pivot the outing step to Twilight Riverside Cruise."
+          ],
+          "readyToGoChecklist": [
+            "Secure a table for Olive Terrace Wine-Free Kitchen.",
+            "Lock the activity booking for Moonlight Pottery Studio.",
+            "Leave roughly 28 minutes between activity end and being seated for dinner.",
+            "Optional extras can be arranged after core bookings: flowers, gift."
+          ],
+          "executionPolicySummary": [
+            "Olive Terrace Wine-Free Kitchen is the primary blocker step for departure readiness.",
+            "Moonlight Pottery Studio also needs a confirmed booking before leaving.",
+            "Transit is budgeted at 13 minutes and should be preserved to protect dinner timing.",
+            "Add-ons are optional: flowers, gift."
+          ],
+          "notes": [
+            "primary",
+            "workshop matches couple outing",
+            "supports a romantic date atmosphere",
+            "indoor preference is satisfied",
+            "activity slots are almost gone",
+            "activity requires advance booking",
+            "activity hold only lasts about 15 minutes",
+            "party size is right at the restaurant limit"
+          ]
+        }
+      ],
+      "securedReservationRefs": [],
+      "tripEvents": [],
+      "preferenceSnapshot": {
+        "preferredActivityTypes": [],
+        "preferredCuisines": [],
+        "avoidedActivityTypes": [],
+        "avoidedCuisines": [],
+        "preferredAddOns": [],
+        "dislikedAddOns": [],
+        "mobilityDefaults": [],
+        "queueTolerance": "high",
+        "positiveSignals": [],
+        "negativeSignals": []
+      },
+      "createdAt": "2026-04-29T08:41:11.123Z",
+      "updatedAt": "2026-04-29T08:46:29.162Z"
+    },
+    "req-exec-friend": {
+      "requestId": "req-exec-friend",
+      "intent": {
+        "request": {
+          "requestId": "req-exec-friend",
+          "rawText": "下午和朋友出去玩，先确认活动再说",
+          "scenarioHint": "friends",
+          "preferredStartTime": "14:00",
+          "durationHours": 4,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "indoor",
+          "celebrationType": "none",
+          "mobilityNeeds": [],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "medium",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "friends",
+        "groupProfile": {
+          "groupType": "friends",
+          "adults": 4,
+          "children": 0,
+          "childAges": [],
+          "dietaryNotes": [],
+          "socialNotes": []
+        },
+        "keywords": [
+          "朋友"
+        ],
+        "optionalAddOns": [],
+        "needsReview": false
+      },
+      "lifecycleState": "attention_needed",
+      "plans": [
+        {
+          "planId": "friends_activity_couple_river_cruise_restaurant_friends_bistro_primary",
+          "title": "展览 + 河岸巡游",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_couple_river_cruise",
+              "targetName": "Twilight Riverside Cruise",
+              "startTime": "14:00",
+              "endTime": "15:30",
+              "durationMinutes": 90,
+              "bufferBeforeMinutes": 0,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "cruise",
+                "90 minute activity block",
+                "booking recommended before departure",
+                "booking required"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_couple_river_cruise_restaurant_friends_bistro",
+              "targetName": "Transit to Lane 8 Social Bistro",
+              "startTime": "15:50",
+              "endTime": "16:08",
+              "durationMinutes": 18,
+              "travelMinutesFromPrevious": 18,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "18 minute transfer",
+                "flexible transfer mode"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_friends_bistro",
+              "targetName": "Lane 8 Social Bistro",
+              "startTime": "16:38",
+              "endTime": "18:13",
+              "durationMinutes": 95,
+              "bufferBeforeMinutes": 30,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "bistro",
+                "queue about 15 minutes",
+                "advance queue recommended",
+                "group dinner"
+              ]
+            }
+          ],
+          "suitabilityScore": 20,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 14:00 出发，先去Twilight Riverside Cruise，然后去Lane 8 Social Bistro，按室内方案安排，发给朋友们确认就行。",
+          "rationale": "friends outing · medium budget · indoor preference · activity does not match group type; works for a 4-person social dinner · activity availability is limited right now",
+          "fitSummary": [
+            "activity does not match group type",
+            "works for a 4-person social dinner",
+            "bistro option matches the group",
+            "medium budget fit"
+          ],
+          "recommendedAddOns": [],
+          "executionPreview": [
+            "reserve Lane 8 Social Bistro",
+            "join queue or hold booking if needed",
+            "book Twilight Riverside Cruise",
+            "leave 18 minutes for the transfer to dinner",
+            "prepare for restaurant queue handling",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:00 前 30 分钟完成确认。",
+            "确认后尽快执行预订，避免现场排队或名额不足。",
+            "Lane 8 Social Bistro 可能需要排队，建议先取号再安排后续节奏。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。",
+            "活动结束后预留约 18 分钟转场，避免吃饭时间被压缩。",
+            "本方案按室内节奏设计，临时改户外可能影响整体体验。"
+          ],
+          "operationalRiskLevel": "high",
+          "fallbackStrategySummary": [
+            "If the dinner queue spikes, switch the meal step to Near Home Garden Cafe.",
+            "If activity booking pressure rises, pivot the outing step to Moonlight Pottery Studio."
+          ],
+          "readyToGoChecklist": [
+            "Secure a queue number for Lane 8 Social Bistro.",
+            "Lock the activity booking for Twilight Riverside Cruise.",
+            "Leave roughly 48 minutes between activity end and being seated for dinner."
+          ],
+          "executionPolicySummary": [
+            "Lane 8 Social Bistro is the primary blocker step for departure readiness.",
+            "Twilight Riverside Cruise also needs a confirmed booking before leaving.",
+            "Transit is budgeted at 18 minutes and should be preserved to protect dinner timing."
+          ],
+          "notes": [
+            "booking pressure",
+            "activity does not match group type",
+            "works for a 4-person social dinner",
+            "bistro option matches the group",
+            "activity availability is limited right now",
+            "activity requires advance booking",
+            "restaurant queue may take about 15 minutes",
+            "transfer is noticeable",
+            "schedule runs longer than the requested outing window"
+          ]
+        }
+      ],
+      "selectedPlanId": "friends_activity_couple_river_cruise_restaurant_friends_bistro_primary",
+      "confirmedPlanId": "friends_activity_couple_river_cruise_restaurant_friends_bistro_primary",
+      "confirmedAt": "2026-04-29T08:46:15.845Z",
+      "executionSummary": {
+        "planId": "friends_activity_couple_river_cruise_restaurant_friends_bistro_primary",
+        "actions": [
+          {
+            "actionId": "0b3eb786-73cd-4e85-8538-978f731c3cab",
+            "actionType": "join_waitlist",
+            "planId": "friends_activity_couple_river_cruise_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "waitlist-rest-1003",
+            "message": "已加入排队队列：Lane 8 Social Bistro",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "waitlisted"
+          },
+          {
+            "actionId": "c276dbc0-666c-476e-8495-cad76ea91501",
+            "actionType": "reserve_restaurant",
+            "planId": "friends_activity_couple_river_cruise_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1003",
+            "message": "已提交餐厅预订：Lane 8 Social Bistro",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "9f59eed6-1d32-493e-9c70-cddfc0a1dc09",
+            "actionType": "hold_activity_slot",
+            "planId": "friends_activity_couple_river_cruise_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "slot-activity_couple_river_cruise",
+            "message": "已锁定活动名额：Twilight Riverside Cruise",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "held"
+          },
+          {
+            "actionId": "7d52c684-2d40-4398-92be-9f7ba5a0a68d",
+            "actionType": "book_activity",
+            "planId": "friends_activity_couple_river_cruise_restaurant_friends_bistro_primary",
+            "status": "failed",
+            "referenceId": "activity-activity_couple_river_cruise",
+            "message": "活动预订失败：Twilight Riverside Cruise",
+            "failureReason": "Activity booking failed.",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "rejected"
+          },
+          {
+            "actionId": "2524e308-0326-486b-87df-798c186bd1fd",
+            "actionType": "send_share",
+            "planId": "friends_activity_couple_river_cruise_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "share-friends_activity_couple_river_cruise_restaurant_friends_bistro_primary",
+            "message": "已生成并发送分享文案：展览 + 河岸巡游",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 14:00 出发，先去Twilight Riverside Cruise，然后去Lane 8 Social Bistro，按室内方案安排，发给朋友们确认就行。",
+        "selectedAddOns": [],
+        "usedRecommendedAddOns": false,
+        "executionStatus": "needs_attention",
+        "readyToGo": false,
+        "blockingIssues": [
+          "Activity booking failed."
+        ],
+        "degradedExperienceNotes": [],
+        "departureAdvice": [
+          "先补齐失败的关键预订，再决定是否按原计划出发。"
+        ],
+        "receiptSummary": [
+          "已完成 4 个动作",
+          "1 个动作失败",
+          "Activity booking failed."
+        ],
+        "outcomeMessage": "还有关键动作需要处理：Activity booking failed.",
+        "nextSteps": [
+          "先补齐失败的关键预订，再决定是否按原计划出发。",
+          "活动预订未完全成功，建议先确认名额再出发。"
+        ]
+      },
+      "fallbackReason": "Activity booking failed.",
+      "securedReservationRefs": [
+        "waitlist-rest-1003",
+        "reserve-rest-1003",
+        "slot-activity_couple_river_cruise",
+        "activity-activity_couple_river_cruise",
+        "share-friends_activity_couple_river_cruise_restaurant_friends_bistro_primary"
+      ],
+      "tripEvents": [],
+      "preferenceSnapshot": {
+        "preferredActivityTypes": [
+          "West Bund Photo Gallery"
+        ],
+        "preferredCuisines": [
+          "Lane 8 Social Bistro"
+        ],
+        "avoidedActivityTypes": [],
+        "avoidedCuisines": [],
+        "preferredAddOns": [],
+        "dislikedAddOns": [],
+        "preferredBudgetLevel": "medium",
+        "preferredWeatherPreference": "flexible",
+        "mobilityDefaults": [],
+        "queueTolerance": "low",
+        "positiveSignals": [
+          "gallery",
+          "prefer_repeat_style",
+          "prefer_gallery"
+        ],
+        "negativeSignals": [
+          "long_queue",
+          "queue_too_long",
+          "avoid_long_queue"
+        ]
+      },
+      "createdAt": "2026-04-29T08:46:15.840Z",
+      "updatedAt": "2026-04-29T08:46:29.185Z",
+      "lastError": "Activity booking failed."
+    },
+    "req-integration": {
+      "requestId": "req-integration",
+      "intent": {
+        "request": {
+          "requestId": "req-integration",
+          "rawText": "今天下午和朋友出去玩几个小时，4个人，别太远",
+          "scenarioHint": "friends",
+          "preferredStartTime": "14:00",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "flexible",
+          "celebrationType": "none",
+          "mobilityNeeds": [],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "medium",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "friends",
+        "groupProfile": {
+          "groupType": "friends",
+          "adults": 4,
+          "children": 0,
+          "childAges": [],
+          "dietaryNotes": [],
+          "socialNotes": [
+            "4 adults",
+            "2 men",
+            "2 women"
+          ]
+        },
+        "keywords": [
+          "朋友",
+          "4个人"
+        ],
+        "optionalAddOns": [
+          "cake",
+          "flowers"
+        ],
+        "needsReview": false
+      },
+      "lifecycleState": "evaluated",
+      "plans": [
+        {
+          "planId": "friends_activity_friends_citywalk_restaurant_shared_cafe_primary",
+          "title": "Citywalk + Cafe",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_citywalk",
+              "targetName": "Old Street Citywalk Snack Route",
+              "startTime": "14:00",
+              "endTime": "16:00",
+              "durationMinutes": 120,
+              "bufferBeforeMinutes": 0,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "citywalk",
+                "120 minute activity block",
+                "walk-in friendly"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_friends_citywalk_restaurant_shared_cafe",
+              "targetName": "Transit to Near Home Garden Cafe",
+              "startTime": "16:20",
+              "endTime": "16:34",
+              "durationMinutes": 14,
+              "travelMinutesFromPrevious": 14,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "14 minute transfer",
+                "flexible transfer mode"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:49",
+              "endTime": "18:24",
+              "durationMinutes": 95,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "cafe",
+                "queue about 0 minutes",
+                "no advance queue needed",
+                "relaxed meal"
+              ]
+            }
+          ],
+          "suitabilityScore": 76,
+          "fallbackLevel": "primary",
+          "reservationNeeded": false,
+          "shareMessage": "搞定了，下午 14:00 出发，先去Old Street Citywalk Snack Route，然后去Near Home Garden Cafe，发给朋友们确认就行。",
+          "rationale": "friends outing · medium budget · flexible weather plan · short transfer between play and meal · activity does not fit the budget; restaurant does not fit the budget · suggested add-ons: cake, flowers · party size is right at the restaurant limit",
+          "fitSummary": [
+            "activity does not fit the budget",
+            "restaurant does not fit the budget"
+          ],
+          "recommendedAddOns": [
+            "cake",
+            "flowers"
+          ],
+          "executionPreview": [
+            "reserve Near Home Garden Cafe",
+            "book Old Street Citywalk Snack Route",
+            "leave 14 minutes for the transfer to dinner",
+            "prepare add-ons: cake, flowers",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:00 前 30 分钟完成确认。",
+            "如需仪式感，建议优先准备 cake、flowers。"
+          ],
+          "operationalRiskLevel": "low",
+          "fallbackStrategySummary": [
+            "Keep Green Bowl Light Kitchen as the lower-friction backup dinner option."
+          ],
+          "readyToGoChecklist": [
+            "Secure a table for Near Home Garden Cafe.",
+            "Keep Old Street Citywalk Snack Route as the confirmed first stop.",
+            "Leave roughly 29 minutes between activity end and being seated for dinner.",
+            "Optional extras can be arranged after core bookings: cake, flowers."
+          ],
+          "executionPolicySummary": [
+            "Near Home Garden Cafe is the primary blocker step for departure readiness.",
+            "Old Street Citywalk Snack Route is walk-in friendly, so it only degrades the plan if it changes.",
+            "Transit is budgeted at 14 minutes and should be preserved to protect dinner timing.",
+            "Add-ons are optional: cake, flowers."
+          ],
+          "notes": [
+            "fallback",
+            "activity does not fit the budget",
+            "restaurant does not fit the budget",
+            "party size is right at the restaurant limit"
+          ]
+        },
+        {
+          "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+          "title": "展览 + 聚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:00",
+              "endTime": "15:40",
+              "durationMinutes": 100,
+              "bufferBeforeMinutes": 0,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "100 minute activity block",
+                "booking recommended before departure",
+                "gallery visit"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_friends_gallery_restaurant_friends_bistro",
+              "targetName": "Transit to Lane 8 Social Bistro",
+              "startTime": "16:00",
+              "endTime": "16:17",
+              "durationMinutes": 17,
+              "travelMinutesFromPrevious": 17,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "17 minute transfer",
+                "flexible transfer mode"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_friends_bistro",
+              "targetName": "Lane 8 Social Bistro",
+              "startTime": "16:47",
+              "endTime": "18:22",
+              "durationMinutes": 95,
+              "bufferBeforeMinutes": 30,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "bistro",
+                "queue about 15 minutes",
+                "advance queue recommended",
+                "sharing dishes"
+              ]
+            }
+          ],
+          "suitabilityScore": 59,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 14:00 出发，先去West Bund Photo Gallery，然后去Lane 8 Social Bistro，发给朋友们确认就行。",
+          "rationale": "friends outing · medium budget · flexible weather plan · exhibition matches friends outing; works for a 4-person social group · suggested add-ons: cake, flowers · activity slots are tightening · backup choice with lower execution risk",
+          "fitSummary": [
+            "exhibition matches friends outing",
+            "works for a 4-person social group",
+            "can be locked in before leaving home",
+            "medium budget fit",
+            "works for a 4-person social dinner",
+            "bistro option matches the group"
+          ],
+          "recommendedAddOns": [
+            "cake",
+            "flowers"
+          ],
+          "executionPreview": [
+            "reserve Lane 8 Social Bistro",
+            "join queue or hold booking if needed",
+            "book West Bund Photo Gallery",
+            "leave 17 minutes for the transfer to dinner",
+            "prepare add-ons: cake, flowers",
+            "prepare for restaurant queue handling",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:00 前 30 分钟完成确认。",
+            "确认后尽快执行预订，避免现场排队或名额不足。",
+            "Lane 8 Social Bistro 可能需要排队，建议先取号再安排后续节奏。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。",
+            "活动结束后预留约 17 分钟转场，避免吃饭时间被压缩。",
+            "如需仪式感，建议优先准备 cake、flowers。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [
+            "If the dinner queue spikes, switch the meal step to Near Home Garden Cafe.",
+            "If activity booking pressure rises, pivot the outing step to Old Street Citywalk Snack Route."
+          ],
+          "readyToGoChecklist": [
+            "Secure a queue number for Lane 8 Social Bistro.",
+            "Lock the activity booking for West Bund Photo Gallery.",
+            "Leave roughly 47 minutes between activity end and being seated for dinner.",
+            "Optional extras can be arranged after core bookings: cake, flowers."
+          ],
+          "executionPolicySummary": [
+            "Lane 8 Social Bistro is the primary blocker step for departure readiness.",
+            "West Bund Photo Gallery also needs a confirmed booking before leaving.",
+            "Transit is budgeted at 17 minutes and should be preserved to protect dinner timing.",
+            "Add-ons are optional: cake, flowers."
+          ],
+          "notes": [
+            "primary",
+            "exhibition matches friends outing",
+            "works for a 4-person social group",
+            "can be locked in before leaving home",
+            "activity slots are tightening",
+            "activity requires advance booking",
+            "restaurant queue may take about 15 minutes",
+            "transfer is noticeable"
+          ]
+        }
+      ],
+      "selectedPlanId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+      "confirmedPlanId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+      "confirmedAt": "2026-04-29T08:47:54.553Z",
+      "executionSummary": {
+        "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+        "actions": [
+          {
+            "actionId": "acf3a26f-f724-44dc-8496-75f298ea7f60",
+            "actionType": "join_waitlist",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+            "status": "succeeded",
+            "referenceId": "waitlist-rest-1003",
+            "message": "已加入排队队列：Lane 8 Social Bistro",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "waitlisted"
+          },
+          {
+            "actionId": "e4bff7a6-6b92-4f3f-939e-4ffac17f459f",
+            "actionType": "reserve_restaurant",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1003",
+            "message": "已提交餐厅预订：Lane 8 Social Bistro",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "8db8f501-f58c-4b97-a1f7-3e9a6887b8d9",
+            "actionType": "hold_activity_slot",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+            "status": "succeeded",
+            "referenceId": "slot-activity_friends_gallery",
+            "message": "已锁定活动名额：West Bund Photo Gallery",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "held"
+          },
+          {
+            "actionId": "21485173-df23-40da-86d4-dbaa3aac5767",
+            "actionType": "book_activity",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+            "status": "succeeded",
+            "referenceId": "activity-activity_friends_gallery",
+            "message": "已提交活动预订：West Bund Photo Gallery",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "d79f5746-6cb5-421a-896e-fc219cddbb31",
+            "actionType": "order_addon",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+            "status": "succeeded",
+            "referenceId": "cake-cake",
+            "message": "已提交附加服务：cake",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "d767a51d-b6d0-45da-b9a1-e063f42bef09",
+            "actionType": "order_addon",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+            "status": "failed",
+            "referenceId": "flowers-flowers",
+            "message": "附加服务下单失败：flowers",
+            "failureReason": "Local florist unavailable",
+            "blocking": false,
+            "degraded": true,
+            "retryable": false,
+            "outcomeCode": "rejected"
+          },
+          {
+            "actionId": "e7460fe2-b8b2-46c3-a48c-ef47d143e361",
+            "actionType": "send_share",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+            "status": "succeeded",
+            "referenceId": "share-friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+            "message": "已生成并发送分享文案：展览 + 聚餐",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 14:00 出发，先去West Bund Photo Gallery，然后去Lane 8 Social Bistro，发给朋友们确认就行。",
+        "selectedAddOns": [
+          "cake",
+          "flowers"
+        ],
+        "usedRecommendedAddOns": false,
+        "executionStatus": "partially_ready",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [
+          "Local florist unavailable"
+        ],
+        "departureAdvice": [
+          "按计划在 14:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。"
+        ],
+        "receiptSummary": [
+          "已完成 6 个动作",
+          "1 个动作失败",
+          "Local florist unavailable"
+        ],
+        "outcomeMessage": "大部分动作已完成，核心行程可执行，但有部分非阻塞项未达成。",
+        "nextSteps": [
+          "按计划在 14:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。",
+          "如需附加服务，建议改用其他商家或去掉失败的 add-on 后重试。"
+        ]
+      },
+      "securedReservationRefs": [
+        "waitlist-rest-1003",
+        "reserve-rest-1003",
+        "slot-activity_friends_gallery",
+        "activity-activity_friends_gallery",
+        "cake-cake",
+        "flowers-flowers",
+        "share-friends_activity_friends_gallery_restaurant_friends_bistro_fallback"
+      ],
+      "tripEvents": [
+        {
+          "eventId": "73852b06-bf6f-4446-8f9c-3d81b1cc3377",
+          "requestId": "req-integration",
+          "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+          "eventType": "completed",
+          "note": "friends finished outing",
+          "createdAt": "2026-04-29T08:47:54.586Z"
+        }
+      ],
+      "feedback": {
+        "requestId": "req-integration",
+        "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+        "overallRating": 4,
+        "wouldReuse": true,
+        "liked": [
+          "gallery"
+        ],
+        "disliked": [
+          "long_queue"
+        ],
+        "stepFeedback": [],
+        "budgetFit": "good",
+        "pacingFit": "good",
+        "weatherFit": "good",
+        "mobilityFit": "good",
+        "addOnFeedback": [],
+        "normalizedSignals": [
+          "queue_too_long",
+          "prefer_repeat_style",
+          "prefer_gallery",
+          "avoid_long_queue"
+        ],
+        "freeformNotes": "good flow",
+        "createdAt": "2026-04-29T08:47:54.600Z"
+      },
+      "preferenceSnapshot": {
+        "preferredActivityTypes": [
+          "Old Street Citywalk Snack Route",
+          "West Bund Photo Gallery"
+        ],
+        "preferredCuisines": [
+          "Near Home Garden Cafe",
+          "Lane 8 Social Bistro"
+        ],
+        "avoidedActivityTypes": [],
+        "avoidedCuisines": [],
+        "preferredAddOns": [],
+        "dislikedAddOns": [],
+        "preferredBudgetLevel": "medium",
+        "preferredWeatherPreference": "flexible",
+        "mobilityDefaults": [],
+        "queueTolerance": "low",
+        "positiveSignals": [
+          "gallery",
+          "prefer_repeat_style",
+          "prefer_gallery"
+        ],
+        "negativeSignals": [
+          "long_queue",
+          "queue_too_long",
+          "avoid_long_queue"
+        ]
+      },
+      "createdAt": "2026-04-29T08:47:54.534Z",
+      "updatedAt": "2026-04-29T08:47:54.600Z",
+      "lastError": "Local florist unavailable"
+    },
+    "req-friends-short": {
+      "requestId": "req-friends-short",
+      "intent": {
+        "request": {
+          "requestId": "req-friends-short",
+          "rawText": "下午和朋友4个人出去玩，别排太久，离家近一点",
+          "scenarioHint": "friends",
+          "preferredStartTime": "14:30",
+          "durationHours": 4,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "flexible",
+          "celebrationType": "none",
+          "mobilityNeeds": [],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "low",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "friends",
+        "groupProfile": {
+          "groupType": "friends",
+          "adults": 4,
+          "children": 0,
+          "childAges": [],
+          "dietaryNotes": [],
+          "socialNotes": [
+            "short outing"
+          ]
+        },
+        "keywords": [
+          "朋友",
+          "4个人"
+        ],
+        "optionalAddOns": [],
+        "needsReview": false
+      },
+      "lifecycleState": "planned",
+      "plans": [
+        {
+          "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+          "title": "展览 + 小馆子",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:30",
+              "endTime": "16:10",
+              "durationMinutes": 100,
+              "bufferBeforeMinutes": 0,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "100 minute activity block",
+                "booking recommended before departure",
+                "artsy stop"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_friends_gallery_restaurant_friends_bistro",
+              "targetName": "Transit to Lane 8 Social Bistro",
+              "startTime": "16:30",
+              "endTime": "16:47",
+              "durationMinutes": 17,
+              "travelMinutesFromPrevious": 17,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "17 minute transfer",
+                "flexible transfer mode"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_friends_bistro",
+              "targetName": "Lane 8 Social Bistro",
+              "startTime": "17:12",
+              "endTime": "18:47",
+              "durationMinutes": 95,
+              "bufferBeforeMinutes": 25,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "bistro",
+                "queue about 15 minutes",
+                "advance queue recommended",
+                "fallback dinner"
+              ]
+            }
+          ],
+          "suitabilityScore": 40,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 14:30 出发，先去West Bund Photo Gallery，然后去Lane 8 Social Bistro，发给朋友们确认就行。",
+          "rationale": "friends outing · medium budget · flexible weather plan · exhibition matches friends outing; works for a 4-person social group · activity slots are tightening",
+          "fitSummary": [
+            "exhibition matches friends outing",
+            "works for a 4-person social group",
+            "can be locked in before leaving home",
+            "medium budget fit",
+            "works for a 4-person social dinner",
+            "bistro option matches the group"
+          ],
+          "recommendedAddOns": [],
+          "executionPreview": [
+            "reserve Lane 8 Social Bistro",
+            "join queue or hold booking if needed",
+            "book West Bund Photo Gallery",
+            "leave 17 minutes for the transfer to dinner",
+            "prepare for restaurant queue handling",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:30 前 30 分钟完成确认。",
+            "确认后尽快执行预订，避免现场排队或名额不足。",
+            "Lane 8 Social Bistro 可能需要排队，建议先取号再安排后续节奏。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。",
+            "活动结束后预留约 17 分钟转场，避免吃饭时间被压缩。"
+          ],
+          "operationalRiskLevel": "high",
+          "fallbackStrategySummary": [
+            "If the dinner queue spikes, switch the meal step to Near Home Garden Cafe.",
+            "If activity booking pressure rises, pivot the outing step to Old Street Citywalk Snack Route."
+          ],
+          "readyToGoChecklist": [
+            "Secure a queue number for Lane 8 Social Bistro.",
+            "Lock the activity booking for West Bund Photo Gallery.",
+            "Leave roughly 42 minutes between activity end and being seated for dinner."
+          ],
+          "executionPolicySummary": [
+            "Lane 8 Social Bistro is the primary blocker step for departure readiness.",
+            "West Bund Photo Gallery also needs a confirmed booking before leaving.",
+            "Transit is budgeted at 17 minutes and should be preserved to protect dinner timing."
+          ],
+          "notes": [
+            "lower queue risk",
+            "exhibition matches friends outing",
+            "works for a 4-person social group",
+            "can be locked in before leaving home",
+            "activity slots are tightening",
+            "activity requires advance booking",
+            "restaurant queue may take about 15 minutes",
+            "transfer is noticeable",
+            "schedule runs longer than the requested outing window"
+          ]
+        },
+        {
+          "planId": "friends_activity_friends_gallery_restaurant_friends_bbq_fallback",
+          "title": "烧烤 + 展览",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:30",
+              "endTime": "16:10",
+              "durationMinutes": 100,
+              "bufferBeforeMinutes": 0,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "100 minute activity block",
+                "booking recommended before departure",
+                "artsy stop"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_friends_gallery_restaurant_friends_bbq",
+              "targetName": "Transit to Charcoal Yard BBQ",
+              "startTime": "16:30",
+              "endTime": "16:44",
+              "durationMinutes": 14,
+              "travelMinutesFromPrevious": 14,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "14 minute transfer",
+                "flexible transfer mode"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_friends_bbq",
+              "targetName": "Charcoal Yard BBQ",
+              "startTime": "17:09",
+              "endTime": "18:44",
+              "durationMinutes": 95,
+              "bufferBeforeMinutes": 25,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "bbq",
+                "queue about 45 minutes",
+                "advance queue recommended",
+                "popular dinner"
+              ]
+            }
+          ],
+          "suitabilityScore": 20,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 14:30 出发，先去West Bund Photo Gallery，然后去Charcoal Yard BBQ，发给朋友们确认就行。",
+          "rationale": "friends outing · medium budget · flexible weather plan · short transfer between play and meal · exhibition matches friends outing; works for a 4-person social group · activity slots are tightening · backup choice with lower execution risk",
+          "fitSummary": [
+            "exhibition matches friends outing",
+            "works for a 4-person social group",
+            "can be locked in before leaving home",
+            "medium budget fit",
+            "restaurant does not fit the budget"
+          ],
+          "recommendedAddOns": [],
+          "executionPreview": [
+            "reserve Charcoal Yard BBQ",
+            "join queue or hold booking if needed",
+            "book West Bund Photo Gallery",
+            "leave 14 minutes for the transfer to dinner",
+            "prepare for restaurant queue handling",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:30 前 30 分钟完成确认。",
+            "确认后尽快执行预订，避免现场排队或名额不足。",
+            "Charcoal Yard BBQ 可能需要排队，建议先取号再安排后续节奏。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。"
+          ],
+          "operationalRiskLevel": "high",
+          "fallbackStrategySummary": [
+            "If the dinner queue spikes, switch the meal step to Lane 8 Social Bistro.",
+            "If activity booking pressure rises, pivot the outing step to Old Street Citywalk Snack Route."
+          ],
+          "readyToGoChecklist": [
+            "Secure a queue number for Charcoal Yard BBQ.",
+            "Lock the activity booking for West Bund Photo Gallery.",
+            "Leave roughly 39 minutes between activity end and being seated for dinner."
+          ],
+          "executionPolicySummary": [
+            "Charcoal Yard BBQ is the primary blocker step for departure readiness.",
+            "West Bund Photo Gallery also needs a confirmed booking before leaving.",
+            "Transit is budgeted at 14 minutes and should be preserved to protect dinner timing."
+          ],
+          "notes": [
+            "high queue risk",
+            "exhibition matches friends outing",
+            "works for a 4-person social group",
+            "can be locked in before leaving home",
+            "activity slots are tightening",
+            "activity requires advance booking",
+            "restaurant has no immediate table availability",
+            "restaurant queue may take about 45 minutes",
+            "restaurant queue is volatile",
+            "schedule runs longer than the requested outing window"
+          ]
+        }
+      ],
+      "securedReservationRefs": [],
+      "tripEvents": [],
+      "preferenceSnapshot": {
+        "preferredActivityTypes": [
+          "Old Street Citywalk Snack Route",
+          "West Bund Photo Gallery"
+        ],
+        "preferredCuisines": [
+          "Near Home Garden Cafe",
+          "Lane 8 Social Bistro"
+        ],
+        "avoidedActivityTypes": [],
+        "avoidedCuisines": [],
+        "preferredAddOns": [],
+        "dislikedAddOns": [],
+        "preferredBudgetLevel": "medium",
+        "preferredWeatherPreference": "flexible",
+        "mobilityDefaults": [],
+        "queueTolerance": "low",
+        "positiveSignals": [
+          "gallery",
+          "prefer_repeat_style",
+          "prefer_gallery"
+        ],
+        "negativeSignals": [
+          "long_queue",
+          "queue_too_long",
+          "avoid_long_queue"
+        ]
+      },
+      "createdAt": "2026-04-29T09:04:46.441Z",
+      "updatedAt": "2026-05-06T11:01:33.273Z"
+    }
+  },
+  "currentConversation": {
+    "requestId": "req-friends-short",
+    "updatedAt": "2026-05-06T11:01:33.270Z"
+  }
+}

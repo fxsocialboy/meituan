@@ -1,0 +1,265 @@
+import { describe, expect, it } from "vitest";
+import { formatAgendaPresentation, formatExecutionPresentation, formatLifecyclePresentation, formatPlanPresentation } from "../../src/cli/presenters.js";
+import { executionSummarySchema } from "../../src/domain/execution.js";
+import { parsedIntentSchema } from "../../src/domain/intent.js";
+import { planCandidateSchema } from "../../src/domain/itinerary.js";
+import { requestLifecycleAggregateSchema } from "../../src/domain/lifecycle.js";
+const intent = parsedIntentSchema.parse({
+    request: {
+        requestId: "req-cli-demo",
+        rawText: "今天下午想和对象约会，室内一点，预算中等",
+        scenarioHint: "couple",
+        locationText: "北京海淀",
+        location: {
+            queryText: "北京海淀",
+            displayName: "北京市海淀区",
+            city: "北京",
+            district: "海淀区",
+            province: "北京",
+            country: "中国",
+            coordinates: { lat: 39.9854, lng: 116.3055 },
+            provider: "mock",
+            confidence: 0.95,
+            searchRadiusKm: 5,
+            source: "geocoded",
+        },
+        preferredStartTime: "15:00",
+        durationHours: 5,
+        maxDistanceKm: 5,
+        budgetLevel: "medium",
+        weatherPreference: "indoor",
+        celebrationType: "anniversary",
+        mobilityNeeds: [],
+        arrivalBufferMinutes: 15,
+        mealBufferMinutes: 20,
+        queueTolerance: "medium",
+        transitPreference: "flexible",
+        status: "received",
+    },
+    outingMode: "couple",
+    groupProfile: {
+        groupType: "couple",
+        adults: 2,
+        children: 0,
+        childAges: [],
+        dietaryNotes: ["dieting-friendly"],
+        socialNotes: ["date night"],
+    },
+    keywords: ["约会"],
+    optionalAddOns: ["flowers"],
+    needsReview: false,
+});
+const plan = planCandidateSchema.parse({
+    planId: "plan-cli-demo",
+    title: "陶艺 + 晚餐",
+    suitabilityScore: 92,
+    fallbackLevel: "primary",
+    reservationNeeded: true,
+    shareMessage: "搞定了，下午 15:00 出发，先去陶艺馆，再去餐厅。",
+    rationale: "best fit for a couple outing with indoor preference",
+    fitSummary: ["date atmosphere works well", "indoor schedule avoids weather friction"],
+    recommendedAddOns: ["flowers", "gift"],
+    executionPreview: ["hold activity slot", "reserve dinner table", "send share message after confirmation"],
+    executionReminders: ["15:00 前 30 分钟完成确认"],
+    operationalRiskLevel: "medium",
+    fallbackStrategySummary: ["if queue grows, switch the meal step to a lower-risk bistro"],
+    readyToGoChecklist: ["确认活动名额", "确认餐厅预订", "把分享文案发给同行人"],
+    executionPolicySummary: ["activity booking is required"],
+    notes: [],
+    steps: [
+        {
+            stepId: "activity-1",
+            stepType: "activity",
+            targetId: "activity_couple_art_cafe",
+            targetName: "陶艺馆",
+            startTime: "15:00",
+            endTime: "16:40",
+            durationMinutes: 100,
+            executionPolicy: "required",
+            failureImpact: "blocker",
+            notes: ["indoor date"],
+        },
+        {
+            stepId: "transit-1",
+            stepType: "transit",
+            targetId: "transit_activity_to_meal",
+            targetName: "步行转场",
+            startTime: "16:40",
+            endTime: "17:00",
+            durationMinutes: 20,
+            travelMinutesFromPrevious: 20,
+            notes: [],
+        },
+        {
+            stepId: "meal-1",
+            stepType: "meal",
+            targetId: "restaurant_couple_bistro",
+            targetName: "安静小馆",
+            startTime: "17:00",
+            endTime: "18:30",
+            durationMinutes: 90,
+            bufferBeforeMinutes: 10,
+            executionPolicy: "required",
+            failureImpact: "degrade",
+            notes: ["quiet table"],
+        },
+    ],
+});
+const summary = executionSummarySchema.parse({
+    planId: plan.planId,
+    actions: [
+        {
+            actionId: "a1",
+            actionType: "reserve_restaurant",
+            planId: plan.planId,
+            status: "succeeded",
+            referenceId: "rest-123",
+            message: "已提交餐厅预订：安静小馆",
+            blocking: true,
+            degraded: false,
+            retryable: false,
+            outcomeCode: "confirmed",
+        },
+        {
+            actionId: "a2",
+            actionType: "book_activity",
+            planId: plan.planId,
+            status: "succeeded",
+            referenceId: "act-123",
+            message: "已提交活动预订：陶艺馆",
+            blocking: true,
+            degraded: false,
+            retryable: false,
+            outcomeCode: "confirmed",
+        },
+        {
+            actionId: "a3",
+            actionType: "order_addon",
+            planId: plan.planId,
+            status: "failed",
+            message: "附加服务下单失败：flowers",
+            failureReason: "Local florist unavailable",
+            blocking: false,
+            degraded: true,
+            retryable: true,
+            outcomeCode: "rejected",
+        },
+        {
+            actionId: "a4",
+            actionType: "send_share",
+            planId: plan.planId,
+            status: "succeeded",
+            message: "已生成并发送分享文案：陶艺 + 晚餐",
+            blocking: false,
+            degraded: false,
+            retryable: false,
+            outcomeCode: "confirmed",
+        },
+    ],
+    shareMessage: plan.shareMessage,
+    selectedAddOns: ["flowers", "gift"],
+    usedRecommendedAddOns: true,
+    executionStatus: "partially_ready",
+    readyToGo: true,
+    blockingIssues: [],
+    degradedExperienceNotes: ["Local florist unavailable"],
+    departureAdvice: ["按计划在 15:00 左右出发即可。"],
+    receiptSummary: ["已完成 3 个动作", "1 个动作失败"],
+    outcomeMessage: "大部分动作已完成，核心行程可执行，但有部分非阻塞项未达成。",
+    nextSteps: ["如需附加服务，建议改用其他商家或去掉失败的 add-on 后重试。"],
+});
+describe("CLI presenters", () => {
+    it("renders agenda output with local and external sections", () => {
+        const output = formatAgendaPresentation({
+            generatedAt: "2026-05-17T08:00:00.000Z",
+            localItems: [
+                {
+                    itemId: "req-cli-demo",
+                    title: "陶艺 + 晚餐",
+                    startTimeLabel: "15:00",
+                    endTimeLabel: "18:30",
+                    statusLabel: "现在可出发",
+                    source: "local_outing",
+                    requestId: "req-cli-demo",
+                    planId: "plan-cli-demo",
+                    notes: ["北京市海淀区"],
+                },
+            ],
+            externalItems: [
+                {
+                    itemId: "ext-1",
+                    title: "团队例会",
+                    startTimeLabel: "10:00",
+                    endTimeLabel: "10:30",
+                    statusLabel: "已安排",
+                    source: "external_calendar",
+                    notes: [],
+                },
+            ],
+            externalSourceConfigured: true,
+            externalSourceHealthy: true,
+            userContext: {
+                displayName: "Yanyi",
+                timezone: "Asia/Shanghai",
+                todayAgendaSourceAvailable: true,
+            },
+            notes: ["已合并本地 outing 安排与外部日程。"],
+        });
+        expect(output).toContain("Yanyi，这是你今天的安排。");
+        expect(output).toContain("本地出游安排");
+        expect(output).toContain("15:00-18:30｜陶艺 + 晚餐｜现在可出发");
+        expect(output).toContain("外部日程");
+        expect(output).toContain("10:00-10:30｜团队例会｜已安排");
+    });
+    it("renders plan output as a readable demo summary", () => {
+        const output = formatPlanPresentation(intent, [plan]);
+        expect(output).toContain("已生成 1 条可执行方案，请求 ID：req-cli-demo");
+        expect(output).toContain("方案 1（推荐）｜陶艺 + 晚餐");
+        expect(output).toContain("适配分 92 · 执行风险 中 · 建议先锁定预订");
+        expect(output).toContain("检索锚点：北京市海淀区 · 半径 5 公里 · provider mock");
+        expect(output).toContain("行程安排");
+        expect(output).toContain("15:00-16:40 活动：陶艺馆");
+        expect(output).toContain("确认命令：npm run dev -- confirm --plan-id plan-cli-demo");
+    });
+    it("renders confirmation output around readiness instead of raw JSON", () => {
+        const output = formatExecutionPresentation(summary);
+        expect(output).toContain("核心行程已锁定，可出发但有轻微降级。");
+        expect(output).toContain("附加项：flowers、gift（已自动采用推荐项）");
+        expect(output).toContain("已完成动作");
+        expect(output).toContain("非阻塞降级项");
+        expect(output).toContain("Local florist unavailable");
+        expect(output).toContain("分享文案：搞定了，下午 15:00 出发，先去陶艺馆，再去餐厅。");
+    });
+    it("renders lifecycle status as a user-facing trip summary", () => {
+        const aggregate = requestLifecycleAggregateSchema.parse({
+            requestId: intent.request.requestId,
+            intent,
+            lifecycleState: "attention_needed",
+            plans: [plan],
+            selectedPlanId: plan.planId,
+            confirmedPlanId: plan.planId,
+            confirmedAt: "2026-04-29T08:00:00.000Z",
+            executionSummary: summary,
+            fallbackReason: "Activity slot still needs confirmation",
+            securedReservationRefs: ["rest-123", "act-123"],
+            tripEvents: [
+                {
+                    eventId: "evt-1",
+                    requestId: intent.request.requestId,
+                    planId: plan.planId,
+                    eventType: "departed",
+                    note: "left home",
+                    createdAt: "2026-04-29T08:10:00.000Z",
+                },
+            ],
+            createdAt: "2026-04-29T07:50:00.000Z",
+            updatedAt: "2026-04-29T08:10:00.000Z",
+        });
+        const output = formatLifecyclePresentation(aggregate);
+        expect(output).toContain("请求 req-cli-demo：可出发，但有少量降级项");
+        expect(output).toContain("当前方案：陶艺 + 晚餐（plan-cli-demo）");
+        expect(output).toContain("出发状态：核心行程已锁定，可出发但有轻微降级");
+        expect(output).toContain("已锁定资源：rest-123、act-123");
+        expect(output).toContain("最近动态：departed（left home）");
+    });
+});

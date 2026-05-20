@@ -1,0 +1,3152 @@
+{
+  "requests": {
+    "c6fb6397-7ecb-474b-b65b-e8a7fdfa2144": {
+      "requestId": "c6fb6397-7ecb-474b-b65b-e8a7fdfa2144",
+      "lifecycleState": "planned",
+      "plans": [
+        {
+          "planId": "family_activity_shared_park_restaurant_shared_cafe_fallback",
+          "title": "Riverside Leisure Park + Near Home Garden Cafe",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_shared_park",
+              "targetName": "Riverside Leisure Park",
+              "startTime": "14:00",
+              "endTime": "15:30",
+              "notes": [
+                "park activity",
+                "1.9km away"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:00",
+              "endTime": "17:30",
+              "notes": [
+                "cafe",
+                "queue about 0 minutes"
+              ]
+            },
+            {
+              "stepId": "step-extra",
+              "stepType": "add_on",
+              "targetId": "extra-family",
+              "targetName": "Riverside Leisure Park",
+              "startTime": "17:45",
+              "endTime": "19:00",
+              "notes": [
+                "optional follow-up activity"
+              ]
+            }
+          ],
+          "suitabilityScore": 83,
+          "fallbackLevel": "primary",
+          "reservationNeeded": false,
+          "shareMessage": "搞定了，下午 14:00 出发，先去Riverside Leisure Park，然后去Near Home Garden Cafe，发给家人确认就行。",
+          "rationale": "",
+          "fitSummary": [],
+          "recommendedAddOns": [],
+          "executionPreview": [],
+          "executionReminders": [],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [],
+          "readyToGoChecklist": [],
+          "executionPolicySummary": [],
+          "notes": []
+        }
+      ],
+      "securedReservationRefs": [],
+      "tripEvents": [],
+      "createdAt": "2026-04-29T09:07:38.086Z",
+      "updatedAt": "2026-04-29T09:07:38.086Z"
+    },
+    "e8805c3c-b725-470f-8fc8-4d9425c830f3": {
+      "requestId": "e8805c3c-b725-470f-8fc8-4d9425c830f3",
+      "lifecycleState": "failed",
+      "plans": [
+        {
+          "planId": "family_activity_family_playground_restaurant_shared_cafe_fallback",
+          "title": "Sunshine Indoor Playground + Near Home Garden Cafe",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_family_playground",
+              "targetName": "Sunshine Indoor Playground",
+              "startTime": "14:00",
+              "endTime": "15:30",
+              "notes": [
+                "playground activity",
+                "3.2km away",
+                "playground matches family outing",
+                "suitable for a 5-year-old child"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:00",
+              "endTime": "17:30",
+              "notes": [
+                "cafe",
+                "queue about 0 minutes",
+                "no advance queue needed",
+                "cafe option matches the group",
+                "seat status ready (available)",
+                "no queue required"
+              ]
+            },
+            {
+              "stepId": "step-extra",
+              "stepType": "add_on",
+              "targetId": "extra-family",
+              "targetName": "Riverside Leisure Park",
+              "startTime": "17:45",
+              "endTime": "19:00",
+              "notes": [
+                "optional follow-up activity",
+                "selected as fallback because the primary option scored higher"
+              ]
+            }
+          ],
+          "suitabilityScore": 89.5,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": false,
+          "shareMessage": "搞定了，下午 14:00 出发，先去Sunshine Indoor Playground，然后去Near Home Garden Cafe，发给家人确认就行。",
+          "rationale": "",
+          "fitSummary": [],
+          "recommendedAddOns": [],
+          "executionPreview": [],
+          "executionReminders": [],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [],
+          "readyToGoChecklist": [],
+          "executionPolicySummary": [],
+          "notes": [
+            "playground matches family outing",
+            "suitable for a 5-year-old child",
+            "cafe option matches the group",
+            "seat status ready (available)",
+            "no queue required"
+          ]
+        },
+        {
+          "planId": "family_activity_shared_park_restaurant_shared_cafe_primary",
+          "title": "Riverside Leisure Park + Near Home Garden Cafe",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_shared_park",
+              "targetName": "Riverside Leisure Park",
+              "startTime": "14:00",
+              "endTime": "15:30",
+              "notes": [
+                "park activity",
+                "1.9km away",
+                "park matches family outing",
+                "suitable for a 5-year-old child"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:00",
+              "endTime": "17:30",
+              "notes": [
+                "cafe",
+                "queue about 0 minutes",
+                "no advance queue needed",
+                "cafe option matches the group",
+                "seat status ready (available)",
+                "no queue required"
+              ]
+            },
+            {
+              "stepId": "step-extra",
+              "stepType": "add_on",
+              "targetId": "extra-family",
+              "targetName": "Riverside Leisure Park",
+              "startTime": "17:45",
+              "endTime": "19:00",
+              "notes": [
+                "optional follow-up activity"
+              ]
+            }
+          ],
+          "suitabilityScore": 93,
+          "fallbackLevel": "primary",
+          "reservationNeeded": false,
+          "shareMessage": "搞定了，下午 14:00 出发，先去Riverside Leisure Park，然后去Near Home Garden Cafe，发给家人确认就行。",
+          "rationale": "",
+          "fitSummary": [],
+          "recommendedAddOns": [],
+          "executionPreview": [],
+          "executionReminders": [],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [],
+          "readyToGoChecklist": [],
+          "executionPolicySummary": [],
+          "notes": [
+            "park matches family outing",
+            "suitable for a 5-year-old child",
+            "cafe option matches the group",
+            "seat status ready (available)",
+            "no queue required"
+          ]
+        }
+      ],
+      "selectedPlanId": "family_activity_shared_park_restaurant_shared_cafe_primary",
+      "confirmedPlanId": "family_activity_shared_park_restaurant_shared_cafe_primary",
+      "confirmedAt": "2026-04-28T01:59:03.180Z",
+      "executionSummary": {
+        "planId": "family_activity_shared_park_restaurant_shared_cafe_primary",
+        "actions": [
+          {
+            "actionId": "9b26301a-4f07-4da1-a53f-9f51acd13abc",
+            "actionType": "reserve_restaurant",
+            "planId": "family_activity_shared_park_restaurant_shared_cafe_primary",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1005",
+            "message": "",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "c527f155-a247-4e80-a6ad-62f7760505e1",
+            "actionType": "book_activity",
+            "planId": "family_activity_shared_park_restaurant_shared_cafe_primary",
+            "status": "succeeded",
+            "referenceId": "activity-activity_shared_park",
+            "message": "",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "9102a127-f977-436c-a218-aa6671484a1b",
+            "actionType": "order_addon",
+            "planId": "family_activity_shared_park_restaurant_shared_cafe_primary",
+            "status": "succeeded",
+            "referenceId": "cake-cake",
+            "message": "",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "fc7ceead-f4de-4e09-8d69-9ea54452a5f7",
+            "actionType": "order_addon",
+            "planId": "family_activity_shared_park_restaurant_shared_cafe_primary",
+            "status": "failed",
+            "referenceId": "flowers-flowers",
+            "message": "",
+            "failureReason": "Local florist unavailable",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 14:00 出发，先去Riverside Leisure Park，然后去Near Home Garden Cafe，发给家人确认就行。",
+        "selectedAddOns": [],
+        "usedRecommendedAddOns": false,
+        "executionStatus": "ready_to_go",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [],
+        "departureAdvice": [],
+        "receiptSummary": [],
+        "outcomeMessage": "",
+        "nextSteps": []
+      },
+      "securedReservationRefs": [],
+      "tripEvents": [],
+      "createdAt": "2026-04-29T09:07:38.086Z",
+      "updatedAt": "2026-04-29T09:07:38.086Z"
+    },
+    "req-integration": {
+      "requestId": "req-integration",
+      "lifecycleState": "failed",
+      "plans": [
+        {
+          "planId": "friends_activity_friends_citywalk_restaurant_shared_cafe_fallback",
+          "title": "Citywalk + Cafe",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_citywalk",
+              "targetName": "Old Street Citywalk Snack Route",
+              "startTime": "14:00",
+              "endTime": "16:00",
+              "notes": [
+                "citywalk"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:15",
+              "endTime": "17:30",
+              "notes": [
+                "cafe",
+                "queue about 0 minutes",
+                "no advance queue needed",
+                "relaxed meal"
+              ]
+            },
+            {
+              "stepId": "step-add_on",
+              "stepType": "add_on",
+              "targetId": "activity_friends_citywalk",
+              "targetName": "Old Street Citywalk Snack Route",
+              "startTime": "17:45",
+              "endTime": "19:00",
+              "notes": [
+                "optional follow-up activity"
+              ]
+            }
+          ],
+          "suitabilityScore": 82,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": false,
+          "shareMessage": "搞定了，下午 14:00 出发，先去Old Street Citywalk Snack Route，然后去Near Home Garden Cafe，发给朋友们确认就行。",
+          "rationale": "",
+          "fitSummary": [],
+          "recommendedAddOns": [],
+          "executionPreview": [],
+          "executionReminders": [],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [],
+          "readyToGoChecklist": [],
+          "executionPolicySummary": [],
+          "notes": [
+            "fallback"
+          ]
+        },
+        {
+          "planId": "friends_activity_friends_citywalk_restaurant_shared_cafe_primary",
+          "title": "Citywalk + Cafe",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_citywalk",
+              "targetName": "Old Street Citywalk Snack Route",
+              "startTime": "14:00",
+              "endTime": "16:00",
+              "notes": [
+                "citywalk"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:15",
+              "endTime": "17:30",
+              "notes": [
+                "cafe",
+                "queue about 0 minutes",
+                "no advance queue needed",
+                "relaxed meal"
+              ]
+            },
+            {
+              "stepId": "step-add_on",
+              "stepType": "add_on",
+              "targetId": "activity_friends_citywalk",
+              "targetName": "Old Street Citywalk Snack Route",
+              "startTime": "17:45",
+              "endTime": "19:00",
+              "notes": [
+                "optional follow-up activity"
+              ]
+            }
+          ],
+          "suitabilityScore": 82,
+          "fallbackLevel": "primary",
+          "reservationNeeded": false,
+          "shareMessage": "搞定了，下午 14:00 出发，先去Old Street Citywalk Snack Route，然后去Near Home Garden Cafe，发给朋友们确认就行。",
+          "rationale": "friends outing · medium budget · flexible weather plan · activity does not fit the budget; restaurant does not fit the budget",
+          "fitSummary": [
+            "activity does not fit the budget",
+            "restaurant does not fit the budget"
+          ],
+          "recommendedAddOns": [],
+          "executionPreview": [
+            "reserve Near Home Garden Cafe",
+            "book Old Street Citywalk Snack Route",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [],
+          "readyToGoChecklist": [],
+          "executionPolicySummary": [],
+          "notes": [
+            "fallback",
+            "activity does not fit the budget",
+            "restaurant does not fit the budget"
+          ]
+        },
+        {
+          "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+          "title": "展览 + 聚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:00",
+              "endTime": "15:40",
+              "notes": [
+                "gallery visit"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_friends_bistro",
+              "targetName": "Lane 8 Social Bistro",
+              "startTime": "16:00",
+              "endTime": "17:30",
+              "notes": [
+                "bistro",
+                "queue about 15 minutes",
+                "advance queue recommended",
+                "sharing dishes"
+              ]
+            },
+            {
+              "stepId": "step-add_on",
+              "stepType": "add_on",
+              "targetId": "activity_friends_citywalk",
+              "targetName": "Old Street Citywalk Snack Route",
+              "startTime": "17:45",
+              "endTime": "19:00",
+              "notes": [
+                "optional follow-up activity"
+              ]
+            }
+          ],
+          "suitabilityScore": 90,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 14:00 出发，先去West Bund Photo Gallery，然后去Lane 8 Social Bistro，发给朋友们确认就行。",
+          "rationale": "",
+          "fitSummary": [],
+          "recommendedAddOns": [],
+          "executionPreview": [],
+          "executionReminders": [],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [],
+          "readyToGoChecklist": [],
+          "executionPolicySummary": [],
+          "notes": [
+            "primary"
+          ]
+        },
+        {
+          "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_fallback",
+          "title": "展览 + 聚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:00",
+              "endTime": "15:40",
+              "notes": [
+                "gallery visit"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_friends_bistro",
+              "targetName": "Lane 8 Social Bistro",
+              "startTime": "16:00",
+              "endTime": "17:30",
+              "notes": [
+                "bistro",
+                "queue about 15 minutes",
+                "advance queue recommended",
+                "sharing dishes"
+              ]
+            },
+            {
+              "stepId": "step-add_on",
+              "stepType": "add_on",
+              "targetId": "activity_friends_citywalk",
+              "targetName": "Old Street Citywalk Snack Route",
+              "startTime": "17:45",
+              "endTime": "19:00",
+              "notes": [
+                "optional follow-up activity"
+              ]
+            }
+          ],
+          "suitabilityScore": 71,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 14:00 出发，先去West Bund Photo Gallery，然后去Lane 8 Social Bistro，发给朋友们确认就行。",
+          "rationale": "friends outing · medium budget · flexible weather plan · backup choice with lower execution risk · exhibition matches friends outing; works for a 4-person social group · activity requires advance booking",
+          "fitSummary": [
+            "exhibition matches friends outing",
+            "works for a 4-person social group",
+            "medium budget fit",
+            "bistro option matches the group"
+          ],
+          "recommendedAddOns": [],
+          "executionPreview": [
+            "reserve Lane 8 Social Bistro",
+            "join queue or hold booking if needed",
+            "book West Bund Photo Gallery",
+            "prepare for restaurant queue handling",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [],
+          "readyToGoChecklist": [],
+          "executionPolicySummary": [],
+          "notes": [
+            "primary",
+            "exhibition matches friends outing",
+            "works for a 4-person social group",
+            "medium budget fit",
+            "activity requires advance booking",
+            "restaurant queue may take about 15 minutes"
+          ]
+        }
+      ],
+      "selectedPlanId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+      "confirmedPlanId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+      "confirmedAt": "2026-04-29T03:33:35.382Z",
+      "executionSummary": {
+        "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+        "actions": [
+          {
+            "actionId": "fa6a56cc-9bab-463e-bdef-223929760b32",
+            "actionType": "join_waitlist",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "waitlist-rest-1003",
+            "message": "",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "1ea6fffe-b29c-435b-b30a-32b56d8b3bfc",
+            "actionType": "reserve_restaurant",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1003",
+            "message": "",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "21e344a0-6431-4210-9095-2dbb9f2f8676",
+            "actionType": "hold_activity_slot",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "slot-activity_friends_gallery",
+            "message": "",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "aca6acca-d889-412f-9c55-f20f6bad848e",
+            "actionType": "book_activity",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "activity-activity_friends_gallery",
+            "message": "",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "66d66018-a8e4-4aa9-8a84-052cd90aacdb",
+            "actionType": "order_addon",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "cake-cake",
+            "message": "",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "10715214-a917-40cc-b079-5e6e7cc6650d",
+            "actionType": "order_addon",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "failed",
+            "referenceId": "flowers-flowers",
+            "message": "",
+            "failureReason": "Local florist unavailable",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "70b8300f-eda4-4c01-8f61-91e84fc5a33c",
+            "actionType": "send_share",
+            "planId": "friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "status": "succeeded",
+            "referenceId": "share-friends_activity_friends_gallery_restaurant_friends_bistro_primary",
+            "message": "",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 14:00 出发，先去West Bund Photo Gallery，然后去Lane 8 Social Bistro，发给朋友们确认就行。",
+        "selectedAddOns": [],
+        "usedRecommendedAddOns": false,
+        "executionStatus": "ready_to_go",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [],
+        "departureAdvice": [],
+        "receiptSummary": [],
+        "outcomeMessage": "",
+        "nextSteps": []
+      },
+      "securedReservationRefs": [],
+      "tripEvents": [],
+      "createdAt": "2026-04-29T09:07:38.086Z",
+      "updatedAt": "2026-04-29T09:07:38.086Z"
+    },
+    "cd4a3165-7a51-4352-99ab-08fc305abb81": {
+      "requestId": "cd4a3165-7a51-4352-99ab-08fc305abb81",
+      "lifecycleState": "planned",
+      "plans": [
+        {
+          "planId": "friends_activity_shared_park_restaurant_shared_cafe_fallback",
+          "title": "Riverside Leisure Park + Near Home Garden Cafe",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_shared_park",
+              "targetName": "Riverside Leisure Park",
+              "startTime": "14:00",
+              "endTime": "15:30",
+              "notes": [
+                "park activity",
+                "1.9km away",
+                "park matches friends outing",
+                "works for a 4-person social group"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:00",
+              "endTime": "17:30",
+              "notes": [
+                "cafe",
+                "queue about 0 minutes",
+                "no advance queue needed",
+                "cafe option matches the group",
+                "seat status ready (available)",
+                "no queue required"
+              ]
+            },
+            {
+              "stepId": "step-extra",
+              "stepType": "add_on",
+              "targetId": "extra-friends",
+              "targetName": "Old Street Citywalk Snack Route",
+              "startTime": "17:45",
+              "endTime": "19:00",
+              "notes": [
+                "optional follow-up activity"
+              ]
+            }
+          ],
+          "suitabilityScore": 93,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": false,
+          "shareMessage": "搞定了，下午 14:00 出发，先去Riverside Leisure Park，然后去Near Home Garden Cafe，发给朋友们确认就行。",
+          "rationale": "",
+          "fitSummary": [],
+          "recommendedAddOns": [],
+          "executionPreview": [],
+          "executionReminders": [],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [],
+          "readyToGoChecklist": [],
+          "executionPolicySummary": [],
+          "notes": [
+            "park matches friends outing",
+            "works for a 4-person social group",
+            "cafe option matches the group",
+            "seat status ready (available)",
+            "no queue required",
+            "selected as fallback because the primary option scored higher"
+          ]
+        }
+      ],
+      "securedReservationRefs": [],
+      "tripEvents": [],
+      "createdAt": "2026-04-29T09:07:38.086Z",
+      "updatedAt": "2026-04-29T09:07:38.086Z"
+    },
+    "req-couple": {
+      "requestId": "req-couple",
+      "lifecycleState": "planned",
+      "plans": [
+        {
+          "planId": "couple_activity_couple_art_cafe_restaurant_couple_bistro_primary",
+          "title": "陶艺 + 晚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_couple_art_cafe",
+              "targetName": "Moonlight Pottery Studio",
+              "startTime": "15:00",
+              "endTime": "16:40",
+              "notes": [
+                "indoor date"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_couple_bistro",
+              "targetName": "Olive Terrace Wine-Free Kitchen",
+              "startTime": "17:00",
+              "endTime": "18:30",
+              "notes": [
+                "mediterranean",
+                "queue about 0 minutes",
+                "no advance queue needed",
+                "quiet table"
+              ]
+            },
+            {
+              "stepId": "step-add_on",
+              "stepType": "add_on",
+              "targetId": "activity_mixed_group_teahouse",
+              "targetName": "Garden Tea Courtyard",
+              "startTime": "17:45",
+              "endTime": "19:00",
+              "notes": [
+                "optional follow-up activity"
+              ]
+            }
+          ],
+          "suitabilityScore": 72,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 15:00 出发，先去Moonlight Pottery Studio，然后去Olive Terrace Wine-Free Kitchen，按室内方案安排，适合纪念日，整体更有约会氛围，发给对方确认就行。",
+          "rationale": "couple outing · medium budget · indoor preference · workshop matches couple outing; supports a relaxed date atmosphere · activity requires advance booking",
+          "fitSummary": [
+            "workshop matches couple outing",
+            "supports a relaxed date atmosphere",
+            "indoor preference is satisfied",
+            "medium budget fit",
+            "restaurant is not suitable for celebration requests"
+          ],
+          "recommendedAddOns": [],
+          "executionPreview": [
+            "reserve Olive Terrace Wine-Free Kitchen",
+            "join queue or hold booking if needed",
+            "book Moonlight Pottery Studio",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [],
+          "readyToGoChecklist": [],
+          "executionPolicySummary": [],
+          "notes": [
+            "primary",
+            "workshop matches couple outing",
+            "supports a relaxed date atmosphere",
+            "indoor preference is satisfied",
+            "activity slots are tight",
+            "activity requires advance booking"
+          ]
+        }
+      ],
+      "securedReservationRefs": [],
+      "tripEvents": [],
+      "createdAt": "2026-04-29T09:07:38.086Z",
+      "updatedAt": "2026-04-29T09:07:38.086Z"
+    },
+    "demo-family-moju0k4j": {
+      "requestId": "demo-family-moju0k4j",
+      "intent": {
+        "request": {
+          "requestId": "demo-family-moju0k4j",
+          "rawText": "今天下午想带老婆和 5 岁孩子出去玩 4-5 小时，别太远，室内一点，吃饭清淡些。",
+          "scenarioHint": "family",
+          "preferredStartTime": "14:00",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "indoor",
+          "celebrationType": "none",
+          "mobilityNeeds": [
+            "stroller-friendly"
+          ],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "low",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "family",
+        "groupProfile": {
+          "groupType": "family",
+          "adults": 2,
+          "children": 1,
+          "childAges": [
+            5
+          ],
+          "dietaryNotes": [
+            "dieting-friendly"
+          ],
+          "socialNotes": [
+            "near home"
+          ]
+        },
+        "keywords": [
+          "家庭",
+          "亲子",
+          "5岁孩子"
+        ],
+        "optionalAddOns": [
+          "cake"
+        ],
+        "needsReview": false
+      },
+      "lifecycleState": "ready_to_go",
+      "plans": [
+        {
+          "planId": "demo_family_primary_moju0k4j",
+          "title": "室内乐园 + 轻食晚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_family_playground",
+              "targetName": "Sunshine Indoor Playground",
+              "startTime": "14:00",
+              "endTime": "15:30",
+              "durationMinutes": 90,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "playground",
+                "walk-in friendly"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_family_playground_restaurant_family_lightmeal",
+              "targetName": "Transit to Green Bowl Light Kitchen",
+              "startTime": "15:50",
+              "endTime": "16:05",
+              "durationMinutes": 15,
+              "travelMinutesFromPrevious": 15,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "family-friendly transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_family_lightmeal",
+              "targetName": "Green Bowl Light Kitchen",
+              "startTime": "16:20",
+              "endTime": "17:35",
+              "durationMinutes": 75,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "light_meal",
+                "no advance queue needed"
+              ]
+            }
+          ],
+          "suitabilityScore": 94,
+          "fallbackLevel": "primary",
+          "reservationNeeded": false,
+          "shareMessage": "搞定了，下午 14:00 出发，先去 Sunshine Indoor Playground 放电，再去 Green Bowl Light Kitchen 吃轻食，整体都在家附近。",
+          "rationale": "family outing · medium budget · indoor preference · child-friendly pacing · short transfer between play and meal",
+          "fitSummary": [
+            "comfortable for a 5-year-old child",
+            "light meal works for dieting-friendly dinner",
+            "low-friction nearby family route"
+          ],
+          "recommendedAddOns": [
+            "cake"
+          ],
+          "executionPreview": [
+            "reserve Green Bowl Light Kitchen if needed",
+            "keep Sunshine Indoor Playground as the first stop",
+            "prepare add-ons: cake",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:00 前 30 分钟完成确认。",
+            "本方案按室内节奏设计，临时改户外可能影响整体体验。"
+          ],
+          "operationalRiskLevel": "low",
+          "fallbackStrategySummary": [
+            "If the playground gets crowded, switch the outing step to Mini Ocean Discovery Hall."
+          ],
+          "readyToGoChecklist": [
+            "Secure a table for Green Bowl Light Kitchen.",
+            "Keep Sunshine Indoor Playground as the confirmed first stop.",
+            "Optional extras can be arranged after core bookings: cake."
+          ],
+          "executionPolicySummary": [
+            "Green Bowl Light Kitchen is the primary blocker step for departure readiness.",
+            "Sunshine Indoor Playground is walk-in friendly, so it only degrades the plan if it changes."
+          ],
+          "notes": [
+            "child-friendly",
+            "dieting-friendly"
+          ]
+        },
+        {
+          "planId": "demo_family_fallback_moju0k4j",
+          "title": "海洋馆 + 咖啡简餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_family_aquarium",
+              "targetName": "Mini Ocean Discovery Hall",
+              "startTime": "14:00",
+              "endTime": "15:20",
+              "durationMinutes": 80,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "booking recommended before departure"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_family_aquarium_restaurant_shared_cafe",
+              "targetName": "Transit to Near Home Garden Cafe",
+              "startTime": "15:40",
+              "endTime": "15:55",
+              "durationMinutes": 15,
+              "travelMinutesFromPrevious": 15,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "family-friendly transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:10",
+              "endTime": "17:25",
+              "durationMinutes": 75,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "cafe",
+                "no advance queue needed"
+              ]
+            }
+          ],
+          "suitabilityScore": 86,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": true,
+          "shareMessage": "备选也准备好了，下午先去 Mini Ocean Discovery Hall，再去 Near Home Garden Cafe，节奏更稳。",
+          "rationale": "family outing · indoor preference · backup choice with lower execution risk",
+          "fitSummary": [
+            "indoor backup for rainy-day family flow",
+            "quick cafe handoff keeps the outing close to home"
+          ],
+          "recommendedAddOns": [
+            "cake"
+          ],
+          "executionPreview": [
+            "book Mini Ocean Discovery Hall",
+            "reserve Near Home Garden Cafe",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "活动侧存在预约压力，建议确认后立即锁定名额。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [
+            "Keep Green Bowl Light Kitchen as the easier dinner backup if timing changes."
+          ],
+          "readyToGoChecklist": [
+            "Lock the activity booking for Mini Ocean Discovery Hall.",
+            "Secure a table for Near Home Garden Cafe."
+          ],
+          "executionPolicySummary": [
+            "Mini Ocean Discovery Hall also needs a confirmed booking before leaving."
+          ],
+          "notes": [
+            "backup"
+          ]
+        }
+      ],
+      "selectedPlanId": "demo_family_primary_moju0k4j",
+      "confirmedPlanId": "demo_family_primary_moju0k4j",
+      "confirmedAt": "2026-04-29T09:07:38.093Z",
+      "executionSummary": {
+        "planId": "demo_family_primary_moju0k4j",
+        "actions": [
+          {
+            "actionId": "577f104f-f032-4cfd-8ca6-ad198a5a03cd",
+            "actionType": "reserve_restaurant",
+            "planId": "demo_family_primary_moju0k4j",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1001",
+            "message": "已提交餐厅预订：Green Bowl Light Kitchen",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "6962f6a9-57f6-41f9-b495-efb955d59646",
+            "actionType": "book_activity",
+            "planId": "demo_family_primary_moju0k4j",
+            "status": "succeeded",
+            "referenceId": "activity-activity_family_playground",
+            "message": "已提交活动预订：Sunshine Indoor Playground",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "a108dbf1-0222-44f4-8df8-f8e99d46cc4d",
+            "actionType": "order_addon",
+            "planId": "demo_family_primary_moju0k4j",
+            "status": "succeeded",
+            "referenceId": "cake-cake",
+            "message": "已提交附加服务：cake",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "a1dc8c94-7b36-4690-87b0-0ae4d8565fb9",
+            "actionType": "send_share",
+            "planId": "demo_family_primary_moju0k4j",
+            "status": "succeeded",
+            "referenceId": "share-demo_family_primary_moju0k4j",
+            "message": "已生成并发送分享文案：室内乐园 + 轻食晚餐",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 14:00 出发，先去 Sunshine Indoor Playground 放电，再去 Green Bowl Light Kitchen 吃轻食，整体都在家附近。",
+        "selectedAddOns": [
+          "cake"
+        ],
+        "usedRecommendedAddOns": false,
+        "executionStatus": "ready_to_go",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [],
+        "departureAdvice": [
+          "按计划在 14:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。"
+        ],
+        "receiptSummary": [
+          "已完成 4 个动作",
+          "所有核心动作都已处理完成",
+          "当前方案已达到可直接出发状态"
+        ],
+        "outcomeMessage": "主要预订和分享动作都已提交完成，可以直接把行程发给同行人。",
+        "nextSteps": [
+          "按计划在 14:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。",
+          "直接把分享文案发给同行人即可。"
+        ]
+      },
+      "securedReservationRefs": [
+        "reserve-rest-1001",
+        "activity-activity_family_playground",
+        "cake-cake",
+        "share-demo_family_primary_moju0k4j"
+      ],
+      "tripEvents": [],
+      "createdAt": "2026-04-29T09:07:38.084Z",
+      "updatedAt": "2026-04-29T09:07:38.099Z"
+    },
+    "demo-friends-moju0kjx": {
+      "requestId": "demo-friends-moju0kjx",
+      "intent": {
+        "request": {
+          "requestId": "demo-friends-moju0kjx",
+          "rawText": "今天下午和 4 个朋友出去玩 4-5 小时，别太远，先看展再吃饭，别排太久。",
+          "scenarioHint": "friends",
+          "preferredStartTime": "14:30",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "flexible",
+          "celebrationType": "none",
+          "mobilityNeeds": [],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "low",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "friends",
+        "groupProfile": {
+          "groupType": "friends",
+          "adults": 4,
+          "children": 0,
+          "childAges": [],
+          "dietaryNotes": [],
+          "socialNotes": [
+            "4 adults",
+            "2 men",
+            "2 women"
+          ]
+        },
+        "keywords": [
+          "朋友",
+          "4个人",
+          "看展"
+        ],
+        "optionalAddOns": [
+          "flowers"
+        ],
+        "needsReview": false
+      },
+      "lifecycleState": "attention_needed",
+      "plans": [
+        {
+          "planId": "demo_friends_primary_moju0kjx",
+          "title": "展览 + 小酒馆聚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:30",
+              "endTime": "16:10",
+              "durationMinutes": 100,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "booking recommended before departure"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_friends_gallery_restaurant_friends_bistro",
+              "targetName": "Transit to Lane 8 Social Bistro",
+              "startTime": "16:30",
+              "endTime": "16:45",
+              "durationMinutes": 15,
+              "travelMinutesFromPrevious": 15,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "short transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_friends_bistro",
+              "targetName": "Lane 8 Social Bistro",
+              "startTime": "17:00",
+              "endTime": "18:35",
+              "durationMinutes": 95,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "bistro",
+                "queue about 15 minutes",
+                "advance queue recommended"
+              ]
+            }
+          ],
+          "suitabilityScore": 90,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 14:30 出发，先去 West Bund Photo Gallery 看展，再去 Lane 8 Social Bistro 聚餐，我这边会先把队排上。",
+          "rationale": "friends outing · medium budget · flexible weather plan · artsy stop suits a 4-person friend group · suggested add-ons: flowers",
+          "fitSummary": [
+            "quiet gallery works for a short friend outing",
+            "bistro setup fits a 4-person group",
+            "route stays within a nearby afternoon radius"
+          ],
+          "recommendedAddOns": [
+            "flowers"
+          ],
+          "executionPreview": [
+            "reserve Lane 8 Social Bistro",
+            "join queue or hold booking if needed",
+            "book West Bund Photo Gallery",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:30 前 30 分钟完成确认。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [
+            "If the dinner queue spikes, switch the meal step to Near Home Garden Cafe."
+          ],
+          "readyToGoChecklist": [
+            "Secure a queue number for Lane 8 Social Bistro.",
+            "Lock the activity booking for West Bund Photo Gallery.",
+            "Optional extras can be arranged after core bookings: flowers."
+          ],
+          "executionPolicySummary": [
+            "Lane 8 Social Bistro is the primary blocker step for departure readiness.",
+            "West Bund Photo Gallery also needs a confirmed booking before leaving."
+          ],
+          "notes": [
+            "queue-aware",
+            "short outing"
+          ]
+        },
+        {
+          "planId": "demo_friends_fallback_moju0kjx",
+          "title": "展览 + 咖啡馆收尾",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:30",
+              "endTime": "16:10",
+              "durationMinutes": 100,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "booking recommended before departure"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_friends_gallery_restaurant_shared_cafe",
+              "targetName": "Transit to Near Home Garden Cafe",
+              "startTime": "16:30",
+              "endTime": "16:42",
+              "durationMinutes": 12,
+              "travelMinutesFromPrevious": 12,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "short transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:57",
+              "endTime": "18:12",
+              "durationMinutes": 75,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "cafe",
+                "no advance queue needed"
+              ]
+            }
+          ],
+          "suitabilityScore": 85,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": false,
+          "shareMessage": "备选也有了，先看展，再去 Near Home Garden Cafe 收尾，节奏更轻松。",
+          "rationale": "friends outing · backup choice with lower execution risk",
+          "fitSummary": [
+            "cafe ending reduces queue risk",
+            "still keeps the gallery as the outing anchor"
+          ],
+          "recommendedAddOns": [],
+          "executionPreview": [
+            "reserve Near Home Garden Cafe",
+            "book West Bund Photo Gallery",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "如果想压缩总时长，可以直接切到这条更稳的方案。"
+          ],
+          "operationalRiskLevel": "low",
+          "fallbackStrategySummary": [
+            "Use this option when the bistro queue becomes unpredictable."
+          ],
+          "readyToGoChecklist": [
+            "Lock the activity booking for West Bund Photo Gallery.",
+            "Secure a table for Near Home Garden Cafe."
+          ],
+          "executionPolicySummary": [
+            "Near Home Garden Cafe is the lower-friction dinner choice for this request."
+          ],
+          "notes": [
+            "fallback"
+          ]
+        }
+      ],
+      "selectedPlanId": "demo_friends_primary_moju0kjx",
+      "confirmedPlanId": "demo_friends_primary_moju0kjx",
+      "confirmedAt": "2026-04-29T09:07:38.645Z",
+      "executionSummary": {
+        "planId": "demo_friends_primary_moju0kjx",
+        "actions": [
+          {
+            "actionId": "d7aa66f7-6a22-4ebc-ad82-ef08a37f4355",
+            "actionType": "join_waitlist",
+            "planId": "demo_friends_primary_moju0kjx",
+            "status": "succeeded",
+            "referenceId": "waitlist-rest-1003",
+            "message": "已加入排队队列：Lane 8 Social Bistro",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "waitlisted"
+          },
+          {
+            "actionId": "7b799846-0407-4337-8fda-b1420ba4e9a3",
+            "actionType": "reserve_restaurant",
+            "planId": "demo_friends_primary_moju0kjx",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1003",
+            "message": "已提交餐厅预订：Lane 8 Social Bistro",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "668d6adf-b5a9-42ae-bb1a-42b807e0532d",
+            "actionType": "hold_activity_slot",
+            "planId": "demo_friends_primary_moju0kjx",
+            "status": "succeeded",
+            "referenceId": "slot-activity_friends_gallery",
+            "message": "已锁定活动名额：West Bund Photo Gallery",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "held"
+          },
+          {
+            "actionId": "6fff83a7-def3-4793-afdc-d3324251b70d",
+            "actionType": "book_activity",
+            "planId": "demo_friends_primary_moju0kjx",
+            "status": "succeeded",
+            "referenceId": "activity-activity_friends_gallery",
+            "message": "已提交活动预订：West Bund Photo Gallery",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "ba425652-3ad9-4086-a908-c2e1f4903977",
+            "actionType": "order_addon",
+            "planId": "demo_friends_primary_moju0kjx",
+            "status": "failed",
+            "referenceId": "flowers-flowers",
+            "message": "附加服务下单失败：flowers",
+            "failureReason": "Local florist unavailable",
+            "blocking": false,
+            "degraded": true,
+            "retryable": false,
+            "outcomeCode": "rejected"
+          },
+          {
+            "actionId": "084573ce-cb10-47f4-aa7e-ecc23c9c70f7",
+            "actionType": "send_share",
+            "planId": "demo_friends_primary_moju0kjx",
+            "status": "succeeded",
+            "referenceId": "share-demo_friends_primary_moju0kjx",
+            "message": "已生成并发送分享文案：展览 + 小酒馆聚餐",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 14:30 出发，先去 West Bund Photo Gallery 看展，再去 Lane 8 Social Bistro 聚餐，我这边会先把队排上。",
+        "selectedAddOns": [
+          "flowers"
+        ],
+        "usedRecommendedAddOns": false,
+        "executionStatus": "partially_ready",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [
+          "Local florist unavailable"
+        ],
+        "departureAdvice": [
+          "按计划在 14:30 左右出发即可。",
+          "出发前再看一次排队和到店情况。"
+        ],
+        "receiptSummary": [
+          "已完成 5 个动作",
+          "1 个动作失败",
+          "Local florist unavailable"
+        ],
+        "outcomeMessage": "大部分动作已完成，核心行程可执行，但有部分非阻塞项未达成。",
+        "nextSteps": [
+          "按计划在 14:30 左右出发即可。",
+          "出发前再看一次排队和到店情况。",
+          "如需附加服务，建议改用其他商家或去掉失败的 add-on 后重试。"
+        ]
+      },
+      "securedReservationRefs": [
+        "waitlist-rest-1003",
+        "reserve-rest-1003",
+        "slot-activity_friends_gallery",
+        "activity-activity_friends_gallery",
+        "flowers-flowers",
+        "share-demo_friends_primary_moju0kjx"
+      ],
+      "tripEvents": [],
+      "createdAt": "2026-04-29T09:07:38.638Z",
+      "updatedAt": "2026-04-29T09:07:38.653Z",
+      "lastError": "Local florist unavailable"
+    },
+    "demo-friends-moju1y3e": {
+      "requestId": "demo-friends-moju1y3e",
+      "intent": {
+        "request": {
+          "requestId": "demo-friends-moju1y3e",
+          "rawText": "今天下午和 4 个朋友出去玩 4-5 小时，别太远，先看展再吃饭，别排太久。",
+          "scenarioHint": "friends",
+          "preferredStartTime": "14:30",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "flexible",
+          "celebrationType": "none",
+          "mobilityNeeds": [],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "low",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "friends",
+        "groupProfile": {
+          "groupType": "friends",
+          "adults": 4,
+          "children": 0,
+          "childAges": [],
+          "dietaryNotes": [],
+          "socialNotes": [
+            "4 adults",
+            "2 men",
+            "2 women"
+          ]
+        },
+        "keywords": [
+          "朋友",
+          "4个人",
+          "看展"
+        ],
+        "optionalAddOns": [
+          "flowers"
+        ],
+        "needsReview": false
+      },
+      "lifecycleState": "attention_needed",
+      "plans": [
+        {
+          "planId": "demo_friends_primary_moju1y3e",
+          "title": "展览 + 小酒馆聚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:30",
+              "endTime": "16:10",
+              "durationMinutes": 100,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "booking recommended before departure"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_friends_gallery_restaurant_friends_bistro",
+              "targetName": "Transit to Lane 8 Social Bistro",
+              "startTime": "16:30",
+              "endTime": "16:45",
+              "durationMinutes": 15,
+              "travelMinutesFromPrevious": 15,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "short transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_friends_bistro",
+              "targetName": "Lane 8 Social Bistro",
+              "startTime": "17:00",
+              "endTime": "18:35",
+              "durationMinutes": 95,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "bistro",
+                "queue about 15 minutes",
+                "advance queue recommended"
+              ]
+            }
+          ],
+          "suitabilityScore": 90,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 14:30 出发，先去 West Bund Photo Gallery 看展，再去 Lane 8 Social Bistro 聚餐，我这边会先把队排上。",
+          "rationale": "friends outing · medium budget · flexible weather plan · artsy stop suits a 4-person friend group · suggested add-ons: flowers",
+          "fitSummary": [
+            "quiet gallery works for a short friend outing",
+            "bistro setup fits a 4-person group",
+            "route stays within a nearby afternoon radius"
+          ],
+          "recommendedAddOns": [
+            "flowers"
+          ],
+          "executionPreview": [
+            "reserve Lane 8 Social Bistro",
+            "join queue or hold booking if needed",
+            "book West Bund Photo Gallery",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:30 前 30 分钟完成确认。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [
+            "If the dinner queue spikes, switch the meal step to Near Home Garden Cafe."
+          ],
+          "readyToGoChecklist": [
+            "Secure a queue number for Lane 8 Social Bistro.",
+            "Lock the activity booking for West Bund Photo Gallery.",
+            "Optional extras can be arranged after core bookings: flowers."
+          ],
+          "executionPolicySummary": [
+            "Lane 8 Social Bistro is the primary blocker step for departure readiness.",
+            "West Bund Photo Gallery also needs a confirmed booking before leaving."
+          ],
+          "notes": [
+            "queue-aware",
+            "short outing"
+          ]
+        },
+        {
+          "planId": "demo_friends_fallback_moju1y3e",
+          "title": "展览 + 咖啡馆收尾",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:30",
+              "endTime": "16:10",
+              "durationMinutes": 100,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "booking recommended before departure"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_friends_gallery_restaurant_shared_cafe",
+              "targetName": "Transit to Near Home Garden Cafe",
+              "startTime": "16:30",
+              "endTime": "16:42",
+              "durationMinutes": 12,
+              "travelMinutesFromPrevious": 12,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "short transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:57",
+              "endTime": "18:12",
+              "durationMinutes": 75,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "cafe",
+                "no advance queue needed"
+              ]
+            }
+          ],
+          "suitabilityScore": 85,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": false,
+          "shareMessage": "备选也有了，先看展，再去 Near Home Garden Cafe 收尾，节奏更轻松。",
+          "rationale": "friends outing · backup choice with lower execution risk",
+          "fitSummary": [
+            "cafe ending reduces queue risk",
+            "still keeps the gallery as the outing anchor"
+          ],
+          "recommendedAddOns": [],
+          "executionPreview": [
+            "reserve Near Home Garden Cafe",
+            "book West Bund Photo Gallery",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "如果想压缩总时长，可以直接切到这条更稳的方案。"
+          ],
+          "operationalRiskLevel": "low",
+          "fallbackStrategySummary": [
+            "Use this option when the bistro queue becomes unpredictable."
+          ],
+          "readyToGoChecklist": [
+            "Lock the activity booking for West Bund Photo Gallery.",
+            "Secure a table for Near Home Garden Cafe."
+          ],
+          "executionPolicySummary": [
+            "Near Home Garden Cafe is the lower-friction dinner choice for this request."
+          ],
+          "notes": [
+            "fallback"
+          ]
+        }
+      ],
+      "selectedPlanId": "demo_friends_primary_moju1y3e",
+      "confirmedPlanId": "demo_friends_primary_moju1y3e",
+      "confirmedAt": "2026-04-29T09:08:42.850Z",
+      "executionSummary": {
+        "planId": "demo_friends_primary_moju1y3e",
+        "actions": [
+          {
+            "actionId": "c7274bc5-c81a-4c73-b1b2-f217d5f146a4",
+            "actionType": "join_waitlist",
+            "planId": "demo_friends_primary_moju1y3e",
+            "status": "succeeded",
+            "referenceId": "waitlist-rest-1003",
+            "message": "已加入排队队列：Lane 8 Social Bistro",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "waitlisted"
+          },
+          {
+            "actionId": "d3fb00d1-5c6f-4c17-b137-34cca59d3d88",
+            "actionType": "reserve_restaurant",
+            "planId": "demo_friends_primary_moju1y3e",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1003",
+            "message": "已提交餐厅预订：Lane 8 Social Bistro",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "d64c3502-401f-4ccb-bced-b8cb8224b171",
+            "actionType": "hold_activity_slot",
+            "planId": "demo_friends_primary_moju1y3e",
+            "status": "succeeded",
+            "referenceId": "slot-activity_friends_gallery",
+            "message": "已锁定活动名额：West Bund Photo Gallery",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "held"
+          },
+          {
+            "actionId": "c909e08b-b92f-42cf-8c71-fbc3d8491bf4",
+            "actionType": "book_activity",
+            "planId": "demo_friends_primary_moju1y3e",
+            "status": "succeeded",
+            "referenceId": "activity-activity_friends_gallery",
+            "message": "已提交活动预订：West Bund Photo Gallery",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "70cf292f-76e0-4385-92cc-d80fb1c04f93",
+            "actionType": "order_addon",
+            "planId": "demo_friends_primary_moju1y3e",
+            "status": "failed",
+            "referenceId": "flowers-flowers",
+            "message": "附加服务下单失败：flowers",
+            "failureReason": "Local florist unavailable",
+            "blocking": false,
+            "degraded": true,
+            "retryable": false,
+            "outcomeCode": "rejected"
+          },
+          {
+            "actionId": "bec0f151-6434-4c03-b776-70817ac5b091",
+            "actionType": "send_share",
+            "planId": "demo_friends_primary_moju1y3e",
+            "status": "succeeded",
+            "referenceId": "share-demo_friends_primary_moju1y3e",
+            "message": "已生成并发送分享文案：展览 + 小酒馆聚餐",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 14:30 出发，先去 West Bund Photo Gallery 看展，再去 Lane 8 Social Bistro 聚餐，我这边会先把队排上。",
+        "selectedAddOns": [
+          "flowers"
+        ],
+        "usedRecommendedAddOns": false,
+        "executionStatus": "partially_ready",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [
+          "Local florist unavailable"
+        ],
+        "departureAdvice": [
+          "按计划在 14:30 左右出发即可。",
+          "出发前再看一次排队和到店情况。"
+        ],
+        "receiptSummary": [
+          "已完成 5 个动作",
+          "1 个动作失败",
+          "Local florist unavailable"
+        ],
+        "outcomeMessage": "大部分动作已完成，核心行程可执行，但有部分非阻塞项未达成。",
+        "nextSteps": [
+          "按计划在 14:30 左右出发即可。",
+          "出发前再看一次排队和到店情况。",
+          "如需附加服务，建议改用其他商家或去掉失败的 add-on 后重试。"
+        ]
+      },
+      "securedReservationRefs": [
+        "waitlist-rest-1003",
+        "reserve-rest-1003",
+        "slot-activity_friends_gallery",
+        "activity-activity_friends_gallery",
+        "flowers-flowers",
+        "share-demo_friends_primary_moju1y3e"
+      ],
+      "tripEvents": [],
+      "createdAt": "2026-04-29T09:08:42.843Z",
+      "updatedAt": "2026-04-29T09:08:42.857Z",
+      "lastError": "Local florist unavailable"
+    },
+    "demo-family-mojwcp76": {
+      "requestId": "demo-family-mojwcp76",
+      "intent": {
+        "request": {
+          "requestId": "demo-family-mojwcp76",
+          "rawText": "今天下午想带老婆和 5 岁孩子出去玩 4-5 小时，别太远，室内一点，吃饭清淡些。",
+          "scenarioHint": "family",
+          "preferredStartTime": "14:00",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "indoor",
+          "celebrationType": "none",
+          "mobilityNeeds": [
+            "stroller-friendly"
+          ],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "low",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "family",
+        "groupProfile": {
+          "groupType": "family",
+          "adults": 2,
+          "children": 1,
+          "childAges": [
+            5
+          ],
+          "dietaryNotes": [
+            "dieting-friendly"
+          ],
+          "socialNotes": [
+            "near home"
+          ]
+        },
+        "keywords": [
+          "家庭",
+          "亲子",
+          "5岁孩子"
+        ],
+        "optionalAddOns": [
+          "cake"
+        ],
+        "needsReview": false
+      },
+      "lifecycleState": "ready_to_go",
+      "plans": [
+        {
+          "planId": "demo_family_primary_mojwcp76",
+          "title": "室内乐园 + 轻食晚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_family_playground",
+              "targetName": "Sunshine Indoor Playground",
+              "startTime": "14:00",
+              "endTime": "15:30",
+              "durationMinutes": 90,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "playground",
+                "walk-in friendly"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_family_playground_restaurant_family_lightmeal",
+              "targetName": "Transit to Green Bowl Light Kitchen",
+              "startTime": "15:50",
+              "endTime": "16:05",
+              "durationMinutes": 15,
+              "travelMinutesFromPrevious": 15,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "family-friendly transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_family_lightmeal",
+              "targetName": "Green Bowl Light Kitchen",
+              "startTime": "16:20",
+              "endTime": "17:35",
+              "durationMinutes": 75,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "light_meal",
+                "no advance queue needed"
+              ]
+            }
+          ],
+          "suitabilityScore": 94,
+          "fallbackLevel": "primary",
+          "reservationNeeded": false,
+          "shareMessage": "搞定了，下午 14:00 出发，先去 Sunshine Indoor Playground 放电，再去 Green Bowl Light Kitchen 吃轻食，整体都在家附近。",
+          "rationale": "family outing · medium budget · indoor preference · child-friendly pacing · short transfer between play and meal",
+          "fitSummary": [
+            "comfortable for a 5-year-old child",
+            "light meal works for dieting-friendly dinner",
+            "low-friction nearby family route"
+          ],
+          "recommendedAddOns": [
+            "cake"
+          ],
+          "executionPreview": [
+            "reserve Green Bowl Light Kitchen if needed",
+            "keep Sunshine Indoor Playground as the first stop",
+            "prepare add-ons: cake",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:00 前 30 分钟完成确认。",
+            "本方案按室内节奏设计，临时改户外可能影响整体体验。"
+          ],
+          "operationalRiskLevel": "low",
+          "fallbackStrategySummary": [
+            "If the playground gets crowded, switch the outing step to Mini Ocean Discovery Hall."
+          ],
+          "readyToGoChecklist": [
+            "Secure a table for Green Bowl Light Kitchen.",
+            "Keep Sunshine Indoor Playground as the confirmed first stop.",
+            "Optional extras can be arranged after core bookings: cake."
+          ],
+          "executionPolicySummary": [
+            "Green Bowl Light Kitchen is the primary blocker step for departure readiness.",
+            "Sunshine Indoor Playground is walk-in friendly, so it only degrades the plan if it changes."
+          ],
+          "notes": [
+            "child-friendly",
+            "dieting-friendly"
+          ]
+        },
+        {
+          "planId": "demo_family_fallback_mojwcp76",
+          "title": "海洋馆 + 咖啡简餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_family_aquarium",
+              "targetName": "Mini Ocean Discovery Hall",
+              "startTime": "14:00",
+              "endTime": "15:20",
+              "durationMinutes": 80,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "booking recommended before departure"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_family_aquarium_restaurant_shared_cafe",
+              "targetName": "Transit to Near Home Garden Cafe",
+              "startTime": "15:40",
+              "endTime": "15:55",
+              "durationMinutes": 15,
+              "travelMinutesFromPrevious": 15,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "family-friendly transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:10",
+              "endTime": "17:25",
+              "durationMinutes": 75,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "cafe",
+                "no advance queue needed"
+              ]
+            }
+          ],
+          "suitabilityScore": 86,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": true,
+          "shareMessage": "备选也准备好了，下午先去 Mini Ocean Discovery Hall，再去 Near Home Garden Cafe，节奏更稳。",
+          "rationale": "family outing · indoor preference · backup choice with lower execution risk",
+          "fitSummary": [
+            "indoor backup for rainy-day family flow",
+            "quick cafe handoff keeps the outing close to home"
+          ],
+          "recommendedAddOns": [
+            "cake"
+          ],
+          "executionPreview": [
+            "book Mini Ocean Discovery Hall",
+            "reserve Near Home Garden Cafe",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "活动侧存在预约压力，建议确认后立即锁定名额。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [
+            "Keep Green Bowl Light Kitchen as the easier dinner backup if timing changes."
+          ],
+          "readyToGoChecklist": [
+            "Lock the activity booking for Mini Ocean Discovery Hall.",
+            "Secure a table for Near Home Garden Cafe."
+          ],
+          "executionPolicySummary": [
+            "Mini Ocean Discovery Hall also needs a confirmed booking before leaving."
+          ],
+          "notes": [
+            "backup"
+          ]
+        }
+      ],
+      "selectedPlanId": "demo_family_primary_mojwcp76",
+      "confirmedPlanId": "demo_family_primary_mojwcp76",
+      "confirmedAt": "2026-04-29T10:13:03.773Z",
+      "executionSummary": {
+        "planId": "demo_family_primary_mojwcp76",
+        "actions": [
+          {
+            "actionId": "fd454991-2028-4147-9267-21e067145d26",
+            "actionType": "reserve_restaurant",
+            "planId": "demo_family_primary_mojwcp76",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1001",
+            "message": "已提交餐厅预订：Green Bowl Light Kitchen",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "bc385f1d-36e4-4743-a975-c4b30de2bfc5",
+            "actionType": "book_activity",
+            "planId": "demo_family_primary_mojwcp76",
+            "status": "succeeded",
+            "referenceId": "activity-activity_family_playground",
+            "message": "已提交活动预订：Sunshine Indoor Playground",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "149f6d97-8b07-42e6-b769-563352498001",
+            "actionType": "order_addon",
+            "planId": "demo_family_primary_mojwcp76",
+            "status": "succeeded",
+            "referenceId": "cake-cake",
+            "message": "已提交附加服务：cake",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "a1748bec-1764-410f-9473-2297f6d2d0db",
+            "actionType": "send_share",
+            "planId": "demo_family_primary_mojwcp76",
+            "status": "succeeded",
+            "referenceId": "share-demo_family_primary_mojwcp76",
+            "message": "已生成并发送分享文案：室内乐园 + 轻食晚餐",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 14:00 出发，先去 Sunshine Indoor Playground 放电，再去 Green Bowl Light Kitchen 吃轻食，整体都在家附近。",
+        "selectedAddOns": [
+          "cake"
+        ],
+        "usedRecommendedAddOns": false,
+        "executionStatus": "ready_to_go",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [],
+        "departureAdvice": [
+          "按计划在 14:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。"
+        ],
+        "receiptSummary": [
+          "已完成 4 个动作",
+          "所有核心动作都已处理完成",
+          "当前方案已达到可直接出发状态"
+        ],
+        "outcomeMessage": "主要预订和分享动作都已提交完成，可以直接把行程发给同行人。",
+        "nextSteps": [
+          "按计划在 14:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。",
+          "直接把分享文案发给同行人即可。"
+        ]
+      },
+      "securedReservationRefs": [
+        "reserve-rest-1001",
+        "activity-activity_family_playground",
+        "cake-cake",
+        "share-demo_family_primary_mojwcp76"
+      ],
+      "tripEvents": [],
+      "createdAt": "2026-04-29T10:13:03.763Z",
+      "updatedAt": "2026-04-29T10:13:03.781Z"
+    },
+    "demo-family-moty6fim": {
+      "requestId": "demo-family-moty6fim",
+      "intent": {
+        "request": {
+          "requestId": "demo-family-moty6fim",
+          "rawText": "今天下午想带老婆和 5 岁孩子出去玩 4-5 小时，别太远，室内一点，吃饭清淡些。",
+          "scenarioHint": "family",
+          "preferredStartTime": "14:00",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "indoor",
+          "celebrationType": "none",
+          "mobilityNeeds": [
+            "stroller-friendly"
+          ],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "low",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "family",
+        "groupProfile": {
+          "groupType": "family",
+          "adults": 2,
+          "children": 1,
+          "childAges": [
+            5
+          ],
+          "dietaryNotes": [
+            "dieting-friendly"
+          ],
+          "socialNotes": [
+            "near home"
+          ]
+        },
+        "keywords": [
+          "家庭",
+          "亲子",
+          "5岁孩子"
+        ],
+        "optionalAddOns": [
+          "cake"
+        ],
+        "needsReview": false
+      },
+      "lifecycleState": "ready_to_go",
+      "plans": [
+        {
+          "planId": "demo_family_primary_moty6fim",
+          "title": "室内乐园 + 轻食晚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_family_playground",
+              "targetName": "Sunshine Indoor Playground",
+              "startTime": "14:00",
+              "endTime": "15:30",
+              "durationMinutes": 90,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "playground",
+                "walk-in friendly"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_family_playground_restaurant_family_lightmeal",
+              "targetName": "Transit to Green Bowl Light Kitchen",
+              "startTime": "15:50",
+              "endTime": "16:05",
+              "durationMinutes": 15,
+              "travelMinutesFromPrevious": 15,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "family-friendly transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_family_lightmeal",
+              "targetName": "Green Bowl Light Kitchen",
+              "startTime": "16:20",
+              "endTime": "17:35",
+              "durationMinutes": 75,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "light_meal",
+                "no advance queue needed"
+              ]
+            }
+          ],
+          "suitabilityScore": 94,
+          "fallbackLevel": "primary",
+          "reservationNeeded": false,
+          "shareMessage": "搞定了，下午 14:00 出发，先去 Sunshine Indoor Playground 放电，再去 Green Bowl Light Kitchen 吃轻食，整体都在家附近。",
+          "rationale": "family outing · medium budget · indoor preference · child-friendly pacing · short transfer between play and meal",
+          "fitSummary": [
+            "comfortable for a 5-year-old child",
+            "light meal works for dieting-friendly dinner",
+            "low-friction nearby family route"
+          ],
+          "recommendedAddOns": [
+            "cake"
+          ],
+          "executionPreview": [
+            "reserve Green Bowl Light Kitchen if needed",
+            "keep Sunshine Indoor Playground as the first stop",
+            "prepare add-ons: cake",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:00 前 30 分钟完成确认。",
+            "本方案按室内节奏设计，临时改户外可能影响整体体验。"
+          ],
+          "operationalRiskLevel": "low",
+          "fallbackStrategySummary": [
+            "If the playground gets crowded, switch the outing step to Mini Ocean Discovery Hall."
+          ],
+          "readyToGoChecklist": [
+            "Secure a table for Green Bowl Light Kitchen.",
+            "Keep Sunshine Indoor Playground as the confirmed first stop.",
+            "Optional extras can be arranged after core bookings: cake."
+          ],
+          "executionPolicySummary": [
+            "Green Bowl Light Kitchen is the primary blocker step for departure readiness.",
+            "Sunshine Indoor Playground is walk-in friendly, so it only degrades the plan if it changes."
+          ],
+          "notes": [
+            "child-friendly",
+            "dieting-friendly"
+          ]
+        },
+        {
+          "planId": "demo_family_fallback_moty6fim",
+          "title": "海洋馆 + 咖啡简餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_family_aquarium",
+              "targetName": "Mini Ocean Discovery Hall",
+              "startTime": "14:00",
+              "endTime": "15:20",
+              "durationMinutes": 80,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "booking recommended before departure"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_family_aquarium_restaurant_shared_cafe",
+              "targetName": "Transit to Near Home Garden Cafe",
+              "startTime": "15:40",
+              "endTime": "15:55",
+              "durationMinutes": 15,
+              "travelMinutesFromPrevious": 15,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "family-friendly transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:10",
+              "endTime": "17:25",
+              "durationMinutes": 75,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "cafe",
+                "no advance queue needed"
+              ]
+            }
+          ],
+          "suitabilityScore": 86,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": true,
+          "shareMessage": "备选也准备好了，下午先去 Mini Ocean Discovery Hall，再去 Near Home Garden Cafe，节奏更稳。",
+          "rationale": "family outing · indoor preference · backup choice with lower execution risk",
+          "fitSummary": [
+            "indoor backup for rainy-day family flow",
+            "quick cafe handoff keeps the outing close to home"
+          ],
+          "recommendedAddOns": [
+            "cake"
+          ],
+          "executionPreview": [
+            "book Mini Ocean Discovery Hall",
+            "reserve Near Home Garden Cafe",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "活动侧存在预约压力，建议确认后立即锁定名额。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [
+            "Keep Green Bowl Light Kitchen as the easier dinner backup if timing changes."
+          ],
+          "readyToGoChecklist": [
+            "Lock the activity booking for Mini Ocean Discovery Hall.",
+            "Secure a table for Near Home Garden Cafe."
+          ],
+          "executionPolicySummary": [
+            "Mini Ocean Discovery Hall also needs a confirmed booking before leaving."
+          ],
+          "notes": [
+            "backup"
+          ]
+        }
+      ],
+      "selectedPlanId": "demo_family_primary_moty6fim",
+      "confirmedPlanId": "demo_family_primary_moty6fim",
+      "confirmedAt": "2026-05-06T11:01:52.282Z",
+      "executionSummary": {
+        "planId": "demo_family_primary_moty6fim",
+        "actions": [
+          {
+            "actionId": "9abe18ef-d6c0-4255-af25-9b61395dec2e",
+            "actionType": "reserve_restaurant",
+            "planId": "demo_family_primary_moty6fim",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1001",
+            "message": "已提交餐厅预订：Green Bowl Light Kitchen",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "4b0479d1-bafa-45f0-9f66-43302f468b57",
+            "actionType": "book_activity",
+            "planId": "demo_family_primary_moty6fim",
+            "status": "succeeded",
+            "referenceId": "activity-activity_family_playground",
+            "message": "已提交活动预订：Sunshine Indoor Playground",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "f44f67bf-78bd-45cf-942c-56d97d425661",
+            "actionType": "order_addon",
+            "planId": "demo_family_primary_moty6fim",
+            "status": "succeeded",
+            "referenceId": "cake-cake",
+            "message": "已提交附加服务：cake",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "e0659248-243d-4f17-ada6-bcbcc0711004",
+            "actionType": "send_share",
+            "planId": "demo_family_primary_moty6fim",
+            "status": "succeeded",
+            "referenceId": "share-demo_family_primary_moty6fim",
+            "message": "已生成并发送分享文案：室内乐园 + 轻食晚餐",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 14:00 出发，先去 Sunshine Indoor Playground 放电，再去 Green Bowl Light Kitchen 吃轻食，整体都在家附近。",
+        "selectedAddOns": [
+          "cake"
+        ],
+        "usedRecommendedAddOns": false,
+        "executionStatus": "ready_to_go",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [],
+        "departureAdvice": [
+          "按计划在 14:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。"
+        ],
+        "receiptSummary": [
+          "已完成 4 个动作",
+          "所有核心动作都已处理完成",
+          "当前方案已达到可直接出发状态"
+        ],
+        "outcomeMessage": "主要预订和分享动作都已提交完成，可以直接把行程发给同行人。",
+        "nextSteps": [
+          "按计划在 14:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。",
+          "直接把分享文案发给同行人即可。"
+        ]
+      },
+      "securedReservationRefs": [
+        "reserve-rest-1001",
+        "activity-activity_family_playground",
+        "cake-cake",
+        "share-demo_family_primary_moty6fim"
+      ],
+      "tripEvents": [],
+      "createdAt": "2026-05-06T11:01:52.271Z",
+      "updatedAt": "2026-05-06T11:01:52.289Z"
+    },
+    "demo-friends-moty6fxs": {
+      "requestId": "demo-friends-moty6fxs",
+      "intent": {
+        "request": {
+          "requestId": "demo-friends-moty6fxs",
+          "rawText": "今天下午和 4 个朋友出去玩 4-5 小时，别太远，先看展再吃饭，别排太久。",
+          "scenarioHint": "friends",
+          "preferredStartTime": "14:30",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "flexible",
+          "celebrationType": "none",
+          "mobilityNeeds": [],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "low",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "friends",
+        "groupProfile": {
+          "groupType": "friends",
+          "adults": 4,
+          "children": 0,
+          "childAges": [],
+          "dietaryNotes": [],
+          "socialNotes": [
+            "4 adults",
+            "2 men",
+            "2 women"
+          ]
+        },
+        "keywords": [
+          "朋友",
+          "4个人",
+          "看展"
+        ],
+        "optionalAddOns": [
+          "flowers"
+        ],
+        "needsReview": false
+      },
+      "lifecycleState": "attention_needed",
+      "plans": [
+        {
+          "planId": "demo_friends_primary_moty6fxs",
+          "title": "展览 + 小酒馆聚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:30",
+              "endTime": "16:10",
+              "durationMinutes": 100,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "booking recommended before departure"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_friends_gallery_restaurant_friends_bistro",
+              "targetName": "Transit to Lane 8 Social Bistro",
+              "startTime": "16:30",
+              "endTime": "16:45",
+              "durationMinutes": 15,
+              "travelMinutesFromPrevious": 15,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "short transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_friends_bistro",
+              "targetName": "Lane 8 Social Bistro",
+              "startTime": "17:00",
+              "endTime": "18:35",
+              "durationMinutes": 95,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "bistro",
+                "queue about 15 minutes",
+                "advance queue recommended"
+              ]
+            }
+          ],
+          "suitabilityScore": 90,
+          "fallbackLevel": "primary",
+          "reservationNeeded": true,
+          "shareMessage": "搞定了，下午 14:30 出发，先去 West Bund Photo Gallery 看展，再去 Lane 8 Social Bistro 聚餐，我这边会先把队排上。",
+          "rationale": "friends outing · medium budget · flexible weather plan · artsy stop suits a 4-person friend group · suggested add-ons: flowers",
+          "fitSummary": [
+            "quiet gallery works for a short friend outing",
+            "bistro setup fits a 4-person group",
+            "route stays within a nearby afternoon radius"
+          ],
+          "recommendedAddOns": [
+            "flowers"
+          ],
+          "executionPreview": [
+            "reserve Lane 8 Social Bistro",
+            "join queue or hold booking if needed",
+            "book West Bund Photo Gallery",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:30 前 30 分钟完成确认。",
+            "活动侧存在预约压力，建议确认后立即锁定名额。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [
+            "If the dinner queue spikes, switch the meal step to Near Home Garden Cafe."
+          ],
+          "readyToGoChecklist": [
+            "Secure a queue number for Lane 8 Social Bistro.",
+            "Lock the activity booking for West Bund Photo Gallery.",
+            "Optional extras can be arranged after core bookings: flowers."
+          ],
+          "executionPolicySummary": [
+            "Lane 8 Social Bistro is the primary blocker step for departure readiness.",
+            "West Bund Photo Gallery also needs a confirmed booking before leaving."
+          ],
+          "notes": [
+            "queue-aware",
+            "short outing"
+          ]
+        },
+        {
+          "planId": "demo_friends_fallback_moty6fxs",
+          "title": "展览 + 咖啡馆收尾",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_friends_gallery",
+              "targetName": "West Bund Photo Gallery",
+              "startTime": "14:30",
+              "endTime": "16:10",
+              "durationMinutes": 100,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "booking recommended before departure"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_friends_gallery_restaurant_shared_cafe",
+              "targetName": "Transit to Near Home Garden Cafe",
+              "startTime": "16:30",
+              "endTime": "16:42",
+              "durationMinutes": 12,
+              "travelMinutesFromPrevious": 12,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "short transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:57",
+              "endTime": "18:12",
+              "durationMinutes": 75,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "cafe",
+                "no advance queue needed"
+              ]
+            }
+          ],
+          "suitabilityScore": 85,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": false,
+          "shareMessage": "备选也有了，先看展，再去 Near Home Garden Cafe 收尾，节奏更轻松。",
+          "rationale": "friends outing · backup choice with lower execution risk",
+          "fitSummary": [
+            "cafe ending reduces queue risk",
+            "still keeps the gallery as the outing anchor"
+          ],
+          "recommendedAddOns": [],
+          "executionPreview": [
+            "reserve Near Home Garden Cafe",
+            "book West Bund Photo Gallery",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "如果想压缩总时长，可以直接切到这条更稳的方案。"
+          ],
+          "operationalRiskLevel": "low",
+          "fallbackStrategySummary": [
+            "Use this option when the bistro queue becomes unpredictable."
+          ],
+          "readyToGoChecklist": [
+            "Lock the activity booking for West Bund Photo Gallery.",
+            "Secure a table for Near Home Garden Cafe."
+          ],
+          "executionPolicySummary": [
+            "Near Home Garden Cafe is the lower-friction dinner choice for this request."
+          ],
+          "notes": [
+            "fallback"
+          ]
+        }
+      ],
+      "selectedPlanId": "demo_friends_primary_moty6fxs",
+      "confirmedPlanId": "demo_friends_primary_moty6fxs",
+      "confirmedAt": "2026-05-06T11:01:52.826Z",
+      "executionSummary": {
+        "planId": "demo_friends_primary_moty6fxs",
+        "actions": [
+          {
+            "actionId": "c191e8f8-bdf5-4163-9494-1947c7ca213c",
+            "actionType": "join_waitlist",
+            "planId": "demo_friends_primary_moty6fxs",
+            "status": "succeeded",
+            "referenceId": "waitlist-rest-1003",
+            "message": "已加入排队队列：Lane 8 Social Bistro",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "waitlisted"
+          },
+          {
+            "actionId": "7cbfac2c-f165-437a-9afc-e315f2bb87ec",
+            "actionType": "reserve_restaurant",
+            "planId": "demo_friends_primary_moty6fxs",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1003",
+            "message": "已提交餐厅预订：Lane 8 Social Bistro",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "c7936ac7-d110-4642-a02e-ebdabb0fcba4",
+            "actionType": "hold_activity_slot",
+            "planId": "demo_friends_primary_moty6fxs",
+            "status": "succeeded",
+            "referenceId": "slot-activity_friends_gallery",
+            "message": "已锁定活动名额：West Bund Photo Gallery",
+            "blocking": false,
+            "degraded": true,
+            "retryable": true,
+            "outcomeCode": "held"
+          },
+          {
+            "actionId": "091e5aed-5cae-4dbc-ba5e-657efb116d6f",
+            "actionType": "book_activity",
+            "planId": "demo_friends_primary_moty6fxs",
+            "status": "succeeded",
+            "referenceId": "activity-activity_friends_gallery",
+            "message": "已提交活动预订：West Bund Photo Gallery",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "c61410dc-1b7c-4548-9b36-9f2f4bab87cb",
+            "actionType": "order_addon",
+            "planId": "demo_friends_primary_moty6fxs",
+            "status": "failed",
+            "referenceId": "flowers-flowers",
+            "message": "附加服务下单失败：flowers",
+            "failureReason": "Local florist unavailable",
+            "blocking": false,
+            "degraded": true,
+            "retryable": false,
+            "outcomeCode": "rejected"
+          },
+          {
+            "actionId": "9c4aa5c6-290b-4b1a-9c0b-5a19e295bde2",
+            "actionType": "send_share",
+            "planId": "demo_friends_primary_moty6fxs",
+            "status": "succeeded",
+            "referenceId": "share-demo_friends_primary_moty6fxs",
+            "message": "已生成并发送分享文案：展览 + 小酒馆聚餐",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 14:30 出发，先去 West Bund Photo Gallery 看展，再去 Lane 8 Social Bistro 聚餐，我这边会先把队排上。",
+        "selectedAddOns": [
+          "flowers"
+        ],
+        "usedRecommendedAddOns": false,
+        "executionStatus": "partially_ready",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [
+          "Local florist unavailable"
+        ],
+        "departureAdvice": [
+          "按计划在 14:30 左右出发即可。",
+          "出发前再看一次排队和到店情况。"
+        ],
+        "receiptSummary": [
+          "已完成 5 个动作",
+          "1 个动作失败",
+          "Local florist unavailable"
+        ],
+        "outcomeMessage": "大部分动作已完成，核心行程可执行，但有部分非阻塞项未达成。",
+        "nextSteps": [
+          "按计划在 14:30 左右出发即可。",
+          "出发前再看一次排队和到店情况。",
+          "如需附加服务，建议改用其他商家或去掉失败的 add-on 后重试。"
+        ]
+      },
+      "securedReservationRefs": [
+        "waitlist-rest-1003",
+        "reserve-rest-1003",
+        "slot-activity_friends_gallery",
+        "activity-activity_friends_gallery",
+        "flowers-flowers",
+        "share-demo_friends_primary_moty6fxs"
+      ],
+      "tripEvents": [],
+      "createdAt": "2026-05-06T11:01:52.817Z",
+      "updatedAt": "2026-05-06T11:01:52.834Z",
+      "lastError": "Local florist unavailable"
+    },
+    "demo-family-mp94w6kp": {
+      "requestId": "demo-family-mp94w6kp",
+      "intent": {
+        "request": {
+          "requestId": "demo-family-mp94w6kp",
+          "rawText": "今天下午想带老婆和 5 岁孩子出去玩 4-5 小时，别太远，室内一点，吃饭清淡些。",
+          "scenarioHint": "family",
+          "preferredStartTime": "14:00",
+          "durationHours": 5,
+          "maxDistanceKm": 5,
+          "budgetLevel": "medium",
+          "weatherPreference": "indoor",
+          "celebrationType": "none",
+          "mobilityNeeds": [
+            "stroller-friendly"
+          ],
+          "arrivalBufferMinutes": 15,
+          "mealBufferMinutes": 20,
+          "queueTolerance": "low",
+          "transitPreference": "flexible",
+          "status": "received"
+        },
+        "outingMode": "family",
+        "groupProfile": {
+          "groupType": "family",
+          "adults": 2,
+          "children": 1,
+          "childAges": [
+            5
+          ],
+          "dietaryNotes": [
+            "dieting-friendly"
+          ],
+          "socialNotes": [
+            "near home"
+          ]
+        },
+        "keywords": [
+          "家庭",
+          "亲子",
+          "5岁孩子"
+        ],
+        "optionalAddOns": [
+          "cake"
+        ],
+        "needsReview": false
+      },
+      "lifecycleState": "ready_to_go",
+      "plans": [
+        {
+          "planId": "demo_family_primary_mp94w6kp",
+          "title": "室内乐园 + 轻食晚餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_family_playground",
+              "targetName": "Sunshine Indoor Playground",
+              "startTime": "14:00",
+              "endTime": "15:30",
+              "durationMinutes": 90,
+              "bufferAfterMinutes": 20,
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "playground",
+                "walk-in friendly"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_family_playground_restaurant_family_lightmeal",
+              "targetName": "Transit to Green Bowl Light Kitchen",
+              "startTime": "15:50",
+              "endTime": "16:05",
+              "durationMinutes": 15,
+              "travelMinutesFromPrevious": 15,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "family-friendly transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_family_lightmeal",
+              "targetName": "Green Bowl Light Kitchen",
+              "startTime": "16:20",
+              "endTime": "17:35",
+              "durationMinutes": 75,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "light_meal",
+                "no advance queue needed"
+              ]
+            }
+          ],
+          "suitabilityScore": 94,
+          "fallbackLevel": "primary",
+          "reservationNeeded": false,
+          "shareMessage": "搞定了，下午 14:00 出发，先去 Sunshine Indoor Playground 放电，再去 Green Bowl Light Kitchen 吃轻食，整体都在家附近。",
+          "rationale": "family outing · medium budget · indoor preference · child-friendly pacing · short transfer between play and meal",
+          "fitSummary": [
+            "comfortable for a 5-year-old child",
+            "light meal works for dieting-friendly dinner",
+            "low-friction nearby family route"
+          ],
+          "recommendedAddOns": [
+            "cake"
+          ],
+          "executionPreview": [
+            "reserve Green Bowl Light Kitchen if needed",
+            "keep Sunshine Indoor Playground as the first stop",
+            "prepare add-ons: cake",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "建议最晚在 14:00 前 30 分钟完成确认。",
+            "本方案按室内节奏设计，临时改户外可能影响整体体验。"
+          ],
+          "operationalRiskLevel": "low",
+          "fallbackStrategySummary": [
+            "If the playground gets crowded, switch the outing step to Mini Ocean Discovery Hall."
+          ],
+          "readyToGoChecklist": [
+            "Secure a table for Green Bowl Light Kitchen.",
+            "Keep Sunshine Indoor Playground as the confirmed first stop.",
+            "Optional extras can be arranged after core bookings: cake."
+          ],
+          "executionPolicySummary": [
+            "Green Bowl Light Kitchen is the primary blocker step for departure readiness.",
+            "Sunshine Indoor Playground is walk-in friendly, so it only degrades the plan if it changes."
+          ],
+          "notes": [
+            "child-friendly",
+            "dieting-friendly"
+          ]
+        },
+        {
+          "planId": "demo_family_fallback_mp94w6kp",
+          "title": "海洋馆 + 咖啡简餐",
+          "steps": [
+            {
+              "stepId": "step-activity",
+              "stepType": "activity",
+              "targetId": "activity_family_aquarium",
+              "targetName": "Mini Ocean Discovery Hall",
+              "startTime": "14:00",
+              "endTime": "15:20",
+              "durationMinutes": 80,
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "exhibition",
+                "booking recommended before departure"
+              ]
+            },
+            {
+              "stepId": "step-transit",
+              "stepType": "transit",
+              "targetId": "transit_activity_family_aquarium_restaurant_shared_cafe",
+              "targetName": "Transit to Near Home Garden Cafe",
+              "startTime": "15:40",
+              "endTime": "15:55",
+              "durationMinutes": 15,
+              "travelMinutesFromPrevious": 15,
+              "dependencyStepId": "step-activity",
+              "executionPolicy": "recommended",
+              "failureImpact": "degrade",
+              "notes": [
+                "family-friendly transfer"
+              ]
+            },
+            {
+              "stepId": "step-meal",
+              "stepType": "meal",
+              "targetId": "restaurant_shared_cafe",
+              "targetName": "Near Home Garden Cafe",
+              "startTime": "16:10",
+              "endTime": "17:25",
+              "durationMinutes": 75,
+              "bufferBeforeMinutes": 15,
+              "dependencyStepId": "step-transit",
+              "executionPolicy": "required",
+              "failureImpact": "blocker",
+              "notes": [
+                "cafe",
+                "no advance queue needed"
+              ]
+            }
+          ],
+          "suitabilityScore": 86,
+          "fallbackLevel": "fallback",
+          "reservationNeeded": true,
+          "shareMessage": "备选也准备好了，下午先去 Mini Ocean Discovery Hall，再去 Near Home Garden Cafe，节奏更稳。",
+          "rationale": "family outing · indoor preference · backup choice with lower execution risk",
+          "fitSummary": [
+            "indoor backup for rainy-day family flow",
+            "quick cafe handoff keeps the outing close to home"
+          ],
+          "recommendedAddOns": [
+            "cake"
+          ],
+          "executionPreview": [
+            "book Mini Ocean Discovery Hall",
+            "reserve Near Home Garden Cafe",
+            "send share message after confirmation"
+          ],
+          "executionReminders": [
+            "活动侧存在预约压力，建议确认后立即锁定名额。"
+          ],
+          "operationalRiskLevel": "medium",
+          "fallbackStrategySummary": [
+            "Keep Green Bowl Light Kitchen as the easier dinner backup if timing changes."
+          ],
+          "readyToGoChecklist": [
+            "Lock the activity booking for Mini Ocean Discovery Hall.",
+            "Secure a table for Near Home Garden Cafe."
+          ],
+          "executionPolicySummary": [
+            "Mini Ocean Discovery Hall also needs a confirmed booking before leaving."
+          ],
+          "notes": [
+            "backup"
+          ]
+        }
+      ],
+      "selectedPlanId": "demo_family_primary_mp94w6kp",
+      "confirmedPlanId": "demo_family_primary_mp94w6kp",
+      "confirmedAt": "2026-05-17T02:06:24.087Z",
+      "executionSummary": {
+        "planId": "demo_family_primary_mp94w6kp",
+        "actions": [
+          {
+            "actionId": "80683d8b-1cee-46a1-94b1-c5eecdef6660",
+            "actionType": "reserve_restaurant",
+            "planId": "demo_family_primary_mp94w6kp",
+            "status": "succeeded",
+            "referenceId": "reserve-rest-1001",
+            "message": "已提交餐厅预订：Green Bowl Light Kitchen",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "44894d0d-d7c8-4545-b929-7d6bd60d7ee8",
+            "actionType": "book_activity",
+            "planId": "demo_family_primary_mp94w6kp",
+            "status": "succeeded",
+            "referenceId": "activity-activity_family_playground",
+            "message": "已提交活动预订：Sunshine Indoor Playground",
+            "blocking": true,
+            "degraded": false,
+            "retryable": true,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "c7cbe9e7-0f4c-4fd9-82a6-0c272657142e",
+            "actionType": "order_addon",
+            "planId": "demo_family_primary_mp94w6kp",
+            "status": "succeeded",
+            "referenceId": "cake-cake",
+            "message": "已提交附加服务：cake",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          },
+          {
+            "actionId": "f2e070a9-658d-4c85-8057-bba93ac99257",
+            "actionType": "send_share",
+            "planId": "demo_family_primary_mp94w6kp",
+            "status": "succeeded",
+            "referenceId": "share-demo_family_primary_mp94w6kp",
+            "message": "已生成并发送分享文案：室内乐园 + 轻食晚餐",
+            "blocking": false,
+            "degraded": false,
+            "retryable": false,
+            "outcomeCode": "confirmed"
+          }
+        ],
+        "shareMessage": "搞定了，下午 14:00 出发，先去 Sunshine Indoor Playground 放电，再去 Green Bowl Light Kitchen 吃轻食，整体都在家附近。",
+        "selectedAddOns": [
+          "cake"
+        ],
+        "usedRecommendedAddOns": false,
+        "executionStatus": "ready_to_go",
+        "readyToGo": true,
+        "blockingIssues": [],
+        "degradedExperienceNotes": [],
+        "departureAdvice": [
+          "按计划在 14:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。"
+        ],
+        "receiptSummary": [
+          "已完成 4 个动作",
+          "所有核心动作都已处理完成",
+          "当前方案已达到可直接出发状态"
+        ],
+        "outcomeMessage": "主要预订和分享动作都已提交完成，可以直接把行程发给同行人。",
+        "nextSteps": [
+          "按计划在 14:00 左右出发即可。",
+          "出发前再看一次排队和到店情况。",
+          "直接把分享文案发给同行人即可。"
+        ]
+      },
+      "securedReservationRefs": [
+        "reserve-rest-1001",
+        "activity-activity_family_playground",
+        "cake-cake",
+        "share-demo_family_primary_mp94w6kp"
+      ],
+      "tripEvents": [],
+      "createdAt": "2026-05-17T02:06:24.074Z",
+      "updatedAt": "2026-05-17T02:06:24.097Z"
+    }
+  },
+  "currentConversation": {
+    "requestId": "demo-family-mp94w6kp",
+    "updatedAt": "2026-05-17T02:06:24.081Z"
+  }
+}

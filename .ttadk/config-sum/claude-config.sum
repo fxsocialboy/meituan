@@ -1,0 +1,120 @@
+{
+  "ai_tool": "claude",
+  "ttadk_version": "1.0.5",
+  "created_date": "2026-04-27",
+  "preferred_language": "en",
+  "preset": "ttadk/backend",
+  "plugins": [
+    {
+      "name": "ttadk/core",
+      "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+      "branch": "master",
+      "commit": "74692a592c3f34df11e71603cb53f7c6161edd88",
+      "updated_at": "2026-04-27T13:33:15.298Z"
+    },
+    {
+      "name": "ttadk/gdp",
+      "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+      "branch": "master",
+      "commit": "e563e897bccf2f87ccaee8f9177c85c371c5a5e0",
+      "updated_at": "2026-04-27T13:33:15.303Z"
+    },
+    {
+      "name": "ttadk/hertz",
+      "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+      "branch": "master",
+      "commit": "55310d0bde9da1a5454086acc49292393ba1c37c",
+      "updated_at": "2026-04-27T13:33:15.307Z"
+    },
+    {
+      "name": "ttadk/kitex",
+      "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+      "branch": "master",
+      "commit": "302e45445ee47d5a711aa2c4f5754a37d3a99f82",
+      "updated_at": "2026-04-27T13:33:15.311Z"
+    },
+    {
+      "name": "ttadk/overpass",
+      "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+      "branch": "master",
+      "commit": "55310d0bde9da1a5454086acc49292393ba1c37c",
+      "updated_at": "2026-04-27T13:33:15.313Z"
+    },
+    {
+      "name": "ttadk/backend-sdk",
+      "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+      "branch": "master",
+      "commit": "baf7d7afb1d45f5a5e2c2cee27273e45b21f658b",
+      "updated_at": "2026-04-27T13:33:15.333Z"
+    },
+    {
+      "name": "ttadk/common-test",
+      "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+      "branch": "master",
+      "commit": "54653cfea1536396c10f68331c4fd84f611a4fe4",
+      "updated_at": "2026-04-27T13:33:15.337Z"
+    },
+    {
+      "name": "ttadk/backend-test",
+      "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+      "branch": "master",
+      "commit": "54653cfea1536396c10f68331c4fd84f611a4fe4",
+      "updated_at": "2026-04-27T13:33:15.339Z"
+    },
+    {
+      "name": "ttadk/tiktok-guidelines",
+      "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+      "branch": "master",
+      "commit": "6f95aefcb7c15f2b5aa434a95a86a0167dd2ec83",
+      "updated_at": "2026-04-27T13:33:15.342Z"
+    },
+    {
+      "name": "ttadk/gdpa",
+      "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+      "branch": "master",
+      "commit": "f759d9ac1be7186335971212c15d61956f930d08",
+      "updated_at": "2026-05-06T10:56:27.215Z"
+    },
+    {
+      "name": "ttadk/lark_cli",
+      "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+      "branch": "master",
+      "commit": "c28a7d1658dd1eccbd79f07780a94949bd612ed1",
+      "updated_at": "2026-05-17T01:54:18.346Z"
+    },
+    {
+      "name": "ttadk/bits-unit-test-gen",
+      "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+      "branch": "master",
+      "commit": "9e5c306103ffd92e621fab635d256bf7597c3400",
+      "updated_at": "2026-05-17T01:54:18.365Z"
+    }
+  ],
+  "preset_state": {
+    "preset_ref": {
+      "name": "ttadk/backend",
+      "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+      "branch": "master"
+    },
+    "managed_plugins": [
+      {
+        "git_repo": "git@code.byted.org:tiktok/ttadk_plugin_market.git",
+        "plugins": [
+          "ttadk/core",
+          "ttadk/gdp",
+          "ttadk/hertz",
+          "ttadk/kitex",
+          "ttadk/overpass",
+          "ttadk/backend-sdk",
+          "ttadk/common-test",
+          "ttadk/backend-test",
+          "ttadk/tiktok-guidelines",
+          "ttadk/gdpa",
+          "ttadk/lark_cli",
+          "ttadk/bits-unit-test-gen"
+        ]
+      }
+    ],
+    "last_synced_at": "2026-05-17T01:54:18.367Z"
+  }
+}

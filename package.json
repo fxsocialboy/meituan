@@ -1,0 +1,24 @@
+{
+  "name": "outing-plan-exec",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/cli/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "demo:family": "tsx src/demo/run-demo.ts family",
+    "demo:friends": "tsx src/demo/run-demo.ts friends"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.91.1",
+    "commander": "^12.1.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.5"
+  }
+}

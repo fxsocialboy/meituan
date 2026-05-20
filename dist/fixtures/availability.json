@@ -1,0 +1,22 @@
+{
+    "activities": {
+        "activity_family_playground": { "available": true, "queueMinutes": 0, "slots": 12 },
+        "activity_family_aquarium": { "available": true, "queueMinutes": 10, "slots": 6 },
+        "activity_friends_gallery": { "available": true, "queueMinutes": 5, "slots": 8 },
+        "activity_friends_citywalk": { "available": true, "queueMinutes": 0, "slots": 99 },
+        "activity_shared_park": { "available": true, "queueMinutes": 0, "slots": 99 }
+    },
+    "restaurants": {
+        "restaurant_family_lightmeal": { "available": true, "queueRequired": false, "referenceId": "rest-1001" },
+        "restaurant_family_hotpot": { "available": true, "queueRequired": true, "referenceId": "rest-1002" },
+        "restaurant_friends_bistro": { "available": true, "queueRequired": true, "referenceId": "rest-1003" },
+        "restaurant_friends_bbq": { "available": false, "queueRequired": true, "referenceId": "rest-1004" },
+        "restaurant_shared_cafe": { "available": true, "queueRequired": false, "referenceId": "rest-1005" }
+    },
+    "executions": {
+        "reserve_restaurant": { "success": true, "prefix": "reserve" },
+        "book_activity": { "success": true, "prefix": "activity" },
+        "order_addon:cake": { "success": true, "prefix": "cake" },
+        "order_addon:flowers": { "success": false, "prefix": "flowers", "failureReason": "Local florist unavailable" }
+    }
+}

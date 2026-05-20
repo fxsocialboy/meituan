@@ -1,0 +1,170 @@
+openapi: 3.1.0
+info:
+  title: Local Outing Planning and Execution Agent
+  version: 0.1.0
+  description: Contract for generating outing plans and confirming mock execution.
+paths:
+  /plans:
+    post:
+      summary: Generate ranked outing plans from one natural-language request
+      operationId: generatePlan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeneratePlanRequest'
+      responses:
+        '200':
+          description: Generated plan candidates
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratePlanResponse'
+  /plans/{planId}:
+    get:
+      summary: Get one generated plan candidate
+      operationId: getPlan
+      parameters:
+        - in: path
+          name: planId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Plan candidate details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanCandidate'
+  /plans/{planId}/confirm:
+    post:
+      summary: Confirm a plan and execute mock booking/order actions
+      operationId: confirmPlan
+      parameters:
+        - in: path
+          name: planId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmPlanRequest'
+      responses:
+        '200':
+          description: Execution summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmPlanResponse'
+components:
+  schemas:
+    GeneratePlanRequest:
+      type: object
+      required: [requestText]
+      properties:
+        requestText:
+          type: string
+        scenarioHint:
+          type: string
+          enum: [family, friends]
+        preferredStartTime:
+          type: string
+        durationHours:
+          type: integer
+          minimum: 4
+          maximum: 6
+        maxDistanceKm:
+          type: number
+          minimum: 0
+    GeneratePlanResponse:
+      type: object
+      required: [requestId, plans]
+      properties:
+        requestId:
+          type: string
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanCandidate'
+    PlanCandidate:
+      type: object
+      required: [planId, title, steps, fallbackLevel, shareMessage]
+      properties:
+        planId:
+          type: string
+        title:
+          type: string
+        fallbackLevel:
+          type: string
+          enum: [primary, fallback]
+        reservationNeeded:
+          type: boolean
+        shareMessage:
+          type: string
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanStep'
+    PlanStep:
+      type: object
+      required: [stepId, stepType, targetName, startTime, endTime]
+      properties:
+        stepId:
+          type: string
+        stepType:
+          type: string
+          enum: [activity, meal, transit, add_on]
+        targetName:
+          type: string
+        startTime:
+          type: string
+        endTime:
+          type: string
+        notes:
+          type: array
+          items:
+            type: string
+    ConfirmPlanRequest:
+      type: object
+      required: [confirmed]
+      properties:
+        confirmed:
+          type: boolean
+          const: true
+        selectedAddOns:
+          type: array
+          items:
+            type: string
+    ConfirmPlanResponse:
+      type: object
+      required: [planId, actions]
+      properties:
+        planId:
+          type: string
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExecutionActionResult'
+        shareMessage:
+          type: string
+    ExecutionActionResult:
+      type: object
+      required: [actionId, actionType, status]
+      properties:
+        actionId:
+          type: string
+        actionType:
+          type: string
+          enum: [queue, reserve_restaurant, book_activity, order_addon]
+        status:
+          type: string
+          enum: [succeeded, failed, skipped]
+        referenceId:
+          type: string
+        failureReason:
+          type: string
