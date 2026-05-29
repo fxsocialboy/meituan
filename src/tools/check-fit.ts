@@ -1,5 +1,11 @@
 import { type ParsedIntent } from "../domain/intent.js";
 import { type ActivityOption, type RestaurantOption } from "../domain/itinerary.js";
+import {
+  getRequestedMealCategories,
+  isQuickSipVenue,
+  restaurantMatchesRequestedMeals,
+  wantsSubstantiveMeal,
+} from "../agent/meal-preference.js";
 
 export type FitCheckResult = {
   passed: boolean;
@@ -111,6 +117,7 @@ export function checkRestaurantFit(intent: ParsedIntent, restaurant: RestaurantO
   const reasons: string[] = [];
   const groupSize = intent.groupProfile.adults + intent.groupProfile.children;
   const youngestChild = intent.groupProfile.childAges.length ? Math.min(...intent.groupProfile.childAges) : undefined;
+  const requestedMealCategories = getRequestedMealCategories(intent);
 
   if (!intent.request.location) {
     return { passed: false, reasons: ["location must be resolved before checking nearby restaurant fit"] };
@@ -142,6 +149,10 @@ export function checkRestaurantFit(intent: ParsedIntent, restaurant: RestaurantO
 
   if (!restaurantHasTag(restaurant, `budget-${intent.request.budgetLevel}`) && intent.request.budgetLevel !== "high") {
     return { passed: false, reasons: ["restaurant does not fit the budget"] };
+  }
+
+  if (requestedMealCategories.length > 0 && !restaurantMatchesRequestedMeals(intent, restaurant)) {
+    return { passed: false, reasons: ["restaurant does not match the requested meal style"] };
   }
 
   for (const need of intent.request.mobilityNeeds) {
@@ -178,6 +189,10 @@ export function checkRestaurantFit(intent: ParsedIntent, restaurant: RestaurantO
     return { passed: false, reasons: ["restaurant queue is too long for a young child"] };
   }
 
+  if (wantsSubstantiveMeal(intent) && isQuickSipVenue(restaurant)) {
+    return { passed: false, reasons: ["restaurant is too light for the requested main meal"] };
+  }
+
   if (intent.groupProfile.groupType === "family") {
     reasons.push(youngestChild !== undefined ? `easy to handle with a ${youngestChild}-year-old child` : "family-friendly seating and pacing");
   }
@@ -196,6 +211,14 @@ export function checkRestaurantFit(intent: ParsedIntent, restaurant: RestaurantO
 
   if (restaurant.queueMinutes <= 10) {
     reasons.push("low-friction arrival with short queue pressure");
+  }
+
+  if (requestedMealCategories.length > 0) {
+    reasons.push(`matches requested meal style: ${requestedMealCategories.join(", ")}`);
+  }
+
+  if (wantsSubstantiveMeal(intent) && !isQuickSipVenue(restaurant)) {
+    reasons.push("supports a substantive sit-down meal");
   }
 
   reasons.push(`${restaurant.cuisine} option matches the group`);

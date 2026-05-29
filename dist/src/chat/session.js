@@ -36,6 +36,8 @@ export function createChatSessionState() {
         activePlanId,
         lastPresentedPlanIds: [],
         mode: activeRequestId ? deriveMode() : "idle",
+        latestIntent: latest?.intent,
+        latestPlanningInput: latest?.intent?.request.rawText,
         pendingClarification: undefined,
         authorizedDeviceLocation: undefined,
         locationConsentState: undefined,
@@ -55,12 +57,21 @@ export function clearPendingClarification(session) {
     return session;
 }
 export function setPresentedPlans(session, requestId, planIds) {
+    return setPresentedPlansWithContext(session, requestId, planIds);
+}
+export function setPresentedPlansWithContext(session, requestId, planIds, intent, planningInput) {
     session.activeRequestId = requestId;
     session.activePlanId = undefined;
     session.lastPresentedPlanIds = planIds;
     session.mode = "plans_shown";
+    session.latestIntent = intent ?? session.latestIntent;
+    session.latestPlanningInput = planningInput ?? intent?.request.rawText ?? session.latestPlanningInput;
     session.pendingClarification = undefined;
     setCurrentConversation({ requestId });
+    return session;
+}
+export function markEditingPlan(session) {
+    session.mode = "editing_plan";
     return session;
 }
 export function setActivePlan(session, planId) {
@@ -103,6 +114,8 @@ export function resetChatSession(session) {
     session.activeRequestId = undefined;
     session.activePlanId = undefined;
     session.lastPresentedPlanIds = [];
+    session.latestIntent = undefined;
+    session.latestPlanningInput = undefined;
     session.pendingClarification = undefined;
     session.authorizedDeviceLocation = undefined;
     session.locationConsentState = undefined;

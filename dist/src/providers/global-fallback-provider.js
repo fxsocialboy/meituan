@@ -1,3 +1,4 @@
+import { inferRestaurantMealCategories, isQuickSipVenue } from "../agent/meal-preference.js";
 import { getVenueProviderConfig } from "../config/env.js";
 import { fetchJson } from "../lib/http.js";
 import { haversineDistanceKm, roundDistanceKm } from "../lib/geo.js";
@@ -54,13 +55,22 @@ function buildRestaurantTags(tags) {
     const base = ["family-friendly", "friends", "mixed-group-friendly", "couple-friendly", "budget-medium"];
     const joined = `${tags.amenity ?? ""} ${tags.cuisine ?? ""} ${tags.name ?? ""}`.toLowerCase();
     if (/(cafe|coffee|tea)/u.test(joined)) {
-        base.push("dieting-friendly", "date-night", "quiet", "indoor-friendly");
+        base.push("dieting-friendly", "date-night", "quiet", "indoor-friendly", "coffee");
     }
     if (/(restaurant|bistro|french|italian|mediterranean)/u.test(joined)) {
         base.push("celebration", "date-night", "indoor-friendly");
     }
     if (/(fast_food|food_court)/u.test(joined)) {
-        base.push("budget-low", "quick-meal", "indoor-friendly");
+        base.push("budget-low", "quick-meal", "indoor-friendly", "snack");
+    }
+    if (/(bbq|barbecue|grill)/u.test(joined)) {
+        base.push("bbq");
+    }
+    if (/(hotpot)/u.test(joined)) {
+        base.push("hotpot");
+    }
+    if (/(dessert|bakery|cake)/u.test(joined)) {
+        base.push("dessert");
     }
     if (/(mall|hotel|accessible)/u.test(joined)) {
         base.push("accessible", "elder-friendly", "stroller-friendly", "indoor-friendly");
@@ -98,6 +108,8 @@ function scoreActivity(query, activity) {
 }
 function scoreRestaurant(query, restaurant) {
     let score = 100 - restaurant.distanceKm * 8 - restaurant.queueMinutes;
+    const mealCategories = inferRestaurantMealCategories(restaurant);
+    const requestedCategories = (query.mealCategories ?? []).filter((category) => category !== "unspecified");
     if (query.groupType === "family" && restaurant.dietaryTags.includes("family-friendly")) {
         score += 14;
     }
@@ -124,6 +136,12 @@ function scoreRestaurant(query, restaurant) {
     }
     if (query.pacePreference === "relaxed" && restaurant.dietaryTags.includes("quiet")) {
         score += 6;
+    }
+    if (requestedCategories.length > 0) {
+        score += requestedCategories.some((category) => mealCategories.includes(category)) ? 24 : -36;
+    }
+    if (requestedCategories.some((category) => ["bbq", "hotpot", "western", "chinese", "japanese", "korean", "seafood", "buffet"].includes(category))) {
+        score += isQuickSipVenue(restaurant) ? -28 : 10;
     }
     return score;
 }

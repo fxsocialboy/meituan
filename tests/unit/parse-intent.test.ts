@@ -1,4 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { existsSync, rmSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/agent/llm-client.js", () => ({
   callLlm: vi.fn(),
@@ -38,6 +41,14 @@ import { parseIntent } from "../../src/tools/parse-intent.js";
 
 const mockedGetAgendaPlanningContext = vi.mocked(getAgendaPlanningContext);
 const mockedCallLlm = vi.mocked(callLlm);
+const storeSuffix = process.env.VITEST_WORKER_ID ? `-${process.env.VITEST_WORKER_ID}` : "";
+const storePath = resolve(process.cwd(), ".claude", "tmp", `outing-plan-store${storeSuffix}.json`);
+
+beforeEach(() => {
+  if (existsSync(storePath)) {
+    rmSync(storePath, { force: true });
+  }
+});
 
 describe("parseIntent", () => {
   it("parses expanded couple preferences from LLM output", async () => {
@@ -364,5 +375,141 @@ describe("parseIntent", () => {
     expect(intent.clarification?.question).toContain("玩多久");
     expect(intent.request.preferredStartTime).toBe("19:00");
     expect(intent.request.location?.displayName).toBe("北京市海淀区");
+  });
+  it("infers duration from a time range in clarification follow-up text", async () => {
+    mockedCallLlm.mockReset();
+    mockedGetAgendaPlanningContext.mockReset();
+    mockedGetAgendaPlanningContext.mockResolvedValue({
+      timezone: undefined,
+      busyWindows: [],
+      hasReliableAgendaSource: false,
+    });
+    mockedCallLlm.mockResolvedValueOnce({
+      text: JSON.stringify({
+        scenarioHint: "friends",
+        outingMode: "friends",
+        groupType: "friends",
+        adults: 2,
+        children: 0,
+        childAges: [],
+        dietaryNotes: [],
+        socialNotes: ["散步", "烧烤"],
+        locationText: "阜新市实验中学附近",
+        budgetLevel: "medium",
+        weatherPreference: "outdoor",
+        celebrationType: "none",
+        mobilityNeeds: [],
+        maxDistanceKm: 5,
+        keywords: ["散步", "烧烤"],
+        optionalAddOns: [],
+        needsReview: true,
+        clarificationQuestion: "你大概几点开始，准备玩多久？",
+        clarificationMissingFields: ["start_time", "duration"],
+      }),
+      stopReason: "end_turn",
+      content: [],
+    });
+
+    const intent = await parseIntent("晚上七点到九点，想散步和吃烧烤\n补充上下文：晚上七点开始，玩到九点");
+
+    expect(intent.needsReview).toBe(false);
+    expect(intent.request.preferredStartTime).toBe("19:00");
+    expect(intent.request.durationHours).toBe(2);
+  });
+
+  it("captures generalized structured preferences without hardcoding a single example venue", async () => {
+    mockedCallLlm.mockReset();
+    mockedGetAgendaPlanningContext.mockReset();
+    mockedGetAgendaPlanningContext.mockResolvedValue({
+      timezone: undefined,
+      busyWindows: [],
+      hasReliableAgendaSource: false,
+    });
+    mockedCallLlm.mockResolvedValueOnce({
+      text: JSON.stringify({
+        scenarioHint: "couple",
+        outingMode: "couple",
+        groupType: "couple",
+        adults: 2,
+        children: 0,
+        childAges: [],
+        dietaryNotes: [],
+        socialNotes: [],
+        locationText: "上海交通大学闵行校区",
+        budgetLevel: "medium",
+        weatherPreference: "flexible",
+        celebrationType: "none",
+        mobilityNeeds: [],
+        mealCategories: ["bbq"],
+        activityCategories: ["walk"],
+        planStructurePreference: "activity_then_meal",
+        preferredStartTime: "19:00",
+        durationHours: 2,
+        maxDistanceKm: 5,
+        keywords: ["散步", "烧烤"],
+        optionalAddOns: [],
+        hardConstraints: ["meal_category:bbq"],
+        softPreferences: ["prefer:indoor"],
+        needsReview: false,
+        clarificationQuestion: "",
+        clarificationMissingFields: [],
+      }),
+      stopReason: "end_turn",
+      content: [],
+    });
+
+    const intent = await parseIntent("晚上七点到九点，想散步和吃烧烤，先玩再吃，室内一点");
+
+    expect(intent.request.mealCategories).toContain("bbq");
+    expect(intent.request.activityCategories).toContain("walk");
+    expect(intent.request.planStructurePreference).toBe("activity_then_meal");
+    expect(intent.request.hardConstraints).toContain("meal_category:bbq");
+    expect(intent.request.softPreferences).toContain("prefer:indoor");
+  });
+
+  it("falls back to rule-based parsing for natural Chinese requests with explicit time range and location", async () => {
+    mockedCallLlm.mockReset();
+    mockedGetAgendaPlanningContext.mockReset();
+    mockedGetAgendaPlanningContext.mockResolvedValue({
+      timezone: undefined,
+      busyWindows: [],
+      hasReliableAgendaSource: false,
+    });
+    mockedCallLlm.mockResolvedValueOnce({
+      text: "{invalid json",
+      stopReason: "end_turn",
+      content: [],
+    });
+
+    const intent = await parseIntent("今晚七点到九点，和女朋友在上海交通大学闵行校区附近散步，吃烧烤");
+
+    expect(intent.outingMode).toBe("couple");
+    expect(intent.request.locationText).toContain("上海交通大学闵行校区");
+    expect(intent.request.preferredStartTime).toBe("19:00");
+    expect(intent.request.durationHours).toBe(2);
+    expect(intent.request.mealCategories).toContain("bbq");
+  });
+
+  it("falls back to rule-based parsing for english near-location requests", async () => {
+    mockedCallLlm.mockReset();
+    mockedGetAgendaPlanningContext.mockReset();
+    mockedGetAgendaPlanningContext.mockResolvedValue({
+      timezone: undefined,
+      busyWindows: [],
+      hasReliableAgendaSource: false,
+    });
+    mockedCallLlm.mockResolvedValueOnce({
+      text: "{invalid json",
+      stopReason: "end_turn",
+      content: [],
+    });
+
+    const intent = await parseIntent(
+      "Tonight at 7pm for 2 hours, couple outing near Shanghai Jiao Tong University Minhang campus, walk first then dinner",
+    );
+
+    expect(intent.request.locationText).toContain("Shanghai Jiao Tong University Minhang campus");
+    expect(intent.request.preferredStartTime).toBe("19:00");
+    expect(intent.request.durationHours).toBe(2);
   });
 });

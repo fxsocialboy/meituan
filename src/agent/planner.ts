@@ -1,4 +1,5 @@
 import { getRelevantHistory } from "./history-query.js";
+import { getSuggestedMealDurationMinutes, hasExplicitMealPreference, isQuickSipVenue, wantsSubstantiveMeal } from "./meal-preference.js";
 import { savePlans, savePreferenceSnapshot } from "./plan-store.js";
 import { applyPreferenceDefaults, buildPreferenceSummary } from "./preference-engine.js";
 import { buildShareMessage } from "./share-message.js";
@@ -155,19 +156,6 @@ function pickDefaultExtraActivity(intent: ParsedIntent): { targetId: string; tar
   }
 }
 
-function getMealDurationMinutes(intent: ParsedIntent): number {
-  switch (intent.groupProfile.groupType) {
-    case "family":
-      return 75;
-    case "couple":
-      return 90;
-    case "friends":
-      return 95;
-    case "mixed_group":
-      return 85;
-  }
-}
-
 function estimateTransitMinutes(intent: ParsedIntent, activity: ActivityOption, restaurant: RestaurantOption): number {
   const base = estimateTravelMinutesBetweenPoints(activity.coordinates, restaurant.coordinates, intent.request.transitPreference);
   const groupAdjustment = intent.groupProfile.children > 0 ? 4 : 0;
@@ -194,7 +182,7 @@ function buildPlanTimeline(
   const transitStart = addMinutes(activityEnd, intent.request.mealBufferMinutes);
   const transitEnd = addMinutes(transitStart, transitMinutes);
   const mealStart = addMinutes(transitEnd, intent.request.arrivalBufferMinutes + queueBufferMinutes);
-  const mealEnd = addMinutes(mealStart, getMealDurationMinutes(intent));
+  const mealEnd = addMinutes(mealStart, getSuggestedMealDurationMinutes(intent, restaurant));
   const targetEnd = addMinutes(planStart, targetDurationHours * 60);
   const extraStart = addMinutes(mealEnd, 15);
   const remainingMinutes = diffMinutes(extraStart, targetEnd);
@@ -275,7 +263,7 @@ async function normalizeSteps(intent: ParsedIntent, draftSteps: DraftPlanStep[])
       targetName: restaurant.name,
       startTime: timeline.mealStart,
       endTime: timeline.mealEnd,
-      durationMinutes: getMealDurationMinutes(intent),
+      durationMinutes: getSuggestedMealDurationMinutes(intent, restaurant),
       bufferBeforeMinutes: intent.request.arrivalBufferMinutes + timeline.queueBufferMinutes,
       dependencyStepId: normalizeStepId("transit"),
       executionPolicy: "required",
@@ -402,6 +390,16 @@ async function collectOperationalSignals(intent: ParsedIntent, steps: PlanStep[]
     pressureNotes.push("restaurant is a weaker indoor follow-up option");
   }
 
+  if (wantsSubstantiveMeal(intent) && isQuickSipVenue(restaurant)) {
+    penalty += 28;
+    pressureNotes.push("restaurant is too light for the requested meal style");
+  }
+
+  if (hasExplicitMealPreference(intent) && isQuickSipVenue(restaurant) && intent.request.mealCategories.some((category) => !["coffee", "tea", "dessert", "drink"].includes(category))) {
+    penalty += 12;
+    pressureNotes.push("restaurant does not strongly match the requested cuisine");
+  }
+
   if (intent.groupProfile.groupType === "couple" && restaurant.ambienceTags.includes("formal") && intent.groupProfile.dietaryNotes.includes("dieting-friendly")) {
     penalty += 3;
     pressureNotes.push("formal dining may slow down a light evening plan");
@@ -477,7 +475,7 @@ function recommendAddOns(intent: ParsedIntent): Array<"cake" | "flowers" | "ball
     recommended.add("cake");
   }
 
-  if (intent.groupProfile.groupType === "couple") {
+  if (intent.groupProfile.groupType === "couple" && intent.request.celebrationType !== "none") {
     recommended.add("flowers");
   }
 

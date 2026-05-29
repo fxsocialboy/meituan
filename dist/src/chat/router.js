@@ -1,4 +1,5 @@
 import { getTodayAgenda } from "../agent/agenda-service.js";
+import { routeConversationIntent } from "../agent/conversation-intent-router.js";
 import { confirmPlan } from "../agent/executor.js";
 import { getLifecycleStatusByRequestId, recordFeedback, selectPlan, trackTripEvent, } from "../agent/lifecycle-service.js";
 import { analyzePlanningInput } from "../agent/input-gateway.js";
@@ -6,7 +7,7 @@ import { getCurrentConversation, getLatestLifecycleAggregate } from "../agent/pl
 import { formatAgendaPresentation, formatChatHelp, formatClarificationQuestion, formatExecutionPresentation, formatLifecyclePresentation, formatNoActiveConversation, formatPlanPresentation, formatSelectionAcknowledgement, } from "../cli/presenters.js";
 import { getAuthorizedCoarseLocation } from "../agent/ip-geolocation-service.js";
 import { generatePlans } from "../agent/planner.js";
-import { clearPendingClarification, markConfirmed, markInTrip, resetChatSession, setActivePlan, setPendingClarification, setPresentedPlans, } from "./session.js";
+import { clearPendingClarification, markEditingPlan, markConfirmed, markInTrip, resetChatSession, setActivePlan, setPendingClarification, setPresentedPlansWithContext, } from "./session.js";
 function normalizeText(input) {
     return input.trim();
 }
@@ -179,9 +180,24 @@ async function replyWithPlanningInputResult(result, session) {
         return { text: formatClarificationQuestion(result.question, result.missingFields) };
     }
     clearPendingClarification(session);
-    const plans = await generatePlans(result.intent);
-    setPresentedPlans(session, result.intent.request.requestId, plans.map((plan) => plan.planId));
-    return { text: formatPlanPresentation(result.intent, plans) };
+    try {
+        const plans = await generatePlans(result.intent);
+        setPresentedPlansWithContext(session, result.intent.request.requestId, plans.map((plan) => plan.planId), result.intent, result.intent.request.rawText);
+        return { text: formatPlanPresentation(result.intent, plans) };
+    }
+    catch (error) {
+        const message = error instanceof Error ? error.message : "Planning failed.";
+        return {
+            text: [
+                "我已经接收到你的要求，但这轮方案生成没有稳定完成。",
+                "你可以继续在当前会话里改要求，比如换地点、缩小范围、改成人群或预算，我会基于当前需求继续重试。",
+                `本轮原因：${message}`,
+            ].join("\n"),
+        };
+    }
+}
+function shouldTreatAsRevision(session) {
+    return ["plans_shown", "editing_plan", "selected", "confirmed"].includes(session.mode);
 }
 export async function handleChatTurn(input, session) {
     const trimmed = normalizeText(input);
@@ -211,6 +227,24 @@ export async function handleChatTurn(input, session) {
     if (isAgendaCommand(trimmed)) {
         const agenda = await getTodayAgenda();
         return { text: formatAgendaPresentation(agenda) };
+    }
+    if (shouldTreatAsRevision(session)) {
+        const routedIntent = routeConversationIntent(trimmed, session.latestIntent, session.latestPlanningInput);
+        if (routedIntent.kind === "plan_revision") {
+            markEditingPlan(session);
+            const inputResult = await analyzePlanningInput(routedIntent.mergedRequest, {
+                authorizedDeviceLocation: session.authorizedDeviceLocation,
+            });
+            const reply = await replyWithPlanningInputResult(inputResult, session);
+            if (inputResult.status === "ready") {
+                return {
+                    text: `${routedIntent.revisionSummary}。这是更新后的方案：\n\n${reply.text}`,
+                };
+            }
+            return {
+                text: `${routedIntent.revisionSummary}，但我还需要先补一点信息：\n\n${reply.text}`,
+            };
+        }
     }
     const selectionOrdinal = parseSelectionOrdinal(trimmed);
     if (selectionOrdinal) {

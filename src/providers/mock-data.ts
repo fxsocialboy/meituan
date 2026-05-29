@@ -301,7 +301,7 @@ export const mockRestaurants: RestaurantOption[] = [
     restaurantId: "restaurant_friends_bbq",
     name: "Charcoal Yard BBQ",
     cuisine: "bbq",
-    dietaryTags: ["friends", "sharing", "budget-low"],
+    dietaryTags: ["friends", "sharing", "bbq", "budget-low", "budget-medium"],
     capacityState: "full",
     queueMinutes: 45,
     distanceKm: 0,

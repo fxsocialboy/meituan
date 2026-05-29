@@ -10,6 +10,49 @@ export const celebrationTypeSchema = z.enum(["none", "birthday", "anniversary"])
 export const mobilityNeedSchema = z.enum(["stroller-friendly", "elder-friendly", "accessible"]);
 export const queueToleranceSchema = z.enum(["low", "medium", "high"]);
 export const transitPreferenceSchema = z.enum(["walk", "taxi", "flexible"]);
+export const mealCategorySchema = z.enum([
+  "bbq",
+  "hotpot",
+  "coffee",
+  "tea",
+  "dessert",
+  "snack",
+  "night_market",
+  "western",
+  "chinese",
+  "japanese",
+  "korean",
+  "vegetarian",
+  "seafood",
+  "buffet",
+  "drink",
+  "unspecified",
+]);
+export const activityCategorySchema = z.enum([
+  "walk",
+  "citywalk",
+  "shopping",
+  "mall",
+  "park",
+  "playground",
+  "museum",
+  "exhibition",
+  "movie",
+  "sports",
+  "indoor_play",
+  "outdoor_sightseeing",
+  "arcade",
+  "performance",
+  "tea_house",
+  "unspecified",
+]);
+export const planStructurePreferenceSchema = z.enum([
+  "activity_then_meal",
+  "meal_then_activity",
+  "meal_only",
+  "activity_only",
+  "either",
+]);
 export const clarificationFieldSchema = z.enum([
   "outing_mode",
   "group_size",
@@ -52,12 +95,17 @@ export const userRequestSchema = z.object({
   locationText: z.string().min(1).optional(),
   location: resolvedLocationSchema.optional(),
   preferredStartTime: z.string().optional(),
-  durationHours: z.number().min(4).max(6).optional(),
+  durationHours: z.number().min(1).max(8).optional(),
   maxDistanceKm: z.number().min(0),
   budgetLevel: budgetLevelSchema.default("medium"),
   weatherPreference: weatherPreferenceSchema.default("flexible"),
   celebrationType: celebrationTypeSchema.default("none"),
   mobilityNeeds: z.array(mobilityNeedSchema).default([]),
+  mealCategories: z.array(mealCategorySchema).default([]),
+  activityCategories: z.array(activityCategorySchema).default([]),
+  planStructurePreference: planStructurePreferenceSchema.default("either"),
+  hardConstraints: z.array(z.string()).default([]),
+  softPreferences: z.array(z.string()).default([]),
   arrivalBufferMinutes: z.number().int().min(0).default(15),
   mealBufferMinutes: z.number().int().min(0).default(20),
   queueTolerance: queueToleranceSchema.default("medium"),
@@ -83,6 +131,9 @@ export type CelebrationType = z.infer<typeof celebrationTypeSchema>;
 export type MobilityNeed = z.infer<typeof mobilityNeedSchema>;
 export type QueueTolerance = z.infer<typeof queueToleranceSchema>;
 export type TransitPreference = z.infer<typeof transitPreferenceSchema>;
+export type MealCategory = z.infer<typeof mealCategorySchema>;
+export type ActivityCategory = z.infer<typeof activityCategorySchema>;
+export type PlanStructurePreference = z.infer<typeof planStructurePreferenceSchema>;
 export type ClarificationField = z.infer<typeof clarificationFieldSchema>;
 export type Clarification = z.infer<typeof clarificationSchema>;
 export type GeoPoint = z.infer<typeof geoPointSchema>;

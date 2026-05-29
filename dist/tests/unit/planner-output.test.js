@@ -89,6 +89,52 @@ const friendsIntent = parsedIntentSchema.parse({
     optionalAddOns: [],
     needsReview: false,
 });
+const bbqIntent = parsedIntentSchema.parse({
+    request: {
+        requestId: "req-bbq-night",
+        rawText: "今晚七点到九点，和朋友在附近散步再吃烧烤夜宵",
+        scenarioHint: "friends",
+        locationText: "北京海淀",
+        location: {
+            queryText: "北京海淀",
+            displayName: "北京市海淀区",
+            city: "北京",
+            district: "海淀区",
+            province: "北京",
+            country: "中国",
+            coordinates: { lat: 39.9854, lng: 116.3055 },
+            provider: "mock",
+            confidence: 0.95,
+            searchRadiusKm: 5,
+            source: "geocoded",
+        },
+        preferredStartTime: "19:00",
+        durationHours: 2,
+        maxDistanceKm: 5,
+        budgetLevel: "medium",
+        weatherPreference: "flexible",
+        celebrationType: "none",
+        mobilityNeeds: [],
+        mealCategories: ["bbq"],
+        activityCategories: ["walk"],
+        planStructurePreference: "activity_then_meal",
+        hardConstraints: [],
+        softPreferences: [],
+        status: "received",
+    },
+    outingMode: "friends",
+    groupProfile: {
+        groupType: "friends",
+        adults: 4,
+        children: 0,
+        childAges: [],
+        dietaryNotes: [],
+        socialNotes: ["night outing"],
+    },
+    keywords: ["烧烤", "夜宵", "散步"],
+    optionalAddOns: [],
+    needsReview: false,
+});
 describe("generatePlans enriched output", () => {
     it("blocks planning when the request still needs clarification", async () => {
         await expect(generatePlans(parsedIntentSchema.parse({
@@ -260,5 +306,41 @@ describe("generatePlans enriched output", () => {
         expect(plans[0].suitabilityScore).toBeGreaterThan(plans[1].suitabilityScore);
         expect(plans[1].steps.find((step) => step.stepType === "meal")?.targetId).toBe("restaurant_friends_bbq");
         expect(plans[1].fallbackStrategySummary.some((line) => line.includes("switch the meal step"))).toBe(true);
+    });
+    it("shortens coffee-like meals and keeps bbq requests on substantive meal venues", async () => {
+        mockedCallLlm.mockReset();
+        mockedCallLlm.mockResolvedValueOnce({
+            text: JSON.stringify({
+                plans: [
+                    {
+                        title: "散步 + 烧烤",
+                        steps: [
+                            {
+                                stepType: "activity",
+                                targetId: "activity_friends_citywalk",
+                                startTime: "19:00",
+                                endTime: "20:00",
+                                notes: ["walk first"],
+                            },
+                            {
+                                stepType: "meal",
+                                targetId: "restaurant_friends_bbq",
+                                startTime: "20:10",
+                                endTime: "21:40",
+                                notes: ["bbq supper"],
+                            },
+                        ],
+                        notes: ["primary"],
+                    },
+                ],
+            }),
+            stopReason: "end_turn",
+            content: [{ type: "text", text: JSON.stringify({ plans: [{ title: "散步 + 烧烤", steps: [{ stepType: "activity", targetId: "activity_friends_citywalk", startTime: "19:00", endTime: "20:00", notes: ["walk first"] }, { stepType: "meal", targetId: "restaurant_friends_bbq", startTime: "20:10", endTime: "21:40", notes: ["bbq supper"] }], notes: ["primary"] }] }), citations: null }],
+        });
+        const plans = await generatePlans(bbqIntent);
+        const mealStep = plans[0].steps.find((step) => step.stepType === "meal");
+        expect(mealStep?.targetId).toBe("restaurant_friends_bbq");
+        expect(mealStep?.durationMinutes).toBeGreaterThanOrEqual(90);
+        expect(plans[0].recommendedAddOns).toEqual([]);
     });
 });

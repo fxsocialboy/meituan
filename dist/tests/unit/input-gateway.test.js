@@ -20,6 +20,11 @@ function makeIntent() {
             weatherPreference: "indoor",
             celebrationType: "none",
             mobilityNeeds: [],
+            mealCategories: ["unspecified"],
+            activityCategories: ["unspecified"],
+            planStructurePreference: "either",
+            hardConstraints: [],
+            softPreferences: [],
             status: "received",
         },
         outingMode: "family",
@@ -88,5 +93,26 @@ describe("analyzePlanningInput", () => {
         mockedParseIntent.mockResolvedValueOnce(makeIntent());
         const result = await analyzePlanningInput("This afternoon we want a 4 hour indoor family outing near Haidian with dinner after the activity.");
         expect(result.status).toBe("ready");
+    });
+    it("keeps natural personalized requests in scope and asks only for truly missing time details", async () => {
+        mockedParseIntent.mockReset();
+        mockedParseIntent.mockRejectedValueOnce(new Error("Could not parse request"));
+        const result = await analyzePlanningInput("今晚七点到九点，和女朋友在上海交通大学闵行校区附近散步，吃得爽一点，别太贵");
+        expect(result.status).toBe("needs_clarification");
+        if (result.status === "needs_clarification") {
+            expect(result.reason).toBe("parse_failure");
+            expect(result.missingFields).not.toContain("location");
+            expect(result.missingFields).not.toContain("outing_mode");
+        }
+    });
+    it("keeps english near-location requests in scope instead of treating them as ambiguous", async () => {
+        mockedParseIntent.mockReset();
+        mockedParseIntent.mockRejectedValueOnce(new Error("Could not parse request"));
+        const result = await analyzePlanningInput("Tonight at 7pm for 2 hours, couple outing near Shanghai Jiao Tong University Minhang campus, walk first then dinner");
+        expect(result.status).toBe("needs_clarification");
+        if (result.status === "needs_clarification") {
+            expect(result.reason).toBe("parse_failure");
+            expect(result.missingFields).not.toContain("location");
+        }
     });
 });

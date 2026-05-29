@@ -1,3 +1,4 @@
+import { inferRestaurantMealCategories } from "../agent/meal-preference.js";
 import { haversineDistanceKm, parseCoordinateQuery, roundDistanceKm } from "../lib/geo.js";
 import { mockActivities, mockActivityAvailability, mockExecutionConfigs, mockLocationAliases, mockRestaurants, mockRestaurantAvailability, } from "./mock-data.js";
 function matchesAnyTag(tags, candidates) {
@@ -132,6 +133,13 @@ class MockOutingProvider {
             }
             if (query.pacePreference === "relaxed" && restaurant.ambienceTags.includes("busy")) {
                 return false;
+            }
+            if (query.mealCategories?.length) {
+                const categories = inferRestaurantMealCategories(restaurant);
+                const requested = query.mealCategories.filter((category) => category !== "unspecified");
+                if (requested.length > 0 && !requested.some((category) => categories.includes(category))) {
+                    return false;
+                }
             }
             return true;
         })

@@ -40,4 +40,22 @@ describe("MockOutingProvider", () => {
         });
         expect(restaurants.map((restaurant) => restaurant.restaurantId)).toEqual(["restaurant_mixed_group_dimsum"]);
     });
+    it("filters restaurants by explicit meal category such as bbq", async () => {
+        const provider = getMockOutingProvider();
+        const anchor = await provider.resolveLocation({ queryText: "北京国贸" });
+        const restaurants = await provider.listRestaurants({
+            anchor: anchor,
+            maxDistanceKm: 10,
+            groupType: "friends",
+            outingMode: "friends",
+            dietaryNotes: [],
+            budgetLevel: "medium",
+            weatherPreference: "flexible",
+            mobilityNeeds: [],
+            celebrationType: "none",
+            keywords: ["烧烤", "夜宵"],
+            mealCategories: ["bbq"],
+        });
+        expect(restaurants.map((restaurant) => restaurant.restaurantId)).toEqual(["restaurant_friends_bbq"]);
+    });
 });

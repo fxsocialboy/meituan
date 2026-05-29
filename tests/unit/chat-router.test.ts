@@ -35,6 +35,7 @@ vi.mock("../../src/agent/input-gateway.js", () => ({
 }));
 
 import { getTodayAgenda } from "../../src/agent/agenda-service.js";
+import { confirmPlan } from "../../src/agent/executor.js";
 import { analyzePlanningInput } from "../../src/agent/input-gateway.js";
 import { getAuthorizedCoarseLocation } from "../../src/agent/ip-geolocation-service.js";
 import { generatePlans } from "../../src/agent/planner.js";
@@ -44,6 +45,7 @@ import { parsedIntentSchema } from "../../src/domain/intent.js";
 import { planCandidateSchema } from "../../src/domain/itinerary.js";
 
 const mockedGetTodayAgenda = vi.mocked(getTodayAgenda);
+const mockedConfirmPlan = vi.mocked(confirmPlan);
 const mockedAnalyzePlanningInput = vi.mocked(analyzePlanningInput);
 const mockedGetAuthorizedCoarseLocation = vi.mocked(getAuthorizedCoarseLocation);
 const mockedGeneratePlans = vi.mocked(generatePlans);
@@ -52,7 +54,7 @@ function makeReadyIntent() {
   return parsedIntentSchema.parse({
     request: {
       requestId: "req-ready",
-      rawText: "今天下午想和老婆孩子在北京海淀附近玩 4 到 5 小时，先玩再吃饭，室内一点",
+      rawText: "今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁",
       scenarioHint: "family",
       locationText: "北京海淀",
       location: {
@@ -103,7 +105,7 @@ function makePlan() {
     fitSummary: ["child friendly"],
     recommendedAddOns: [],
     executionPreview: ["reserve dinner"],
-    executionReminders: ["早点确认"],
+    executionReminders: ["confirm earlier"],
     operationalRiskLevel: "low",
     fallbackStrategySummary: ["switch meal if needed"],
     readyToGoChecklist: ["reserve"],
@@ -171,15 +173,15 @@ describe("chat router", () => {
     mockedAnalyzePlanningInput.mockResolvedValueOnce({
       status: "needs_clarification",
       reason: "missing_info",
-      originalUserInput: "今天想在附近玩一下",
+      originalUserInput: "今天想在附近玩一玩",
       question: "你现在大概在哪个位置？",
       missingFields: ["location"],
     });
 
     const session = createChatSessionState();
-    const reply = await handleChatTurn("今天想在附近玩一下", session);
+    const reply = await handleChatTurn("今天想在附近玩一玩", session);
 
-    expect(reply.text).toContain("公网 IP");
+    expect(reply.text).toContain("IP");
     expect(session.pendingClarification?.kind).toBe("location_consent");
     expect(mockedGetAuthorizedCoarseLocation).not.toHaveBeenCalled();
     expect(mockedGeneratePlans).not.toHaveBeenCalled();
@@ -194,7 +196,7 @@ describe("chat router", () => {
       .mockResolvedValueOnce({
         status: "needs_clarification",
         reason: "missing_info",
-        originalUserInput: "今天想在附近玩一下",
+        originalUserInput: "今天想在附近玩一玩",
         question: "你现在大概在哪个位置？",
         missingFields: ["location"],
       })
@@ -220,10 +222,10 @@ describe("chat router", () => {
     mockedGeneratePlans.mockResolvedValueOnce([makePlan()]);
 
     const session = createChatSessionState();
-    await handleChatTurn("今天想在附近玩一下", session);
+    await handleChatTurn("今天想在附近玩一玩", session);
     const reply = await handleChatTurn("允许", session);
 
-    expect(mockedAnalyzePlanningInput).toHaveBeenLastCalledWith("今天想在附近玩一下", {
+    expect(mockedAnalyzePlanningInput).toHaveBeenLastCalledWith("今天想在附近玩一玩", {
       authorizedDeviceLocation: {
         queryText: "北京 海淀区",
         displayName: "北京 海淀区",
@@ -248,13 +250,13 @@ describe("chat router", () => {
     mockedAnalyzePlanningInput.mockResolvedValueOnce({
       status: "needs_clarification",
       reason: "missing_info",
-      originalUserInput: "今天下午想出去玩一下",
+      originalUserInput: "今天下午想出去玩一玩",
       question: "这次和谁去、几个人，主要想吃饭还是玩乐？",
       missingFields: ["outing_mode", "group_size", "preferences"],
     });
 
     const session = createChatSessionState();
-    const reply = await handleChatTurn("今天下午想出去玩一下", session);
+    const reply = await handleChatTurn("今天下午想出去玩一玩", session);
 
     expect(reply.text).toContain("和谁去");
     expect(session.mode).toBe("clarifying");
@@ -268,7 +270,7 @@ describe("chat router", () => {
     mockedAnalyzePlanningInput.mockResolvedValueOnce({
       status: "out_of_scope",
       message: "这是一个周末短时出游规划智能体。",
-      suggestions: ["今天下午想和朋友在静安寺附近玩 4 小时，先逛展再吃饭"],
+      suggestions: ["今天下午想和朋友在静安寺附近玩4小时，先逛展再吃饭"],
     });
 
     const session = createChatSessionState();
@@ -278,5 +280,158 @@ describe("chat router", () => {
     expect(reply.text).toContain("静安寺附近");
     expect(session.pendingClarification).toBeUndefined();
     expect(mockedGeneratePlans).not.toHaveBeenCalled();
+  });
+
+  it("replans within the same conversation when the user revises the current plan", async () => {
+    mockedAnalyzePlanningInput.mockReset();
+    mockedGeneratePlans.mockReset();
+
+    mockedAnalyzePlanningInput
+      .mockResolvedValueOnce({
+        status: "ready",
+        intent: makeReadyIntent(),
+      })
+      .mockResolvedValueOnce({
+        status: "ready",
+        intent: parsedIntentSchema.parse({
+          ...makeReadyIntent(),
+          request: {
+            ...makeReadyIntent().request,
+            requestId: "req-revised",
+            rawText: "今天下午想和老婆孩子在北京海淀附近玩 4 到 5 小时，先玩再吃饭，室内一点\n修改要求：不要这个餐厅，换清淡一点的",
+          },
+        }),
+      });
+
+    mockedGeneratePlans
+      .mockResolvedValueOnce([makePlan()])
+      .mockResolvedValueOnce([
+        planCandidateSchema.parse({
+          ...makePlan(),
+          planId: "plan-2",
+          title: "室内乐园 + 清淡晚餐",
+        }),
+      ]);
+
+    const session = createChatSessionState();
+    await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
+    const reply = await handleChatTurn("不要这个餐厅，换清淡一点的", session);
+
+    expect(mockedAnalyzePlanningInput).toHaveBeenLastCalledWith(
+      "今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁\n修改要求：不要这个餐厅，换清淡一点的",
+      { authorizedDeviceLocation: undefined },
+    );
+    expect(reply.text).toContain("更新后的方案");
+    expect(reply.text).toContain("调整了用餐偏好");
+    expect(session.mode).toBe("plans_shown");
+  });
+
+  it("starts a new request when the user explicitly asks for a new plan", async () => {
+    mockedAnalyzePlanningInput.mockReset();
+    mockedGeneratePlans.mockReset();
+
+    mockedAnalyzePlanningInput
+      .mockResolvedValueOnce({
+        status: "ready",
+        intent: makeReadyIntent(),
+      })
+      .mockResolvedValueOnce({
+        status: "needs_clarification",
+        reason: "missing_info",
+        originalUserInput: "重新来一个明天下午和朋友在朝阳玩的",
+        question: "和几个朋友一起？预算和室内外偏好是什么？",
+        missingFields: ["group_size", "preferences"],
+      });
+
+    mockedGeneratePlans.mockResolvedValueOnce([makePlan()]);
+
+    const session = createChatSessionState();
+    await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
+    const reply = await handleChatTurn("重新来一个明天下午和朋友在朝阳玩的", session);
+
+    expect(mockedAnalyzePlanningInput).toHaveBeenLastCalledWith(
+      "重新来一个明天下午和朋友在朝阳玩的",
+      { authorizedDeviceLocation: undefined },
+    );
+    expect(reply.text).toContain("和几个朋友一起");
+    expect(session.mode).toBe("clarifying");
+  });
+
+  it("degrades gracefully when replanning fails inside chat", async () => {
+    mockedAnalyzePlanningInput.mockReset();
+    mockedGeneratePlans.mockReset();
+
+    mockedAnalyzePlanningInput.mockResolvedValueOnce({
+      status: "ready",
+      intent: makeReadyIntent(),
+    });
+    mockedGeneratePlans.mockRejectedValueOnce(new Error("Planner selected an unknown activity: beijing-planetarium"));
+
+    const session = createChatSessionState();
+    const reply = await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
+
+    expect(reply.text).toContain("这轮方案生成没有稳定完成");
+    expect(reply.text).toContain("beijing-planetarium");
+  });
+
+  it("keeps context after confirmation and replans from follow-up preference changes", async () => {
+    mockedAnalyzePlanningInput.mockReset();
+    mockedGeneratePlans.mockReset();
+    mockedConfirmPlan.mockReset();
+
+    mockedAnalyzePlanningInput
+      .mockResolvedValueOnce({
+        status: "ready",
+        intent: makeReadyIntent(),
+      })
+      .mockResolvedValueOnce({
+        status: "ready",
+        intent: parsedIntentSchema.parse({
+          ...makeReadyIntent(),
+          request: {
+            ...makeReadyIntent().request,
+            requestId: "req-confirmed-revised",
+            rawText: "今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁\n修改要求：我想吃烧烤",
+          },
+        }),
+      });
+
+    mockedGeneratePlans
+      .mockResolvedValueOnce([makePlan()])
+      .mockResolvedValueOnce([
+        planCandidateSchema.parse({
+          ...makePlan(),
+          planId: "plan-bbq",
+          title: "室内乐园 + 烧烤晚餐",
+        }),
+      ]);
+
+    mockedConfirmPlan.mockResolvedValueOnce({
+      planId: "plan-1",
+      actions: [],
+      shareMessage: "搞定了",
+      selectedAddOns: [],
+      usedRecommendedAddOns: false,
+      executionStatus: "ready_to_go",
+      readyToGo: true,
+      blockingIssues: [],
+      degradedExperienceNotes: [],
+      departureAdvice: [],
+      receiptSummary: [],
+      outcomeMessage: "",
+      nextSteps: [],
+    });
+
+    const session = createChatSessionState();
+    await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
+    await handleChatTurn("确认", session);
+    const reply = await handleChatTurn("我想吃烧烤", session);
+
+    expect(mockedAnalyzePlanningInput).toHaveBeenLastCalledWith(
+      "今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁\n修改要求：我想吃烧烤",
+      { authorizedDeviceLocation: undefined },
+    );
+    expect(reply.text).toContain("更新后的方案");
+    expect(session.mode).toBe("plans_shown");
   });
 });

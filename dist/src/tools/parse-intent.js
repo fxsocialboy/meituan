@@ -21,6 +21,11 @@ const parseIntentSystemPrompt = [
     "Infer weatherPreference as indoor, outdoor, or flexible based on the user's stated preference. If unstated, flexible is acceptable unless weather sensitivity is central to the request.",
     "Infer celebrationType as none, birthday, or anniversary.",
     "Use mobilityNeeds only from: stroller-friendly, elder-friendly, accessible.",
+    "Use only these mealCategories values: bbq, hotpot, coffee, tea, dessert, snack, night_market, western, chinese, japanese, korean, vegetarian, seafood, buffet, drink, unspecified.",
+    "Use only these activityCategories values: walk, citywalk, shopping, mall, park, playground, museum, exhibition, movie, sports, indoor_play, outdoor_sightseeing, arcade, performance, tea_house, unspecified.",
+    "Use only these planStructurePreference values: activity_then_meal, meal_then_activity, meal_only, activity_only, either.",
+    "When the user explicitly names a food type, meal style, or activity style, capture it in mealCategories or activityCategories.",
+    "Put must-have constraints into hardConstraints and nice-to-have preferences into softPreferences.",
     "Do not confidently guess critical missing details such as who is going, group size, child ages, start time, duration, location, or whether the user mainly wants activities, a meal, or both.",
     "If start time or duration is genuinely unknown, leave preferredStartTime or durationHours empty rather than inventing a precise value.",
     "Only include optionalAddOns from this set: cake, flowers, balloons, gift.",
@@ -35,8 +40,8 @@ const parseIntentRepairPrompt = [
     "Do not invent a precise location, time, or duration just to satisfy the schema.",
     "Do not wrap the JSON in markdown fences.",
 ].join(" ");
-const nearbyPattern = /(附近|近点|离我近|离我们近|就近|around|nearby|near me|close to me)/iu;
-const todayContextPattern = /(今天|今晚|今夜|今天下午|今天晚上|下午|晚上|早上|上午|中午)/u;
+const nearbyPattern = /(\u9644\u8fd1|\u8fd1\u70b9|\u79bb\u6211\u8fd1|\u79bb\u6211\u4eec\u8fd1|\u5c31\u8fd1|around|nearby|near me|close to me)/iu;
+const todayContextPattern = /(\u4eca\u5929|\u4eca\u665a|\u4eca\u591c|\u4eca\u5929\u4e0b\u5348|\u4eca\u5929\u665a\u4e0a|\u4e0b\u5348|\u665a\u4e0a|\u65e9\u4e0a|\u4e0a\u5348|\u4e2d\u5348)/u;
 function extractJson(text) {
     const trimmed = text.trim();
     if (!trimmed) {
@@ -57,6 +62,303 @@ function buildKeywords(rawText, modelKeywords) {
 }
 function dedupeClarificationFields(fields) {
     return Array.from(new Set(fields));
+}
+function dedupeStringList(values) {
+    return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
+}
+function mergeEnumList(primary, fallback) {
+    return Array.from(new Set([...primary, ...fallback]));
+}
+function detectStructuredPreferences(rawText) {
+    const mealCategories = new Set();
+    const activityCategories = new Set();
+    const hardConstraints = [];
+    const softPreferences = [];
+    const addHard = (value) => hardConstraints.push(value);
+    const addSoft = (value) => softPreferences.push(value);
+    if (/烧烤|bbq|barbecue/iu.test(rawText)) {
+        mealCategories.add("bbq");
+        addHard("meal_category:bbq");
+    }
+    if (/火锅|hotpot/iu.test(rawText)) {
+        mealCategories.add("hotpot");
+        addHard("meal_category:hotpot");
+    }
+    if (/咖啡|coffee|cafe/iu.test(rawText)) {
+        mealCategories.add("coffee");
+    }
+    if (/茶馆|tea|下午茶|喝茶/u.test(rawText)) {
+        mealCategories.add("tea");
+    }
+    if (/甜品|dessert/u.test(rawText)) {
+        mealCategories.add("dessert");
+    }
+    if (/小吃|snack|夜宵/u.test(rawText)) {
+        mealCategories.add("snack");
+    }
+    if (/夜市|night market/iu.test(rawText)) {
+        mealCategories.add("night_market");
+    }
+    if (/西餐|western/iu.test(rawText)) {
+        mealCategories.add("western");
+    }
+    if (/中餐|chinese/iu.test(rawText)) {
+        mealCategories.add("chinese");
+    }
+    if (/日料|寿司|japanese|sushi/iu.test(rawText)) {
+        mealCategories.add("japanese");
+    }
+    if (/韩餐|烤肉|korean/iu.test(rawText)) {
+        mealCategories.add("korean");
+    }
+    if (/素食|vegetarian/iu.test(rawText)) {
+        mealCategories.add("vegetarian");
+    }
+    if (/海鲜|seafood/iu.test(rawText)) {
+        mealCategories.add("seafood");
+    }
+    if (/自助|buffet/u.test(rawText)) {
+        mealCategories.add("buffet");
+    }
+    if (/喝点东西|饮品|drink/u.test(rawText)) {
+        mealCategories.add("drink");
+    }
+    if (/散步|walk/u.test(rawText)) {
+        activityCategories.add("walk");
+        addHard("activity_category:walk");
+    }
+    if (/citywalk/iu.test(rawText)) {
+        activityCategories.add("citywalk");
+    }
+    if (/逛街|shopping/u.test(rawText)) {
+        activityCategories.add("shopping");
+    }
+    if (/商场|mall/u.test(rawText)) {
+        activityCategories.add("mall");
+    }
+    if (/公园|park/u.test(rawText)) {
+        activityCategories.add("park");
+    }
+    if (/乐园|playground/u.test(rawText)) {
+        activityCategories.add("playground");
+    }
+    if (/博物馆|museum/u.test(rawText)) {
+        activityCategories.add("museum");
+    }
+    if (/展览|展|exhibition/u.test(rawText)) {
+        activityCategories.add("exhibition");
+    }
+    if (/电影|影院|movie/u.test(rawText)) {
+        activityCategories.add("movie");
+    }
+    if (/运动|sports|打球|羽毛球|篮球/iu.test(rawText)) {
+        activityCategories.add("sports");
+    }
+    if (/室内乐园|亲子乐园|indoor play/u.test(rawText)) {
+        activityCategories.add("indoor_play");
+    }
+    if (/景点|观景|sightseeing/u.test(rawText)) {
+        activityCategories.add("outdoor_sightseeing");
+    }
+    if (/游戏厅|arcade/u.test(rawText)) {
+        activityCategories.add("arcade");
+    }
+    if (/演出|脱口秀|剧场|performance/u.test(rawText)) {
+        activityCategories.add("performance");
+    }
+    if (/茶馆|茶舍|tea house/u.test(rawText)) {
+        activityCategories.add("tea_house");
+    }
+    let planStructurePreference = "either";
+    if (/先玩再吃|先逛再吃/u.test(rawText)) {
+        planStructurePreference = "activity_then_meal";
+        addHard("plan_structure:activity_then_meal");
+    }
+    else if (/先吃再玩|先吃后玩/u.test(rawText)) {
+        planStructurePreference = "meal_then_activity";
+        addHard("plan_structure:meal_then_activity");
+    }
+    else if (/只吃饭|只吃点东西/u.test(rawText)) {
+        planStructurePreference = "meal_only";
+    }
+    else if (/只玩|只逛|只散步/u.test(rawText)) {
+        planStructurePreference = "activity_only";
+    }
+    if (/预算高一点|预算提高|贵一点|好一点/u.test(rawText)) {
+        addHard("budget:raise");
+    }
+    if (/别太远|不要太远|离家别太远/u.test(rawText)) {
+        addHard("distance:nearby");
+    }
+    if (/室内一点|室内为主/u.test(rawText)) {
+        addSoft("prefer:indoor");
+    }
+    if (/室外一点|户外为主/u.test(rawText)) {
+        addSoft("prefer:outdoor");
+    }
+    if (/安静一点|轻松一点/u.test(rawText)) {
+        addSoft("pace:relaxed");
+    }
+    return {
+        mealCategories: mealCategories.size ? Array.from(mealCategories) : ["unspecified"],
+        activityCategories: activityCategories.size ? Array.from(activityCategories) : ["unspecified"],
+        planStructurePreference,
+        hardConstraints: dedupeStringList(hardConstraints),
+        softPreferences: dedupeStringList(softPreferences),
+    };
+}
+function extractLocationTextFromRawText(rawText) {
+    const normalized = rawText.trim();
+    const aroundMatch = normalized.match(/(?:在|去|到)\s*([^，。,.；;\n]{2,60}?)(?:附近|周边|旁边|一带)/u);
+    if (aroundMatch?.[1]) {
+        return aroundMatch[1].trim();
+    }
+    const suffixMatch = normalized.match(/([^，。,.；;\n]{2,60}?)(?:附近|周边|旁边|一带)/u);
+    if (suffixMatch?.[1]) {
+        return suffixMatch[1].trim();
+    }
+    const nearMatch = normalized.match(/\bnear\s+([a-z0-9 ,.'-]{3,80})/iu);
+    if (nearMatch?.[1]) {
+        return nearMatch[1].trim().replace(/\s+(for|with|walk|dinner|lunch|activity).*$/iu, "").trim();
+    }
+    return undefined;
+}
+function inferGroupProfileFromRawText(rawText) {
+    const childAgeMatches = [...rawText.matchAll(/(\d{1,2})\s*岁/gu)];
+    const childAges = childAgeMatches.map((match) => Number(match[1])).filter((age) => Number.isFinite(age));
+    if (/(老婆孩子|老公孩子|一家|亲子|家人)/u.test(rawText)) {
+        return {
+            scenarioHint: "family",
+            outingMode: "family",
+            groupType: "family",
+            adults: 2,
+            children: Math.max(1, childAges.length || (/(孩子|小朋友)/u.test(rawText) ? 1 : 0)),
+            childAges,
+            socialNotes: [],
+        };
+    }
+    if (/(女朋友|男朋友|对象|情侣|约会)/u.test(rawText)) {
+        return {
+            scenarioHint: "couple",
+            outingMode: "couple",
+            groupType: "couple",
+            adults: 2,
+            children: 0,
+            childAges: [],
+            socialNotes: [],
+        };
+    }
+    const friendCountMatch = rawText.match(/和\s*(\d{1,2}|一|二|两|三|四|五|六|七|八|九|十)\s*个?(?:朋友|同学)/u);
+    if (friendCountMatch) {
+        const extraFriends = parseChineseNumber(friendCountMatch[1]) ?? Number(friendCountMatch[1]) ?? 0;
+        return {
+            scenarioHint: "friends",
+            outingMode: "friends",
+            groupType: "friends",
+            adults: Math.max(2, 1 + extraFriends),
+            children: 0,
+            childAges: [],
+            socialNotes: [],
+        };
+    }
+    if (/(朋友|同学|闺蜜|兄弟)/u.test(rawText)) {
+        return {
+            scenarioHint: "friends",
+            outingMode: "friends",
+            groupType: "friends",
+            adults: 2,
+            children: 0,
+            childAges: [],
+            socialNotes: [],
+        };
+    }
+    return {
+        scenarioHint: "unknown",
+        outingMode: "friends",
+        groupType: "friends",
+        adults: 1,
+        children: 0,
+        childAges: [],
+        socialNotes: [],
+    };
+}
+function inferBudgetLevelFromRawText(rawText) {
+    if (/(预算高|贵一点|吃好一点|豪华|high budget)/iu.test(rawText)) {
+        return "high";
+    }
+    if (/(便宜点|省钱|预算低|别太贵|不太贵|low budget)/iu.test(rawText)) {
+        return "medium";
+    }
+    return "medium";
+}
+function inferWeatherPreferenceFromRawText(rawText) {
+    if (/(室内|indoor)/iu.test(rawText)) {
+        return "indoor";
+    }
+    if (/(室外|户外|outdoor)/iu.test(rawText)) {
+        return "outdoor";
+    }
+    return "flexible";
+}
+function inferCelebrationTypeFromRawText(rawText) {
+    if (/(生日|birthday)/iu.test(rawText)) {
+        return "birthday";
+    }
+    if (/(纪念日|anniversary)/iu.test(rawText)) {
+        return "anniversary";
+    }
+    return "none";
+}
+function buildRuleBasedIntentModel(rawText) {
+    const group = inferGroupProfileFromRawText(rawText);
+    const detectedPreferences = detectStructuredPreferences(rawText);
+    const locationText = extractLocationTextFromRawText(rawText);
+    const preferredStartTime = normalizeClockFromRawText(rawText);
+    const durationHours = inferDurationFromRawText(rawText, preferredStartTime);
+    const clarificationMissingFields = [];
+    if (!locationText && nearbyPattern.test(rawText)) {
+        clarificationMissingFields.push("location");
+    }
+    if (!preferredStartTime) {
+        clarificationMissingFields.push("start_time");
+    }
+    if (durationHours === undefined) {
+        clarificationMissingFields.push("duration");
+    }
+    if (group.scenarioHint === "unknown") {
+        clarificationMissingFields.push("outing_mode", "group_size");
+    }
+    if (group.children > 0 && group.childAges.length === 0) {
+        clarificationMissingFields.push("children_ages");
+    }
+    return parsedIntentModelSchema.parse({
+        scenarioHint: group.scenarioHint,
+        outingMode: group.outingMode,
+        groupType: group.groupType,
+        adults: group.adults,
+        children: group.children,
+        childAges: group.childAges,
+        dietaryNotes: [],
+        socialNotes: group.socialNotes,
+        locationText,
+        budgetLevel: inferBudgetLevelFromRawText(rawText),
+        weatherPreference: inferWeatherPreferenceFromRawText(rawText),
+        celebrationType: inferCelebrationTypeFromRawText(rawText),
+        mobilityNeeds: [],
+        mealCategories: detectedPreferences.mealCategories,
+        activityCategories: detectedPreferences.activityCategories,
+        planStructurePreference: detectedPreferences.planStructurePreference,
+        preferredStartTime,
+        durationHours,
+        maxDistanceKm: 5,
+        keywords: [],
+        optionalAddOns: [],
+        hardConstraints: detectedPreferences.hardConstraints,
+        softPreferences: detectedPreferences.softPreferences,
+        needsReview: clarificationMissingFields.length > 0,
+        clarificationQuestion: clarificationMissingFields.length > 0 ? defaultClarificationQuestion(clarificationMissingFields) : "",
+        clarificationMissingFields,
+    });
 }
 function defaultClarificationQuestion(missingFields) {
     const normalizedMissingFields = dedupeClarificationFields(missingFields);
@@ -125,6 +427,69 @@ function parseClock(value) {
     const [hours, minutes] = value.split(":").map((part) => Number(part));
     return hours * 60 + minutes;
 }
+function normalizeHourWithPrefix(prefix, rawHour) {
+    let hours = rawHour;
+    if (["\u4e0b\u5348", "\u665a\u4e0a", "\u4eca\u665a", "\u508d\u665a"].includes(prefix) && hours < 12) {
+        hours += 12;
+    }
+    if (prefix === "\u4e2d\u5348" && hours < 11) {
+        hours += 12;
+    }
+    return hours >= 0 && hours <= 23 ? hours : undefined;
+}
+function parseChineseNumber(value) {
+    const normalized = value?.trim() ?? "";
+    if (!normalized) {
+        return undefined;
+    }
+    if (/^\d{1,2}$/u.test(normalized)) {
+        return Number(normalized);
+    }
+    const digitMap = new Map([
+        ["\u96f6", 0],
+        ["\u4e00", 1],
+        ["\u4e8c", 2],
+        ["\u4e24", 2],
+        ["\u4e09", 3],
+        ["\u56db", 4],
+        ["\u4e94", 5],
+        ["\u516d", 6],
+        ["\u4e03", 7],
+        ["\u516b", 8],
+        ["\u4e5d", 9],
+    ]);
+    if (normalized === "\u5341") {
+        return 10;
+    }
+    if (normalized.startsWith("\u5341")) {
+        const ones = digitMap.get(normalized.slice(1));
+        return ones === undefined ? undefined : 10 + ones;
+    }
+    if (normalized.endsWith("\u5341")) {
+        const tens = digitMap.get(normalized[0]);
+        return tens === undefined ? undefined : tens * 10;
+    }
+    const tenIndex = normalized.indexOf("\u5341");
+    if (tenIndex > 0) {
+        const tens = digitMap.get(normalized.slice(0, tenIndex));
+        const ones = digitMap.get(normalized.slice(tenIndex + 1));
+        if (tens === undefined || ones === undefined) {
+            return undefined;
+        }
+        return tens * 10 + ones;
+    }
+    return digitMap.get(normalized);
+}
+function toMinuteValue(value) {
+    if (!value) {
+        return 0;
+    }
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 59) {
+        return 0;
+    }
+    return parsed;
+}
 function formatClock(hours, minutes) {
     return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
 }
@@ -133,6 +498,21 @@ function minutesToClock(totalMinutes) {
     return formatClock(Math.floor(clamped / 60), clamped % 60);
 }
 function normalizeClockFromRawText(rawText) {
+    const meridiemMatch = rawText.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/iu);
+    if (meridiemMatch) {
+        let hours = Number(meridiemMatch[1]);
+        const minutes = Number(meridiemMatch[2] ?? "0");
+        const meridiem = meridiemMatch[3].toLowerCase();
+        if (meridiem === "pm" && hours < 12) {
+            hours += 12;
+        }
+        if (meridiem === "am" && hours === 12) {
+            hours = 0;
+        }
+        if (hours <= 23 && minutes <= 59) {
+            return formatClock(hours, minutes);
+        }
+    }
     const colonMatch = rawText.match(/\b(\d{1,2}):(\d{2})\b/u);
     if (colonMatch) {
         const hours = Number(colonMatch[1]);
@@ -141,35 +521,125 @@ function normalizeClockFromRawText(rawText) {
             return formatClock(hours, minutes);
         }
     }
-    const chineseTimeMatch = rawText.match(/(早上|上午|中午|下午|晚上|今晚|傍晚)?\s*(\d{1,2})点(?:(\d{1,2})分?)?/u);
+    const chineseTimeMatch = rawText.match(/(\u65e9\u4e0a|\u4e0a\u5348|\u4e2d\u5348|\u4e0b\u5348|\u665a\u4e0a|\u4eca\u665a|\u508d\u665a)?\s*(\d{1,2}|\u96f6|\u4e00|\u4e8c|\u4e24|\u4e09|\u56db|\u4e94|\u516d|\u4e03|\u516b|\u4e5d|\u5341|\u5341\u4e00|\u5341\u4e8c)\u70b9(?:(\d{1,2})\u5206?)?/u);
     if (chineseTimeMatch) {
         const prefix = chineseTimeMatch[1] ?? "";
-        let hours = Number(chineseTimeMatch[2]);
+        const hoursValue = parseChineseNumber(chineseTimeMatch[2]);
         const minutes = Number(chineseTimeMatch[3] ?? "0");
-        if (minutes > 59) {
+        if (hoursValue === undefined || minutes > 59) {
             return undefined;
         }
-        if (["下午", "晚上", "今晚", "傍晚"].includes(prefix) && hours < 12) {
-            hours += 12;
+        const hours = normalizeHourWithPrefix(prefix, hoursValue);
+        if (hours === undefined) {
+            return undefined;
         }
-        if (prefix === "中午" && hours < 11) {
-            hours += 12;
-        }
-        if (hours <= 23) {
-            return formatClock(hours, minutes);
-        }
+        return formatClock(hours, minutes);
     }
-    if (/今晚|今天晚上|晚上/u.test(rawText)) {
+    if (/\u4eca\u665a|\u4eca\u5929\u665a\u4e0a|\u665a\u4e0a/u.test(rawText)) {
         return "19:00";
     }
-    if (/今天下午|下午/u.test(rawText)) {
+    if (/\u4eca\u5929\u4e0b\u5348|\u4e0b\u5348/u.test(rawText)) {
         return "14:00";
     }
-    if (/中午/u.test(rawText)) {
+    if (/\u4e2d\u5348/u.test(rawText)) {
         return "12:00";
     }
-    if (/早上|上午/u.test(rawText)) {
+    if (/\u65e9\u4e0a|\u4e0a\u5348/u.test(rawText)) {
         return "09:00";
+    }
+    return undefined;
+}
+function inferDurationFromRawText(rawText, startTime) {
+    const rangeDurationMatch = rawText.match(/(\d{1,2})\s*(?:到|-|~)\s*(\d{1,2})\s*(?:个?\s*小时|hours?|hour)/iu);
+    if (rangeDurationMatch) {
+        const lower = Number(rangeDurationMatch[1]);
+        const upper = Number(rangeDurationMatch[2]);
+        if (Number.isFinite(lower) && Number.isFinite(upper)) {
+            return Math.max(1, Math.min(8, Math.round((lower + upper) / 2)));
+        }
+    }
+    const directDurationMatch = rawText.match(/(\d+(?:\.\d+)?)\s*(?:\u4e2a?\u5c0f\u65f6|hours?|hour)/iu);
+    if (directDurationMatch) {
+        const parsed = Number(directDurationMatch[1]);
+        if (Number.isFinite(parsed)) {
+            return Math.max(1, Math.min(8, Math.round(parsed)));
+        }
+    }
+    const chineseDurationMatch = rawText.match(/(\u4e24|\u4e00|\u4e8c|\u4e09|\u56db|\u4e94|\u516d|\u4e03|\u516b)\u4e2a?\u5c0f\u65f6/u);
+    if (chineseDurationMatch) {
+        const parsed = parseChineseNumber(chineseDurationMatch[1]);
+        if (parsed !== undefined) {
+            return Math.max(1, Math.min(8, parsed));
+        }
+    }
+    const fuzzyChineseDurationMatch = rawText.match(/(两|二|三|四|五|六|七|八)\s*三?个?\s*小时/u);
+    if (fuzzyChineseDurationMatch) {
+        const parsed = parseChineseNumber(fuzzyChineseDurationMatch[1]);
+        if (parsed !== undefined) {
+            return Math.max(1, Math.min(8, parsed + 1));
+        }
+    }
+    const colonRangeMatch = rawText.match(/\b(\d{1,2}):(\d{2})\s*(?:\u5230|-|~|to)\s*(\d{1,2}):(\d{2})\b/iu);
+    if (colonRangeMatch) {
+        const startMinutes = Number(colonRangeMatch[1]) * 60 + Number(colonRangeMatch[2]);
+        let endMinutes = Number(colonRangeMatch[3]) * 60 + Number(colonRangeMatch[4]);
+        if (endMinutes <= startMinutes) {
+            endMinutes += 12 * 60;
+        }
+        const diffHours = Math.round((endMinutes - startMinutes) / 60);
+        if (diffHours >= 1 && diffHours <= 8) {
+            return diffHours;
+        }
+    }
+    const prefixPattern = "(\\u65e9\\u4e0a|\\u4e0a\\u5348|\\u4e2d\\u5348|\\u4e0b\\u5348|\\u665a\\u4e0a|\\u4eca\\u665a|\\u508d\\u665a)?";
+    const hourPattern = "(\\d{1,2}|\\u96f6|\\u4e00|\\u4e8c|\\u4e24|\\u4e09|\\u56db|\\u4e94|\\u516d|\\u4e03|\\u516b|\\u4e5d|\\u5341|\\u5341\\u4e00|\\u5341\\u4e8c)";
+    const rangePattern = new RegExp(`${prefixPattern}\s*${hourPattern}\u70b9(?:(\d{1,2})\u5206?)?\s*(?:\u5230|-|~|to)\s*${prefixPattern}\s*${hourPattern}\u70b9(?:(\d{1,2})\u5206?)?`, "iu");
+    const rangeMatch = rawText.match(rangePattern);
+    if (rangeMatch) {
+        const startPrefix = rangeMatch[1] ?? "";
+        const startHour = parseChineseNumber(rangeMatch[2]);
+        const startMinute = toMinuteValue(rangeMatch[3]);
+        const endPrefix = rangeMatch[4] ?? startPrefix;
+        const endHour = parseChineseNumber(rangeMatch[5]);
+        const endMinute = toMinuteValue(rangeMatch[6]);
+        if (startHour !== undefined && endHour !== undefined) {
+            const normalizedStart = normalizeHourWithPrefix(startPrefix, startHour);
+            const normalizedEnd = normalizeHourWithPrefix(endPrefix, endHour);
+            if (normalizedStart !== undefined && normalizedEnd !== undefined) {
+                const startMinutes = normalizedStart * 60 + startMinute;
+                let endMinutes = normalizedEnd * 60 + endMinute;
+                if (endMinutes <= startMinutes) {
+                    endMinutes += 12 * 60;
+                }
+                const diffHours = Math.round((endMinutes - startMinutes) / 60);
+                if (diffHours >= 1 && diffHours <= 8) {
+                    return diffHours;
+                }
+            }
+        }
+    }
+    if (startTime) {
+        const untilPattern = new RegExp(`(?:\u73a9\u5230|\u5230)\s*${prefixPattern}\s*${hourPattern}\u70b9(?:(\d{1,2})\u5206?)?`, "iu");
+        const untilMatch = rawText.match(untilPattern);
+        if (untilMatch) {
+            const endPrefix = untilMatch[1] ?? "";
+            const endHour = parseChineseNumber(untilMatch[2]);
+            const endMinute = toMinuteValue(untilMatch[3]);
+            const startMinutes = parseClock(startTime);
+            if (endHour !== undefined) {
+                const normalizedEnd = normalizeHourWithPrefix(endPrefix, endHour);
+                if (normalizedEnd !== undefined) {
+                    let endMinutes = normalizedEnd * 60 + endMinute;
+                    if (endMinutes <= startMinutes) {
+                        endMinutes += 12 * 60;
+                    }
+                    const diffHours = Math.round((endMinutes - startMinutes) / 60);
+                    if (diffHours >= 1 && diffHours <= 8) {
+                        return diffHours;
+                    }
+                }
+            }
+        }
     }
     return undefined;
 }
@@ -264,7 +734,28 @@ function inferGroupFromHistory(extracted, history) {
     };
 }
 function computeCandidateMissingFields(rawText, extracted) {
-    const missingFields = new Set(dedupeClarificationFields(extracted.clarificationMissingFields));
+    const missingFields = new Set();
+    for (const field of dedupeClarificationFields(extracted.clarificationMissingFields)) {
+        if (field === "outing_mode" && extracted.outingMode && extracted.groupType && extracted.outingMode === extracted.groupType) {
+            continue;
+        }
+        if (field === "group_size" && extracted.adults + extracted.children > 0) {
+            continue;
+        }
+        if (field === "children_ages" && (extracted.children === 0 || extracted.childAges.length > 0)) {
+            continue;
+        }
+        if (field === "start_time" && extracted.preferredStartTime) {
+            continue;
+        }
+        if (field === "duration" && extracted.durationHours !== undefined) {
+            continue;
+        }
+        if (field === "location" && extracted.locationText?.trim()) {
+            continue;
+        }
+        missingFields.add(field);
+    }
     if (nearbyPattern.test(rawText) || missingFields.has("location")) {
         missingFields.add("location");
     }
@@ -427,10 +918,10 @@ async function resolveMissingFields(rawText, extracted, options = {}) {
             }
         }
     }
-    let durationHours = extracted.durationHours;
+    let durationHours = extracted.durationHours ?? inferDurationFromRawText(rawText, preferredStartTime);
     if (durationHours !== undefined) {
         missingFields.delete("duration");
-        addResolutionSource(resolutionSources, "duration", "llm");
+        addResolutionSource(resolutionSources, "duration", extracted.durationHours !== undefined ? "llm" : "raw_text");
     }
     else {
         durationHours = inferDurationFromAgenda(preferredStartTime, context.agendaContext);
@@ -594,10 +1085,11 @@ export async function parseIntent(rawText, options = {}) {
             extracted = await repairIntent(rawText, response.text, error instanceof Error ? error.message : "Intent output did not match the schema.");
         }
         catch {
-            throw new Error("Could not parse request into a valid outing intent. Please rephrase with who is going, when, and any preferences.");
+            extracted = buildRuleBasedIntentModel(rawText);
         }
     }
     const resolved = await resolveMissingFields(rawText, extracted, options);
+    const detectedPreferences = detectStructuredPreferences(rawText);
     const clarification = buildClarification(resolved.clarificationQuestion, resolved.clarificationMissingFields);
     const parsedIntent = parsedIntentSchema.parse({
         request: {
@@ -613,6 +1105,13 @@ export async function parseIntent(rawText, options = {}) {
             weatherPreference: resolved.weatherPreference,
             celebrationType: extracted.celebrationType,
             mobilityNeeds: resolved.mobilityNeeds,
+            mealCategories: mergeEnumList(extracted.mealCategories, detectedPreferences.mealCategories),
+            activityCategories: mergeEnumList(extracted.activityCategories, detectedPreferences.activityCategories),
+            planStructurePreference: extracted.planStructurePreference === "either"
+                ? detectedPreferences.planStructurePreference
+                : extracted.planStructurePreference,
+            hardConstraints: dedupeStringList([...extracted.hardConstraints, ...detectedPreferences.hardConstraints]),
+            softPreferences: dedupeStringList([...extracted.softPreferences, ...detectedPreferences.softPreferences]),
             status: "received",
         },
         outingMode: resolved.outingMode,

@@ -1,4 +1,4 @@
-import type { BudgetLevel, OutingMode, QueueTolerance, ResolvedLocation, WeatherPreference } from "../domain/intent.js";
+import type { BudgetLevel, MealCategory, OutingMode, QueueTolerance, ResolvedLocation, WeatherPreference } from "../domain/intent.js";
 import type {
   ActivityAvailability,
   ActivityOption,
@@ -43,6 +43,7 @@ export type RestaurantQuery = {
   queueTolerance?: QueueTolerance;
   mustEndBy?: string;
   pacePreference?: "relaxed" | "balanced" | "packed";
+  mealCategories?: MealCategory[];
 };
 
 export interface OutingProvider {

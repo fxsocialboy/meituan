@@ -26,6 +26,9 @@ const planningSystemPrompt = [
   "Use the provided tools to inspect candidates and feasibility before proposing plans.",
   "Nearby search is already grounded on a resolved geographic anchor in the parsed intent.",
   "Prefer plans that stay close to the resolved anchor and keep the activity-to-meal transfer short.",
+  "Treat explicit user food preferences as hard constraints unless no matching restaurant candidates exist.",
+  "Do not use coffee shops, dessert shops, or drink-only venues as the main meal when the user clearly wants dinner, supper, BBQ, hotpot, or another substantive meal.",
+  "Choose meal pacing that matches the venue type: coffee and dessert stops are shorter than full meals.",
   "Return JSON only when you give the final answer.",
   "Each final plan must include one activity step and one meal step.",
   "Never invent target IDs. Only use IDs returned by the tools.",
@@ -134,9 +137,11 @@ function buildPlanningUserPrompt(intent: ParsedIntent, preferenceSummary?: Prefe
   const preferenceBlock = buildPreferencePromptBlock(preferenceSummary);
 
   return [
-    "Plan a nearby 4-6 hour afternoon outing.",
+    "Plan a nearby outing that matches the parsed time window and meal/activity structure.",
     "Use tools before choosing venues.",
     "Honor the current request first; use prior preferences only as a tiebreaker when the new request is underspecified.",
+    "If the parsed intent includes explicit mealCategories, keep the meal aligned with them.",
+    "Avoid light beverage venues as the main meal unless the user explicitly asked for coffee, tea, dessert, or drinks.",
     preferenceBlock,
     "Parsed intent:",
     JSON.stringify(intent, null, 2),

@@ -5,6 +5,7 @@ import type {
   RestaurantAvailability,
   RestaurantOption,
 } from "../domain/itinerary.js";
+import { inferRestaurantMealCategories } from "../agent/meal-preference.js";
 import type { ResolvedLocation } from "../domain/intent.js";
 import { haversineDistanceKm, parseCoordinateQuery, roundDistanceKm } from "../lib/geo.js";
 import {
@@ -190,6 +191,14 @@ class MockOutingProvider implements OutingProvider {
 
         if (query.pacePreference === "relaxed" && restaurant.ambienceTags.includes("busy")) {
           return false;
+        }
+
+        if (query.mealCategories?.length) {
+          const categories = inferRestaurantMealCategories(restaurant);
+          const requested = query.mealCategories.filter((category) => category !== "unspecified");
+          if (requested.length > 0 && !requested.some((category) => categories.includes(category))) {
+            return false;
+          }
         }
 
         return true;
