@@ -1,11 +1,11 @@
 import { getTodayAgenda } from "../agent/agenda-service.js";
 import { confirmPlan } from "../agent/executor.js";
 import { getLifecycleStatusByRequestId, recordFeedback, selectPlan, trackTripEvent, } from "../agent/lifecycle-service.js";
+import { analyzePlanningInput } from "../agent/input-gateway.js";
 import { getCurrentConversation, getLatestLifecycleAggregate } from "../agent/plan-store.js";
 import { formatAgendaPresentation, formatChatHelp, formatClarificationQuestion, formatExecutionPresentation, formatLifecyclePresentation, formatNoActiveConversation, formatPlanPresentation, formatSelectionAcknowledgement, } from "../cli/presenters.js";
 import { getAuthorizedCoarseLocation } from "../agent/ip-geolocation-service.js";
 import { generatePlans } from "../agent/planner.js";
-import { parseIntent } from "../tools/parse-intent.js";
 import { clearPendingClarification, markConfirmed, markInTrip, resetChatSession, setActivePlan, setPendingClarification, setPresentedPlans, } from "./session.js";
 function normalizeText(input) {
     return input.trim();
@@ -160,22 +160,28 @@ function isConsentGranted(input) {
 function isConsentDenied(input) {
     return /^(拒绝|不允许|不要|不用|no|nope)$/iu.test(input.trim());
 }
-async function replyWithPlansOrClarification(intent, session) {
-    if (intent.needsReview && intent.clarification) {
+async function replyWithPlanningInputResult(result, session) {
+    if (result.status === "out_of_scope") {
+        clearPendingClarification(session);
+        return {
+            text: [result.message, "你可以直接这样问我：", ...result.suggestions.map((item) => `- ${item}`)].join("\n"),
+        };
+    }
+    if (result.status === "needs_clarification") {
         setPendingClarification(session, {
-            originalUserInput: intent.request.rawText,
-            lastQuestion: intent.clarification.question,
-            missingFields: intent.clarification.missingFields,
+            originalUserInput: result.originalUserInput,
+            lastQuestion: result.question,
+            missingFields: result.missingFields,
             turnCount: (session.pendingClarification?.turnCount ?? 0) + 1,
             resumeMode: session.mode === "clarifying" ? session.pendingClarification?.resumeMode ?? "idle" : session.mode,
             kind: "missing_info",
         });
-        return { text: formatClarificationQuestion(intent.clarification.question, intent.clarification.missingFields) };
+        return { text: formatClarificationQuestion(result.question, result.missingFields) };
     }
     clearPendingClarification(session);
-    const plans = await generatePlans(intent);
-    setPresentedPlans(session, intent.request.requestId, plans.map((plan) => plan.planId));
-    return { text: formatPlanPresentation(intent, plans) };
+    const plans = await generatePlans(result.intent);
+    setPresentedPlans(session, result.intent.request.requestId, plans.map((plan) => plan.planId));
+    return { text: formatPlanPresentation(result.intent, plans) };
 }
 export async function handleChatTurn(input, session) {
     const trimmed = normalizeText(input);
@@ -304,10 +310,10 @@ export async function handleChatTurn(input, session) {
                 };
             }
             session.authorizedDeviceLocation = coarseLocation;
-            const intent = await parseIntent(originalUserInput, {
+            const inputResult = await analyzePlanningInput(originalUserInput, {
                 authorizedDeviceLocation: coarseLocation,
             });
-            return replyWithPlansOrClarification(intent, session);
+            return replyWithPlanningInputResult(inputResult, session);
         }
         if (isConsentDenied(trimmed)) {
             const originalUserInput = session.pendingClarification.originalUserInput;
@@ -327,11 +333,11 @@ export async function handleChatTurn(input, session) {
         }
     }
     const mergedInput = mergeClarificationInput(session, trimmed);
-    const intent = await parseIntent(mergedInput, {
+    const inputResult = await analyzePlanningInput(mergedInput, {
         authorizedDeviceLocation: session.authorizedDeviceLocation,
     });
-    const needsLocation = intent.needsReview
-        && Boolean(intent.clarification?.missingFields.includes("location"))
+    const needsLocation = inputResult.status === "needs_clarification"
+        && Boolean(inputResult.missingFields.includes("location"))
         && isNearbyIntent(mergedInput);
     if (needsLocation && !session.authorizedDeviceLocation && session.locationConsentState !== "denied") {
         const question = "你还没提供位置。是否允许我基于当前公网 IP 获取粗定位（城市/区县级，不是精确定位）来继续推荐？回复“允许”或“拒绝”，也可以直接发地点名。";
@@ -346,5 +352,5 @@ export async function handleChatTurn(input, session) {
         });
         return { text: question };
     }
-    return replyWithPlansOrClarification(intent, session);
+    return replyWithPlanningInputResult(inputResult, session);
 }

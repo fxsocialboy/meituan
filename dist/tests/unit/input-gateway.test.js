@@ -1,0 +1,92 @@
+import { describe, expect, it, vi } from "vitest";
+vi.mock("../../src/tools/parse-intent.js", () => ({
+    parseIntent: vi.fn(),
+}));
+import { analyzePlanningInput } from "../../src/agent/input-gateway.js";
+import { parsedIntentSchema } from "../../src/domain/intent.js";
+import { parseIntent } from "../../src/tools/parse-intent.js";
+const mockedParseIntent = vi.mocked(parseIntent);
+function makeIntent() {
+    return parsedIntentSchema.parse({
+        request: {
+            requestId: "req-1",
+            rawText: "今天下午想和老婆孩子在北京海淀附近玩 4 到 5 小时，先玩再吃饭，室内一点",
+            scenarioHint: "family",
+            locationText: "北京海淀",
+            preferredStartTime: "14:00",
+            durationHours: 5,
+            maxDistanceKm: 5,
+            budgetLevel: "medium",
+            weatherPreference: "indoor",
+            celebrationType: "none",
+            mobilityNeeds: [],
+            status: "received",
+        },
+        outingMode: "family",
+        groupProfile: {
+            groupType: "family",
+            adults: 2,
+            children: 1,
+            childAges: [5],
+            dietaryNotes: [],
+            socialNotes: [],
+        },
+        keywords: ["亲子"],
+        optionalAddOns: [],
+        needsReview: false,
+    });
+}
+describe("analyzePlanningInput", () => {
+    it("returns ready for a valid outing request", async () => {
+        mockedParseIntent.mockReset();
+        mockedParseIntent.mockResolvedValueOnce(makeIntent());
+        const result = await analyzePlanningInput("今天下午想和老婆孩子在北京海淀附近玩 4 到 5 小时，先玩再吃饭，室内一点");
+        expect(result.status).toBe("ready");
+        if (result.status === "ready") {
+            expect(result.intent.outingMode).toBe("family");
+        }
+    });
+    it("returns clarification when parseIntent asks for more information", async () => {
+        mockedParseIntent.mockReset();
+        mockedParseIntent.mockResolvedValueOnce(parsedIntentSchema.parse({
+            ...makeIntent(),
+            needsReview: true,
+            clarification: {
+                question: "你想在哪附近，以及这次是谁一起去、几个人？",
+                missingFields: ["location", "group_size"],
+            },
+        }));
+        const result = await analyzePlanningInput("今天下午想出去玩一下");
+        expect(result.status).toBe("needs_clarification");
+        if (result.status === "needs_clarification") {
+            expect(result.question).toContain("在哪附近");
+            expect(result.missingFields).toContain("location");
+        }
+    });
+    it("downgrades parse failure into a clarification instead of throwing", async () => {
+        mockedParseIntent.mockReset();
+        mockedParseIntent.mockRejectedValueOnce(new Error("Could not parse request"));
+        const result = await analyzePlanningInput("今天下午想和老婆孩子在阜新市海州区附近玩4到5小时，先玩再吃饭，室内，孩子5岁");
+        expect(result.status).toBe("needs_clarification");
+        if (result.status === "needs_clarification") {
+            expect(result.reason).toBe("parse_failure");
+            expect(result.question.length).toBeGreaterThan(0);
+        }
+    });
+    it("rejects out-of-scope requests before planning", async () => {
+        mockedParseIntent.mockReset();
+        const result = await analyzePlanningInput("请帮我写一个快速排序并解释时间复杂度");
+        expect(result.status).toBe("out_of_scope");
+        if (result.status === "out_of_scope") {
+            expect(result.message).toContain("出游规划");
+            expect(result.suggestions.length).toBeGreaterThan(0);
+        }
+        expect(mockedParseIntent).not.toHaveBeenCalled();
+    });
+    it("supports English outing requests", async () => {
+        mockedParseIntent.mockReset();
+        mockedParseIntent.mockResolvedValueOnce(makeIntent());
+        const result = await analyzePlanningInput("This afternoon we want a 4 hour indoor family outing near Haidian with dinner after the activity.");
+        expect(result.status).toBe("ready");
+    });
+});

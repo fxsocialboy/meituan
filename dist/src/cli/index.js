@@ -2,12 +2,12 @@ import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { Command } from "commander";
 import { getCurrentConversation } from "../agent/plan-store.js";
+import { analyzePlanningInput } from "../agent/input-gateway.js";
 import { confirmPlan } from "../agent/executor.js";
 import { getLifecycleStatusByPlanId, getLifecycleStatusByRequestId, recordFeedback, selectPlan, trackTripEvent, } from "../agent/lifecycle-service.js";
 import { buildLogReport } from "../agent/log-viewer.js";
 import { logEvent } from "../agent/logger.js";
 import { generatePlans } from "../agent/planner.js";
-import { parseIntent } from "../tools/parse-intent.js";
 import { handleChatTurn } from "../chat/router.js";
 import { createChatSessionState } from "../chat/session.js";
 import { formatChatWelcome, formatExecutionPresentation, formatLifecyclePresentation, formatPlanPresentation, } from "./presenters.js";
@@ -70,7 +70,35 @@ program
                 request: options.request,
             },
         });
-        const intent = await parseIntent(options.request);
+        const inputResult = await analyzePlanningInput(options.request);
+        if (inputResult.status === "out_of_scope") {
+            const output = {
+                status: inputResult.status,
+                message: inputResult.message,
+                suggestions: inputResult.suggestions,
+            };
+            if (options.json) {
+                printJson(output);
+                return;
+            }
+            printText([inputResult.message, ...inputResult.suggestions.map((item) => `- ${item}`)].join("\n"));
+            return;
+        }
+        if (inputResult.status === "needs_clarification") {
+            const output = {
+                status: inputResult.status,
+                question: inputResult.question,
+                missingFields: inputResult.missingFields,
+                reason: inputResult.reason,
+            };
+            if (options.json) {
+                printJson(output);
+                return;
+            }
+            printText(inputResult.question);
+            return;
+        }
+        const intent = inputResult.intent;
         const plans = await generatePlans(intent);
         const output = {
             requestId: intent.request.requestId,
