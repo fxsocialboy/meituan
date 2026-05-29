@@ -487,7 +487,7 @@ describe("chat router", () => {
         const session = createChatSessionState();
         await handleChatTurn("今天下午想出去玩一下", session);
         const reply = await handleChatTurn("和老婆孩子一起，2 大 1 小，先玩再吃饭", session);
-        expect(mockedParseIntent).toHaveBeenLastCalledWith("今天下午想出去玩一下\n补充上下文：和老婆孩子一起，2 大 1 小，先玩再吃饭");
+        expect(mockedParseIntent).toHaveBeenLastCalledWith("今天下午想出去玩一下\n补充上下文：和老婆孩子一起，2 大 1 小，先玩再吃饭", { authorizedDeviceLocation: undefined });
         expect(reply.text).toContain("已生成 1 条可执行方案");
         expect(session.mode).toBe("plans_shown");
         expect(session.pendingClarification).toBeUndefined();

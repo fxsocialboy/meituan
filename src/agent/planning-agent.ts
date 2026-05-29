@@ -1,15 +1,14 @@
-import type {
-  ContentBlock,
-  ContentBlockParam,
-  MessageParam,
-  ToolResultBlockParam,
-  ToolUseBlock,
-} from "@anthropic-ai/sdk/resources/messages/messages";
-
 import { buildShareMessage } from "./share-message.js";
 import { logEvent } from "./logger.js";
 import { buildPreferencePromptBlock } from "./preference-engine.js";
-import { callLlm, type LlmTool } from "./llm-client.js";
+import {
+  callLlm,
+  type LlmContentBlock,
+  type LlmMessage,
+  type LlmTool,
+  type LlmToolCallBlock,
+  type LlmToolResultBlock,
+} from "./llm-client.js";
 import { type ParsedIntent } from "../domain/intent.js";
 import { type PreferenceSummary } from "../domain/lifecycle.js";
 import { planningAgentResultSchema, type PlanningAgentResult } from "../domain/planning-agent.js";
@@ -44,17 +43,17 @@ const planningTools: LlmTool[] = [
   {
     name: "search_activities",
     description: "List nearby activities that fit the parsed group type and distance constraints.",
-    input_schema: { type: "object", properties: {} },
+    inputSchema: { type: "object", properties: {} },
   },
   {
     name: "search_restaurants",
     description: "List nearby restaurants that fit the parsed group profile and distance constraints.",
-    input_schema: { type: "object", properties: {} },
+    inputSchema: { type: "object", properties: {} },
   },
   {
     name: "check_activity_fit",
     description: "Check whether a specific activity matches the outing request.",
-    input_schema: {
+    inputSchema: {
       type: "object",
       properties: {
         activityId: { type: "string" },
@@ -65,7 +64,7 @@ const planningTools: LlmTool[] = [
   {
     name: "check_restaurant_fit",
     description: "Check whether a specific restaurant matches the outing request.",
-    input_schema: {
+    inputSchema: {
       type: "object",
       properties: {
         restaurantId: { type: "string" },
@@ -76,7 +75,7 @@ const planningTools: LlmTool[] = [
   {
     name: "check_activity_availability",
     description: "Look up whether a specific activity is currently available.",
-    input_schema: {
+    inputSchema: {
       type: "object",
       properties: {
         activityId: { type: "string" },
@@ -87,7 +86,7 @@ const planningTools: LlmTool[] = [
   {
     name: "check_restaurant_availability",
     description: "Look up whether a specific restaurant currently has availability and queue requirements.",
-    input_schema: {
+    inputSchema: {
       type: "object",
       properties: {
         restaurantId: { type: "string" },
@@ -98,7 +97,7 @@ const planningTools: LlmTool[] = [
   {
     name: "check_queue",
     description: "Summarize queue guidance for a specific restaurant.",
-    input_schema: {
+    inputSchema: {
       type: "object",
       properties: {
         restaurantId: { type: "string" },
@@ -108,21 +107,8 @@ const planningTools: LlmTool[] = [
   },
 ];
 
-function toAssistantContent(content: ContentBlock[]): ContentBlockParam[] {
-  const assistantContent: ContentBlockParam[] = [];
-
-  for (const block of content) {
-    if (block.type === "text") {
-      assistantContent.push({ type: "text", text: block.text });
-      continue;
-    }
-
-    if (block.type === "tool_use") {
-      assistantContent.push({ type: "tool_use", id: block.id, name: block.name, input: block.input });
-    }
-  }
-
-  return assistantContent;
+function toAssistantContent(content: LlmContentBlock[]): LlmContentBlock[] {
+  return content;
 }
 
 function extractJson(text: string): unknown {
@@ -199,16 +185,16 @@ function asObject(input: unknown): Record<string, unknown> {
   return input as Record<string, unknown>;
 }
 
-function buildToolResult(toolUseId: string, result: unknown, isError = false): ToolResultBlockParam {
+function buildToolResult(toolUseId: string, result: unknown, isError = false): LlmToolResultBlock {
   return {
     type: "tool_result",
-    tool_use_id: toolUseId,
+    toolUseId,
     content: JSON.stringify(result, null, 2),
-    is_error: isError,
+    isError,
   };
 }
 
-function logToolResult(intent: ParsedIntent, toolUse: ToolUseBlock, result: ToolResultBlockParam): ToolResultBlockParam {
+function logToolResult(intent: ParsedIntent, toolUse: LlmToolCallBlock, result: LlmToolResultBlock): LlmToolResultBlock {
   logEvent({
     component: "planning-agent",
     eventType: "agent.tool_result",
@@ -223,7 +209,7 @@ function logToolResult(intent: ParsedIntent, toolUse: ToolUseBlock, result: Tool
   return result;
 }
 
-async function handleToolUse(intent: ParsedIntent, toolUse: ToolUseBlock): Promise<ToolResultBlockParam> {
+async function handleToolUse(intent: ParsedIntent, toolUse: LlmToolCallBlock): Promise<LlmToolResultBlock> {
   const input = asObject(toolUse.input);
 
   logEvent({
@@ -305,7 +291,7 @@ async function repairPlanningResult(intent: ParsedIntent, rawText: string, error
 }
 
 export async function runPlanningAgent(intent: ParsedIntent, preferenceSummary?: PreferenceSummary): Promise<PlanningAgentResult> {
-  const messages: MessageParam[] = [
+  const messages: LlmMessage[] = [
     {
       role: "user",
       content: buildPlanningUserPrompt(intent, preferenceSummary),
@@ -325,7 +311,7 @@ export async function runPlanningAgent(intent: ParsedIntent, preferenceSummary?:
       messages.push({ role: "assistant", content: assistantContent });
     }
 
-    const toolUses = response.content.filter((block): block is ToolUseBlock => block.type === "tool_use");
+    const toolUses = response.content.filter((block): block is LlmToolCallBlock => block.type === "tool_call");
     if (toolUses.length) {
       messages.push({
         role: "user",

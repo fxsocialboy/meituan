@@ -42,7 +42,7 @@ tests/
 
 - Node.js
 - npm
-- 如需使用 `plan` 命令，需要可用的 Anthropic API Key
+- 如需使用 `plan` 命令，需要可用的 LLM API Key；当前同时支持 Anthropic 原生接口与 OpenAI 兼容接口
 
 ## 安装
 
@@ -57,16 +57,20 @@ npm install
 可以参考 `.env.example`：
 
 ```bash
-ANTHROPIC_API_KEY=
-LLM_MODEL=claude-sonnet-4-6
-LLM_BASE_URL=
+LLM_PROVIDER=openai
+LLM_API_KEY=
+LLM_MODEL=gpt-5.4
+LLM_BASE_URL=https://api.yuboar.com
 ```
 
 实际支持的变量如下：
 
-- `ANTHROPIC_API_KEY`：必填；缺失时 `plan` 命令会报错
-- `ANTHROPIC_MODEL` 或 `LLM_MODEL`：模型名，默认 `claude-sonnet-4-6`
-- `ANTHROPIC_BASE_URL` 或 `LLM_BASE_URL`：自定义网关 / 代理地址，可选
+- `LLM_PROVIDER`：可选，`openai` 或 `anthropic`；未显式指定时会按模型名与 Key 自动推断
+- `LLM_API_KEY`：通用 API Key；走 OpenAI 兼容网关时推荐使用
+- `LLM_MODEL`：通用模型名；默认 `gpt-5.4`
+- `LLM_BASE_URL`：通用网关地址；例如 `https://api.yuboar.com`
+- `OPENAI_API_KEY` / `OPENAI_MODEL` / `OPENAI_BASE_URL`：OpenAI 兼容接口专用变量
+- `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` / `ANTHROPIC_BASE_URL`：Anthropic 原生接口专用变量；默认模型 `claude-sonnet-4-6`
 - `OUTING_PROVIDER`：地点与周边检索 provider，默认测试环境 `mock`，平时推荐 `composite`
 - `AMAP_API_KEY`：高德 API Key；中国地区真实检索建议配置
 - `AGENDA_PROVIDER`：agenda 数据源，默认 `local-only`，可选 `external-api`
@@ -84,8 +88,10 @@ LLM_BASE_URL=
 示例：
 
 ```bash
-ANTHROPIC_API_KEY=your_key_here
-ANTHROPIC_MODEL=claude-sonnet-4-6
+LLM_PROVIDER=openai
+LLM_API_KEY=your_key_here
+LLM_MODEL=gpt-5.4
+LLM_BASE_URL=https://api.yuboar.com
 ```
 
 ## 常用脚本
@@ -402,13 +408,16 @@ npm test
 如果看到类似错误：
 
 ```bash
-Missing ANTHROPIC_API_KEY. Add it to your local .env before running plan.
+Missing OPENAI_API_KEY or LLM_API_KEY. Add it to your local .env before running plan.
 ```
 
 请在根目录创建 `.env` 并写入：
 
 ```bash
-ANTHROPIC_API_KEY=your_key_here
+LLM_PROVIDER=openai
+LLM_API_KEY=your_key_here
+LLM_MODEL=gpt-5.4
+LLM_BASE_URL=https://api.yuboar.com
 ```
 
 ### 想看结构化结果

@@ -118,7 +118,7 @@ describe("parseIntent", () => {
         const intent = await parseIntent("今天下午想出去玩一下");
         expect(intent.needsReview).toBe(true);
         expect(intent.clarification?.question).toContain("和谁去");
-        expect(intent.clarification?.missingFields).toEqual(["outing_mode", "group_size", "preferences"]);
+        expect(intent.clarification?.missingFields).toEqual(["preferences"]);
     });
     it("asks for location when the user wants nearby recommendations without a place anchor", async () => {
         mockedCallLlm.mockReset();

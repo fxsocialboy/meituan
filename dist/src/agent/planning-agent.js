@@ -1,7 +1,7 @@
 import { buildShareMessage } from "./share-message.js";
 import { logEvent } from "./logger.js";
 import { buildPreferencePromptBlock } from "./preference-engine.js";
-import { callLlm } from "./llm-client.js";
+import { callLlm, } from "./llm-client.js";
 import { planningAgentResultSchema } from "../domain/planning-agent.js";
 import { getOutingProvider } from "../providers/index.js";
 import { checkActivityAvailability, checkRestaurantAvailability } from "../tools/check-availability.js";
@@ -30,17 +30,17 @@ const planningTools = [
     {
         name: "search_activities",
         description: "List nearby activities that fit the parsed group type and distance constraints.",
-        input_schema: { type: "object", properties: {} },
+        inputSchema: { type: "object", properties: {} },
     },
     {
         name: "search_restaurants",
         description: "List nearby restaurants that fit the parsed group profile and distance constraints.",
-        input_schema: { type: "object", properties: {} },
+        inputSchema: { type: "object", properties: {} },
     },
     {
         name: "check_activity_fit",
         description: "Check whether a specific activity matches the outing request.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: {
                 activityId: { type: "string" },
@@ -51,7 +51,7 @@ const planningTools = [
     {
         name: "check_restaurant_fit",
         description: "Check whether a specific restaurant matches the outing request.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: {
                 restaurantId: { type: "string" },
@@ -62,7 +62,7 @@ const planningTools = [
     {
         name: "check_activity_availability",
         description: "Look up whether a specific activity is currently available.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: {
                 activityId: { type: "string" },
@@ -73,7 +73,7 @@ const planningTools = [
     {
         name: "check_restaurant_availability",
         description: "Look up whether a specific restaurant currently has availability and queue requirements.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: {
                 restaurantId: { type: "string" },
@@ -84,7 +84,7 @@ const planningTools = [
     {
         name: "check_queue",
         description: "Summarize queue guidance for a specific restaurant.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: {
                 restaurantId: { type: "string" },
@@ -94,17 +94,7 @@ const planningTools = [
     },
 ];
 function toAssistantContent(content) {
-    const assistantContent = [];
-    for (const block of content) {
-        if (block.type === "text") {
-            assistantContent.push({ type: "text", text: block.text });
-            continue;
-        }
-        if (block.type === "tool_use") {
-            assistantContent.push({ type: "tool_use", id: block.id, name: block.name, input: block.input });
-        }
-    }
-    return assistantContent;
+    return content;
 }
 function extractJson(text) {
     const trimmed = text.trim();
@@ -167,9 +157,9 @@ function asObject(input) {
 function buildToolResult(toolUseId, result, isError = false) {
     return {
         type: "tool_result",
-        tool_use_id: toolUseId,
+        toolUseId,
         content: JSON.stringify(result, null, 2),
-        is_error: isError,
+        isError,
     };
 }
 function logToolResult(intent, toolUse, result) {
@@ -263,7 +253,7 @@ export async function runPlanningAgent(intent, preferenceSummary) {
         if (assistantContent.length) {
             messages.push({ role: "assistant", content: assistantContent });
         }
-        const toolUses = response.content.filter((block) => block.type === "tool_use");
+        const toolUses = response.content.filter((block) => block.type === "tool_call");
         if (toolUses.length) {
             messages.push({
                 role: "user",
