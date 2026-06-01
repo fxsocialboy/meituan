@@ -417,6 +417,113 @@ describe("parseIntent", () => {
     expect(intent.request.durationHours).toBe(2);
   });
 
+  it("falls back to rule-based normalized time when llm returns vague time text", async () => {
+    mockedCallLlm.mockReset();
+    mockedGetAgendaPlanningContext.mockReset();
+    mockedGetAgendaPlanningContext.mockResolvedValue({
+      timezone: undefined,
+      busyWindows: [],
+      hasReliableAgendaSource: false,
+    });
+    mockedCallLlm.mockResolvedValueOnce({
+      text: JSON.stringify({
+        scenarioHint: "family",
+        outingMode: "family",
+        groupType: "family",
+        adults: 2,
+        children: 1,
+        childAges: [5],
+        dietaryNotes: [],
+        socialNotes: ["先玩再吃"],
+        locationText: "上海交通大学闵行校区附近",
+        budgetLevel: "medium",
+        weatherPreference: "flexible",
+        celebrationType: "none",
+        mobilityNeeds: [],
+        preferredStartTime: "今天下午",
+        durationHours: 4,
+        maxDistanceKm: 5,
+        keywords: ["今天下午", "清淡一点"],
+        optionalAddOns: [],
+        needsReview: false,
+        clarificationQuestion: "",
+        clarificationMissingFields: [],
+      }),
+      stopReason: "end_turn",
+      content: [],
+    });
+
+    const intent = await parseIntent("今天下午想和老婆孩子在上海交通大学闵行校区附近玩4小时，孩子5岁，先玩再吃，吃得清淡一点");
+
+    expect(intent.needsReview).toBe(false);
+    expect(intent.request.preferredStartTime).toBe("14:00");
+    expect(intent.request.durationHours).toBe(4);
+    expect(intent.request.locationText).toBe("上海交通大学闵行校区附近");
+    expect(intent.groupProfile.childAges).toEqual([5]);
+  });
+
+  it("prefers explicit time range from raw text when llm still marks duration missing", async () => {
+    mockedCallLlm.mockReset();
+    mockedGetAgendaPlanningContext.mockReset();
+    mockedGetAgendaPlanningContext.mockResolvedValue({
+      timezone: undefined,
+      busyWindows: [],
+      hasReliableAgendaSource: false,
+    });
+    mockedCallLlm.mockResolvedValueOnce({
+      text: JSON.stringify({
+        scenarioHint: "couple",
+        outingMode: "couple",
+        groupType: "couple",
+        adults: 2,
+        children: 0,
+        childAges: [],
+        dietaryNotes: [],
+        socialNotes: ["散步"],
+        locationText: "上海交通大学闵行校区附近",
+        budgetLevel: "medium",
+        weatherPreference: "flexible",
+        celebrationType: "none",
+        mobilityNeeds: [],
+        preferredStartTime: "19:00",
+        maxDistanceKm: 5,
+        keywords: ["今晚七点到九点", "散步", "别太贵"],
+        optionalAddOns: [],
+        needsReview: true,
+        clarificationQuestion: "你大概几点开始，准备玩多久？",
+        clarificationMissingFields: ["duration"],
+      }),
+      stopReason: "end_turn",
+      content: [],
+    });
+
+    const intent = await parseIntent("今晚七点到九点，和女朋友在上海交通大学闵行校区附近散步，吃得爽一点，别太贵");
+
+    expect(intent.needsReview).toBe(false);
+    expect(intent.request.preferredStartTime).toBe("19:00");
+    expect(intent.request.durationHours).toBe(2);
+    expect(intent.clarification).toBeUndefined();
+  });
+
+  it("falls back to rule-based parsing when the llm request is unavailable", async () => {
+    mockedCallLlm.mockReset();
+    mockedGetAgendaPlanningContext.mockReset();
+    mockedGetAgendaPlanningContext.mockResolvedValue({
+      timezone: undefined,
+      busyWindows: [],
+      hasReliableAgendaSource: false,
+    });
+    mockedCallLlm.mockRejectedValueOnce(new Error("401 quota exceeded"));
+
+    const intent = await parseIntent("Tonight at 7pm for 2 hours, couple outing near Shanghai Jiao Tong University Minhang campus, walk first then dinner, budget medium");
+
+    expect(intent.needsReview).toBe(false);
+    expect(intent.outingMode).toBe("couple");
+    expect(intent.request.preferredStartTime).toBe("19:00");
+    expect(intent.request.durationHours).toBe(2);
+    expect(intent.request.locationText).toBe("Shanghai Jiao Tong University Minhang campus");
+  });
+
   it("captures generalized structured preferences without hardcoding a single example venue", async () => {
     mockedCallLlm.mockReset();
     mockedGetAgendaPlanningContext.mockReset();

@@ -42,6 +42,10 @@ function exceedsPace(durationMinutes: number, pacePreference?: "relaxed" | "bala
   return false;
 }
 
+function isHardMobilityNeed(need: string): boolean {
+  return need === "elder-friendly" || need === "accessible";
+}
+
 function withDistance<T extends ActivityOption | RestaurantOption>(anchor: ResolvedLocation, value: T): T {
   return {
     ...value,
@@ -94,7 +98,7 @@ class MockOutingProvider implements OutingProvider {
           return false;
         }
 
-        if (!matchesAnyTag(activity.suitableFor, query.mobilityNeeds)) {
+        if (!matchesAnyTag(activity.suitableFor, query.mobilityNeeds.filter(isHardMobilityNeed))) {
           return false;
         }
 
@@ -169,7 +173,7 @@ class MockOutingProvider implements OutingProvider {
           return false;
         }
 
-        if (!matchesAnyTag(restaurant.dietaryTags, query.mobilityNeeds)) {
+        if (!matchesAnyTag(restaurant.dietaryTags, query.mobilityNeeds.filter(isHardMobilityNeed))) {
           return false;
         }
 

@@ -112,4 +112,25 @@ describe("preference engine", () => {
     expect(promptBlock).toContain("preferred add-ons: gift");
     expect(promptBlock).toContain("positive signals: quiet_dinner, prefer_quiet_dinner");
   });
+
+  it("does not inject stroller-friendly from history unless the new request explicitly asks for it", () => {
+    const summary = {
+      preferredActivityTypes: [],
+      preferredCuisines: [],
+      avoidedActivityTypes: [],
+      avoidedCuisines: [],
+      preferredAddOns: [],
+      dislikedAddOns: [],
+      preferredBudgetLevel: undefined,
+      preferredWeatherPreference: undefined,
+      mobilityDefaults: ["stroller-friendly"],
+      queueTolerance: "medium" as const,
+      positiveSignals: [],
+      negativeSignals: [],
+    };
+
+    const effectiveIntent = applyPreferenceDefaults(intent, summary);
+
+    expect(effectiveIntent.request.mobilityNeeds).toEqual([]);
+  });
 });

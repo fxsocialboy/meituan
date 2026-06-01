@@ -20,6 +20,10 @@ function restaurantHasTag(restaurant: RestaurantOption, tag: string): boolean {
   return restaurant.dietaryTags.includes(tag);
 }
 
+function isHardMobilityNeed(need: string): boolean {
+  return need === "elder-friendly" || need === "accessible";
+}
+
 export function checkActivityFit(intent: ParsedIntent, activity: ActivityOption): FitCheckResult {
   const reasons: string[] = [];
   const groupSize = intent.groupProfile.adults + intent.groupProfile.children;
@@ -50,7 +54,7 @@ export function checkActivityFit(intent: ParsedIntent, activity: ActivityOption)
   }
 
   for (const need of intent.request.mobilityNeeds) {
-    if (!activityHasTag(activity, need)) {
+    if (isHardMobilityNeed(need) && !activityHasTag(activity, need)) {
       return { passed: false, reasons: [`activity does not support ${need}`] };
     }
   }
@@ -86,6 +90,13 @@ export function checkActivityFit(intent: ParsedIntent, activity: ActivityOption)
     reasons.push(
       youngestChild !== undefined && youngestChild <= 5 ? `comfortable for a ${youngestChild}-year-old child` : "family-friendly pacing for kids",
     );
+    if (intent.request.mobilityNeeds.includes("stroller-friendly")) {
+      reasons.push(
+        activityHasTag(activity, "stroller-friendly")
+          ? "stroller access is supported"
+          : "stroller access is not fully confirmed",
+      );
+    }
   }
 
   if (intent.groupProfile.groupType === "friends") {
@@ -156,7 +167,7 @@ export function checkRestaurantFit(intent: ParsedIntent, restaurant: RestaurantO
   }
 
   for (const need of intent.request.mobilityNeeds) {
-    if (!restaurantHasTag(restaurant, need)) {
+    if (isHardMobilityNeed(need) && !restaurantHasTag(restaurant, need)) {
       return { passed: false, reasons: [`restaurant does not support ${need}`] };
     }
   }
@@ -195,6 +206,13 @@ export function checkRestaurantFit(intent: ParsedIntent, restaurant: RestaurantO
 
   if (intent.groupProfile.groupType === "family") {
     reasons.push(youngestChild !== undefined ? `easy to handle with a ${youngestChild}-year-old child` : "family-friendly seating and pacing");
+    if (intent.request.mobilityNeeds.includes("stroller-friendly")) {
+      reasons.push(
+        restaurantHasTag(restaurant, "stroller-friendly")
+          ? "stroller access is supported"
+          : "stroller access is not fully confirmed",
+      );
+    }
   }
 
   if (intent.groupProfile.groupType === "couple") {
