@@ -760,7 +760,7 @@ async function validateDraftPlanCandidates(
 }
 
 function buildPlanId(intent: ParsedIntent, activityId: string, restaurantId: string, fallbackLevel: "primary" | "fallback"): string {
-  return `${intent.groupProfile.groupType}_${activityId}_${restaurantId}_${fallbackLevel}`;
+  return `${intent.request.requestId}_${intent.groupProfile.groupType}_${activityId}_${restaurantId}_${fallbackLevel}`;
 }
 
 function hasBlockingClarification(intent: ParsedIntent): boolean {

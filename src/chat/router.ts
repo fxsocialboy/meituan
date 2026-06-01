@@ -573,6 +573,95 @@ function shouldTreatAsRevision(session: ChatSessionState): boolean {
   return ["plans_shown", "editing_plan", "selected", "confirmed"].includes(session.mode);
 }
 
+function isCliCommandText(input: string): boolean {
+  return /^(npm|pnpm|yarn|tsx)\b/i.test(input.trim());
+}
+
+function parseChatSelectionOrdinal(input: string): number | undefined {
+  const trimmed = input.trim();
+  if (!trimmed || isCliCommandText(trimmed)) {
+    return undefined;
+  }
+
+  const normalized = trimmed.toLowerCase();
+  const secondPatterns = [
+    /\b(?:option|choose|pick|select)\s*2\b/iu,
+    /选\s*(?:方案)?\s*(?:2|二|两)/u,
+    /第\s*(?:2|二|两)\s*(?:个|条|套)/u,
+    /方案\s*(?:2|二|两)/u,
+    /^备选$/u,
+    /第二个/u,
+    /第二条/u,
+  ];
+  if (secondPatterns.some((pattern) => pattern.test(normalized) || pattern.test(trimmed))) {
+    return 2;
+  }
+
+  const firstPatterns = [
+    /\b(?:option|choose|pick|select)\s*1\b/iu,
+    /选\s*(?:方案)?\s*(?:1|一)/u,
+    /第\s*(?:1|一)\s*(?:个|条|套)/u,
+    /方案\s*(?:1|一)/u,
+    /推荐的?(?:那个|這個|这个)?/u,
+    /第一个/u,
+    /第一条/u,
+  ];
+  if (firstPatterns.some((pattern) => pattern.test(normalized) || pattern.test(trimmed))) {
+    return 1;
+  }
+
+  const match = normalized.match(/\b(?:choose|option|pick|select)\s*([12])\b/iu);
+  if (match) {
+    return Number(match[1]);
+  }
+
+  return undefined;
+}
+
+function parseChatAddOns(input: string): Array<"cake" | "flowers" | "balloons" | "gift"> {
+  const lower = input.toLowerCase();
+  const addOns: Array<"cake" | "flowers" | "balloons" | "gift"> = [];
+
+  if (/(cake|蛋糕)/u.test(lower)) {
+    addOns.push("cake");
+  }
+
+  if (/(flowers|flower|鲜花)/u.test(lower)) {
+    addOns.push("flowers");
+  }
+
+  if (/(balloons|balloon|气球)/u.test(lower)) {
+    addOns.push("balloons");
+  }
+
+  if (/(gift|礼物)/u.test(lower)) {
+    addOns.push("gift");
+  }
+
+  return Array.from(new Set(addOns));
+}
+
+function isChatConfirmCommand(input: string): boolean {
+  const trimmed = input.trim();
+  if (!trimmed || isCliCommandText(trimmed)) {
+    return false;
+  }
+
+  const normalized = trimmed.toLowerCase();
+  const confirmPatterns = [
+    /\bconfirm\b/iu,
+    /\bbook it\b/iu,
+    /^确认(?:这个|方案)?(?:吧)?/u,
+    /^就这个(?:吧)?/u,
+    /^就定这个(?:吧)?/u,
+    /^确定这个方案(?:吧)?/u,
+    /^按这个来(?:吧)?/u,
+    /可以[，, ]*确认/u,
+  ];
+
+  return confirmPatterns.some((pattern) => pattern.test(normalized) || pattern.test(trimmed));
+}
+
 export async function handleChatTurn(input: string, session: ChatSessionState): Promise<ChatReply> {
   const trimmed = normalizeText(input);
 
@@ -632,7 +721,7 @@ export async function handleChatTurn(input: string, session: ChatSessionState): 
     }
   }
 
-  const selectionOrdinal = parseSelectionOrdinal(trimmed);
+  const selectionOrdinal = parseChatSelectionOrdinal(trimmed);
   if (selectionOrdinal) {
     const candidateIds = session.lastPresentedPlanIds;
 
@@ -652,7 +741,7 @@ export async function handleChatTurn(input: string, session: ChatSessionState): 
     return { text: formatSelectionAcknowledgement(plan, selectionOrdinal) };
   }
 
-  if (isConfirmCommand(trimmed)) {
+  if (isChatConfirmCommand(trimmed)) {
     let planId = session.activePlanId;
     if (!planId) {
       planId = session.lastPresentedPlanIds[0];
@@ -666,7 +755,7 @@ export async function handleChatTurn(input: string, session: ChatSessionState): 
       setActivePlan(session, planId);
     }
 
-    const summary = await confirmPlan(planId, parseAddOns(trimmed));
+    const summary = await confirmPlan(planId, parseChatAddOns(trimmed));
     markConfirmed(session);
     return { text: formatExecutionPresentation(summary) };
   }

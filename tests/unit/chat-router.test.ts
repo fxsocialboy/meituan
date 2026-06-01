@@ -607,6 +607,71 @@ describe("chat router", () => {
     expect(mockedSelectPlan).not.toHaveBeenCalled();
   });
 
+  it("selects the intended plan from Chinese selection commands after plans are shown", async () => {
+    mockedSelectPlan.mockReset();
+    mockedAnalyzePlanningInput.mockReset();
+
+    const primaryPlan = makePlan();
+    const fallbackPlan = planCandidateSchema.parse({
+      ...makePlan(),
+      planId: "plan-2",
+      title: "备选方案",
+      fallbackLevel: "fallback",
+    });
+
+    mockedSelectPlan.mockReturnValue({
+      requestId: "req-ready",
+      plans: [primaryPlan, fallbackPlan],
+    } as ReturnType<typeof selectPlan>);
+
+    const session = createChatSessionState();
+    session.activeRequestId = "req-ready";
+    session.lastPresentedPlanIds = [primaryPlan.planId, fallbackPlan.planId];
+    session.mode = "plans_shown";
+
+    const reply = await handleChatTurn("选方案一", session);
+
+    expect(mockedSelectPlan).toHaveBeenCalledWith(primaryPlan.planId);
+    expect(mockedAnalyzePlanningInput).not.toHaveBeenCalled();
+    expect(session.activePlanId).toBe(primaryPlan.planId);
+    expect(session.mode).toBe("selected");
+    expect(reply.text).toContain(primaryPlan.planId);
+  });
+
+  it("confirms the selected plan from Chinese commands and keeps add-ons", async () => {
+    mockedConfirmPlan.mockReset();
+    mockedAnalyzePlanningInput.mockReset();
+
+    mockedConfirmPlan.mockResolvedValueOnce({
+      planId: "plan-1",
+      actions: [],
+      shareMessage: "搞定了",
+      selectedAddOns: ["cake", "flowers"],
+      usedRecommendedAddOns: false,
+      executionStatus: "ready_to_go",
+      readyToGo: true,
+      blockingIssues: [],
+      degradedExperienceNotes: [],
+      departureAdvice: [],
+      receiptSummary: ["已完成 3 个动作"],
+      outcomeMessage: "可以直接出发",
+      nextSteps: [],
+    });
+
+    const session = createChatSessionState();
+    session.activeRequestId = "req-ready";
+    session.activePlanId = "plan-1";
+    session.lastPresentedPlanIds = ["plan-1", "plan-2"];
+    session.mode = "selected";
+
+    const reply = await handleChatTurn("确认，带 cake 和 flowers", session);
+
+    expect(mockedConfirmPlan).toHaveBeenCalledWith("plan-1", ["cake", "flowers"]);
+    expect(mockedAnalyzePlanningInput).not.toHaveBeenCalled();
+    expect(session.mode).toBe("confirmed");
+    expect(reply.text).toContain("plan-1");
+  });
+
   it("keeps merged revision context after a replanning failure", async () => {
     mockedAnalyzePlanningInput.mockReset();
     mockedGeneratePlans.mockReset();
