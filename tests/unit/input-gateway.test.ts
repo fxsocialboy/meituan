@@ -203,4 +203,81 @@ describe("analyzePlanningInput", () => {
 
     expect(result.status).toBe("ready");
   });
+
+  it("downgrades a supposedly ready intent when location is still missing", async () => {
+    mockedParseIntent.mockReset();
+    mockedParseIntent.mockResolvedValueOnce(parsedIntentSchema.parse({
+      ...makeIntent(),
+      request: {
+        ...makeIntent().request,
+        rawText: "今天和朋友下午两点开始玩到晚上七点，预算偏低",
+        locationText: undefined,
+        location: undefined,
+      },
+      outingMode: "friends",
+      groupProfile: {
+        groupType: "friends",
+        adults: 2,
+        children: 0,
+        childAges: [],
+        dietaryNotes: [],
+        socialNotes: [],
+      },
+      needsReview: false,
+      clarification: undefined,
+    }));
+
+    const result = await analyzePlanningInput("今天和朋友下午两点开始玩到晚上七点，预算偏低");
+
+    expect(result.status).toBe("needs_clarification");
+    if (result.status === "needs_clarification") {
+      expect(result.missingFields).toContain("location");
+    }
+  });
+
+  it("uses a single-field location clarification when only location is missing after parse failure", async () => {
+    mockedParseIntent.mockReset();
+    mockedParseIntent.mockRejectedValueOnce(new Error("Could not parse request"));
+
+    const result = await analyzePlanningInput("今天下午和两个朋友出去玩，下午两点开始，玩4小时，想吃烧烤");
+
+    expect(result.status).toBe("needs_clarification");
+    if (result.status === "needs_clarification") {
+      expect(result.missingFields).toEqual(["location"]);
+      expect(result.question).toContain("比如");
+    }
+  });
+
+  it("uses a single-field outing-mode clarification with examples", async () => {
+    mockedParseIntent.mockReset();
+    mockedParseIntent.mockResolvedValueOnce(parsedIntentSchema.parse({
+      ...makeIntent(),
+      request: {
+        ...makeIntent().request,
+        rawText: "今天下午两点到六点，在上海南京东路附近，2个人，想吃烧烤",
+        locationText: "上海南京东路",
+        preferredStartTime: "14:00",
+        durationHours: 4,
+      },
+      outingMode: "friends",
+      groupProfile: {
+        groupType: "mixed_group",
+        adults: 2,
+        children: 0,
+        childAges: [],
+        dietaryNotes: [],
+        socialNotes: [],
+      },
+      needsReview: false,
+      clarification: undefined,
+    }));
+
+    const result = await analyzePlanningInput("今天下午两点到六点，在上海南京东路附近，2个人，想吃烧烤");
+
+    expect(result.status).toBe("needs_clarification");
+    if (result.status === "needs_clarification") {
+      expect(result.missingFields).toContain("outing_mode");
+      expect(result.question).toContain("朋友");
+    }
+  });
 });

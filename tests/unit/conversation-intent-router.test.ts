@@ -103,6 +103,26 @@ describe("routeConversationIntent", () => {
     }
   });
 
+  it("treats a generic outing opener as a new request instead of inheriting the old plan", () => {
+    const result = routeConversationIntent(
+      "我今天要出去玩",
+      makeIntent(),
+      makeIntent().request.rawText,
+    );
+
+    expect(result.kind).toBe("new_request");
+  });
+
+  it("treats a generic partial outing request as a new request instead of a revision", () => {
+    const result = routeConversationIntent(
+      "今天想和朋友出去玩",
+      makeIntent(),
+      makeIntent().request.rawText,
+    );
+
+    expect(result.kind).toBe("new_request");
+  });
+
   it("treats explicit restart as new request", () => {
     const result = routeConversationIntent(
       "重新来一个明天下午和朋友在朝阳公园附近玩的方案",

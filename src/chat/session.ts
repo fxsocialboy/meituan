@@ -11,6 +11,16 @@ export type ChatMode = "idle" | "clarifying" | "plans_shown" | "editing_plan" | 
 
 export type PendingClarificationKind = "missing_info" | "location_consent";
 
+export type ClarificationDraft = {
+  seedRequestText: string;
+  groupDescription?: string;
+  locationDescription?: string;
+  timeDescription?: string;
+  durationDescription?: string;
+  preferenceDescriptions: string[];
+  extraNotes: string[];
+};
+
 export type PendingClarification = {
   originalUserInput: string;
   lastQuestion: string;
@@ -19,6 +29,7 @@ export type PendingClarification = {
   resumeMode: Exclude<ChatMode, "clarifying">;
   kind?: PendingClarificationKind;
   consentTarget?: "ip_geolocation";
+  draft?: ClarificationDraft;
 };
 
 export type ChatSessionState = {
@@ -123,7 +134,18 @@ export function setPresentedPlansWithContext(
 }
 
 export function markEditingPlan(session: ChatSessionState): ChatSessionState {
+  session.lastPresentedPlanIds = session.lastPresentedPlanIds;
   session.mode = "editing_plan";
+  return session;
+}
+
+export function setLatestPlanningContext(
+  session: ChatSessionState,
+  planningInput: string,
+  intent?: ParsedIntent,
+): ChatSessionState {
+  session.latestPlanningInput = planningInput;
+  session.latestIntent = intent ?? session.latestIntent;
   return session;
 }
 

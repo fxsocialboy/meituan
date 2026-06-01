@@ -16,7 +16,10 @@ const explicitRevisionPattern =
 const sameAsBeforePattern = /(和之前一样|和刚才一样|和上一个一样|其他不变|其余不变|剩下不变|时间人数不变|时间地点人数不变)/iu;
 
 const weakRevisionPreferencePattern =
-  /(我想去|想去|我想吃|想吃|改成室内|改成室外|预算低一点|预算高一点|清淡一点|热闹一点|安静一点|换个吃饭的地方|换个餐厅|换个活动|去ktv|看电影|吃烧烤|吃火锅|散步|逛街)/iu;
+  /(改成室内|改成室外|预算低一点|预算高一点|清淡一点|热闹一点|安静一点|近一点|别太远|换个吃饭的地方|换个餐厅|换个活动|去ktv|看电影|吃烧烤|吃火锅|散步|逛街|想吃烧烤|想吃火锅|想去ktv|想看电影)/iu;
+
+const genericFreshRequestPattern =
+  /(今天|今晚|明天|周末|下午|晚上|想|要)?[^。\n]{0,24}(出去玩|出游|出去逛逛|安排一下|想玩一玩|想出去玩)/iu;
 
 function normalizeText(input: string): string {
   return input.trim();
@@ -103,7 +106,11 @@ function isRevisionInput(input: string): boolean {
     return false;
   }
 
-  return weakRevisionPreferencePattern.test(input) || countRequestSignals(input) <= 2;
+  if (genericFreshRequestPattern.test(input) && !weakRevisionPreferencePattern.test(input)) {
+    return false;
+  }
+
+  return weakRevisionPreferencePattern.test(input);
 }
 
 function shouldStartNewRequest(input: string): boolean {

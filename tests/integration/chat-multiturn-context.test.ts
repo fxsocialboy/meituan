@@ -521,4 +521,36 @@ describe("chat multi-turn context integration", () => {
 
     expect(reply.text).toContain("当前没有可选方案");
   });
+
+  it("treats a generic fresh outing opener as a new request even after plans were shown", async () => {
+    mockedAnalyzePlanningInput.mockReset();
+    mockedGeneratePlans.mockReset();
+
+    mockedAnalyzePlanningInput
+      .mockResolvedValueOnce({
+        status: "ready",
+        intent: makeIntent({
+          request: {
+            requestId: "req-old-plan",
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        status: "needs_clarification",
+        reason: "missing_info",
+        originalUserInput: "我今天要出去玩",
+        question: "这次是谁一起去、几个人？",
+        missingFields: ["outing_mode", "group_size", "location", "start_time", "duration"],
+      });
+
+    mockedGeneratePlans.mockResolvedValueOnce([makePlan("plan-old", "老方案", "老餐厅")]);
+
+    const session = createChatSessionState();
+    await handleChatTurn("今天下午两点到六点想和两个朋友去阜新市解放广场附近散步和吃饭", session);
+    const reply = await handleChatTurn("我今天要出去玩", session);
+
+    expect(reply.text).toContain("还缺");
+    expect(reply.text).not.toContain("更新后的方案");
+    expect(mockedAnalyzePlanningInput.mock.calls[1]?.[0]).toBe("我今天要出去玩");
+  });
 });
