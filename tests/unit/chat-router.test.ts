@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+﻿import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/agent/executor.js", () => ({
   confirmPlan: vi.fn(),
@@ -670,6 +670,99 @@ describe("chat router", () => {
     expect(mockedAnalyzePlanningInput).not.toHaveBeenCalled();
     expect(session.mode).toBe("confirmed");
     expect(reply.text).toContain("plan-1");
+  });
+
+  it("recognizes a natural Chinese flower phrase in a confirm command", async () => {
+    mockedConfirmPlan.mockReset();
+
+    mockedConfirmPlan.mockResolvedValueOnce({
+      planId: "plan-1",
+      actions: [],
+      shareMessage: "done",
+      selectedAddOns: ["flowers"],
+      usedRecommendedAddOns: false,
+      executionStatus: "ready_to_go",
+      readyToGo: true,
+      blockingIssues: [],
+      degradedExperienceNotes: [],
+      departureAdvice: [],
+      receiptSummary: ["done"],
+      outcomeMessage: "ready",
+      nextSteps: [],
+    });
+
+    const session = createChatSessionState();
+    session.activeRequestId = "req-ready";
+    session.activePlanId = "plan-1";
+    session.lastPresentedPlanIds = ["plan-1", "plan-2"];
+    session.mode = "selected";
+
+    await handleChatTurn("确认，带一束花来", session);
+
+    expect(mockedConfirmPlan).toHaveBeenCalledWith("plan-1", ["flowers"]);
+    expect(session.mode).toBe("confirmed");
+  });
+
+  it("recognizes a natural Chinese cake phrase in a confirm command", async () => {
+    mockedConfirmPlan.mockReset();
+
+    mockedConfirmPlan.mockResolvedValueOnce({
+      planId: "plan-1",
+      actions: [],
+      shareMessage: "done",
+      selectedAddOns: ["cake"],
+      usedRecommendedAddOns: false,
+      executionStatus: "ready_to_go",
+      readyToGo: true,
+      blockingIssues: [],
+      degradedExperienceNotes: [],
+      departureAdvice: [],
+      receiptSummary: ["done"],
+      outcomeMessage: "ready",
+      nextSteps: [],
+    });
+
+    const session = createChatSessionState();
+    session.activeRequestId = "req-ready";
+    session.activePlanId = "plan-1";
+    session.lastPresentedPlanIds = ["plan-1", "plan-2"];
+    session.mode = "selected";
+
+    await handleChatTurn("确认，买个蛋糕", session);
+
+    expect(mockedConfirmPlan).toHaveBeenCalledWith("plan-1", ["cake"]);
+    expect(session.mode).toBe("confirmed");
+  });
+
+  it("recognizes combined Chinese add-on phrases in a confirm command", async () => {
+    mockedConfirmPlan.mockReset();
+
+    mockedConfirmPlan.mockResolvedValueOnce({
+      planId: "plan-1",
+      actions: [],
+      shareMessage: "done",
+      selectedAddOns: ["cake", "flowers"],
+      usedRecommendedAddOns: false,
+      executionStatus: "ready_to_go",
+      readyToGo: true,
+      blockingIssues: [],
+      degradedExperienceNotes: [],
+      departureAdvice: [],
+      receiptSummary: ["done"],
+      outcomeMessage: "ready",
+      nextSteps: [],
+    });
+
+    const session = createChatSessionState();
+    session.activeRequestId = "req-ready";
+    session.activePlanId = "plan-1";
+    session.lastPresentedPlanIds = ["plan-1", "plan-2"];
+    session.mode = "selected";
+
+    await handleChatTurn("确认，带鲜花和蛋糕", session);
+
+    expect(mockedConfirmPlan).toHaveBeenCalledWith("plan-1", ["cake", "flowers"]);
+    expect(session.mode).toBe("confirmed");
   });
 
   it("keeps merged revision context after a replanning failure", async () => {

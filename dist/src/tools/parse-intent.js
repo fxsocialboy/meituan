@@ -209,19 +209,150 @@ function detectStructuredPreferences(rawText) {
 }
 function extractLocationTextFromRawText(rawText) {
     const normalized = rawText.trim();
+    const structuredLocationMatch = normalized.match(/(?:^|\n)(?:location|地点|位置)\s*[:：]\s*(.+)$/imu);
+    if (structuredLocationMatch?.[1]) {
+        return normalizeLocationCandidate(structuredLocationMatch[1]);
+    }
     const aroundMatch = normalized.match(/(?:在|去|到)\s*([^，。,.；;\n]{2,60}?)(?:附近|周边|旁边|一带)/u);
     if (aroundMatch?.[1]) {
-        return aroundMatch[1].trim();
+        return normalizeLocationCandidate(aroundMatch[1]);
     }
     const suffixMatch = normalized.match(/([^，。,.；;\n]{2,60}?)(?:附近|周边|旁边|一带)/u);
     if (suffixMatch?.[1]) {
-        return suffixMatch[1].trim();
+        return normalizeLocationCandidate(suffixMatch[1]);
     }
     const nearMatch = normalized.match(/\bnear\s+([a-z0-9 ,.'-]{3,80})/iu);
     if (nearMatch?.[1]) {
-        return nearMatch[1].trim().replace(/\s+(for|with|walk|dinner|lunch|activity).*$/iu, "").trim();
+        return normalizeLocationCandidate(nearMatch[1]);
+    }
+    const prepositionMatch = normalized.match(/\b(?:in|at|around|close to)\s+([a-z][a-z0-9 ,.'&/-]{2,80})/iu);
+    if (prepositionMatch?.[1]) {
+        return normalizeLocationCandidate(prepositionMatch[1]);
     }
     return undefined;
+}
+function normalizeLocationCandidate(locationText) {
+    if (!locationText) {
+        return undefined;
+    }
+    const normalized = locationText
+        .trim()
+        .replace(/^(?:location|place)\s*:\s*/iu, "")
+        .replace(/^(?:在|去|到|near|nearby|around|close to|at|in)\s+/iu, "")
+        .replace(/\s+(?:for|with|walk|dinner|lunch|brunch|supper|bbq|hotpot|coffee|movie|ktv|shopping|activity|activities).*$/iu, "")
+        .replace(/[，。,.；;:\s]+$/gu, "")
+        .replace(/\s+/gu, " ")
+        .trim();
+    return normalized || undefined;
+}
+function isLikelyConcreteLocationText(locationText) {
+    const normalized = normalizeLocationCandidate(locationText);
+    if (!normalized || isPlaceholderLocationText(normalized)) {
+        return false;
+    }
+    if (extractExplicitCityHints(normalized).length > 0) {
+        return true;
+    }
+    if (/(广场|商圈|商场|大学|校区|中学|小学|公园|博物馆|地铁站|火车站|高铁站|路|街|mall|plaza|square|park|campus|university|station|road|street)/iu.test(normalized)) {
+        return true;
+    }
+    if (/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,}\b/u.test(normalized)) {
+        return true;
+    }
+    if (/[想去玩吃喝约和朋友孩子老婆老公]/u.test(normalized)) {
+        return false;
+    }
+    return normalized.length >= 3;
+}
+function applyRawLocationFallback(rawText, extracted) {
+    if (normalizeLocationCandidate(extracted.locationText)) {
+        return extracted;
+    }
+    const rawLocationText = extractLocationTextFromRawText(rawText);
+    if (!isLikelyConcreteLocationText(rawLocationText)) {
+        return extracted;
+    }
+    return {
+        ...extracted,
+        locationText: normalizeLocationCandidate(rawLocationText),
+    };
+}
+const placeholderLocationPatterns = [
+    /^待确定$/u,
+    /^未定$/u,
+    /^附近$/u,
+    /^周边$/u,
+    /^就近$/u,
+    /^nearby$/iu,
+    /^near me$/iu,
+    /^close to me$/iu,
+];
+function isPlaceholderLocationText(locationText) {
+    const normalized = locationText?.trim();
+    if (!normalized) {
+        return false;
+    }
+    return placeholderLocationPatterns.some((pattern) => pattern.test(normalized));
+}
+function isPotentiallyAmbiguousShortLocation(locationText) {
+    const normalized = locationText?.trim();
+    if (!normalized) {
+        return false;
+    }
+    if (extractExplicitCityHints(normalized).length > 0) {
+        return false;
+    }
+    return normalized.length <= 8 && /(东路|西路|南路|北路|中路|大道|大街|路|街)$/u.test(normalized);
+}
+function normalizeComparableText(value) {
+    return (value ?? "")
+        .toLowerCase()
+        .replace(/\b(?:location|place|near|nearby|near me|close to me|close to|around|at|in|the)\b/giu, "")
+        .replace(/(?:附近|周边|旁边|一带|around|nearby|near me|close to me|near)/giu, "")
+        .replace(/[，。,.；;:'"\-_/\\()\[\]\s]/gu, "")
+        .trim();
+}
+function buildLocationResolutionCandidates(locationText) {
+    const normalized = normalizeLocationCandidate(locationText);
+    if (!normalized) {
+        return [];
+    }
+    const candidates = new Set([normalized]);
+    const inMatch = normalized.match(/^(.+?)\s+in\s+(.+)$/iu);
+    if (inMatch) {
+        candidates.add(`${inMatch[2].trim()} ${inMatch[1].trim()}`);
+    }
+    const commaMatch = normalized.match(/^(.+?),\s*(.+)$/u);
+    if (commaMatch) {
+        candidates.add(`${commaMatch[2].trim()} ${commaMatch[1].trim()}`);
+    }
+    return Array.from(candidates).filter(Boolean);
+}
+function isLocationTextGroundedInRawText(rawText, locationText) {
+    const normalizedLocation = normalizeComparableText(locationText);
+    if (!normalizedLocation) {
+        return false;
+    }
+    const explicitLocation = extractLocationTextFromRawText(rawText);
+    const normalizedExplicitLocation = normalizeComparableText(explicitLocation);
+    if (normalizedExplicitLocation) {
+        return normalizedLocation.includes(normalizedExplicitLocation) || normalizedExplicitLocation.includes(normalizedLocation);
+    }
+    const normalizedRawText = normalizeComparableText(rawText);
+    return normalizedRawText.includes(normalizedLocation);
+}
+function hasExplicitGroupSizeSignal(rawText) {
+    return /(\d+\s*个人|\d+\s*人\b|group of\s+\d+|with\s+\d+\s+(friends?|people)|我自己|一个人|alone|solo|myself|我和女朋友|我和男朋友|我和老婆|我和老公|我和对象|couple|girlfriend|boyfriend|wife|husband|partner|老婆孩子|老公孩子|一家|family|和一个朋友|和1个朋友|with a friend)/iu.test(rawText);
+}
+function hasExplicitGroupModeSignal(rawText) {
+    return /(老婆孩子|老公孩子|一家|亲子|family|女朋友|男朋友|对象|情侣|约会|couple|date|partner|朋友|同学|闺蜜|兄弟|friends?|classmates?|buddies)/iu.test(rawText);
+}
+function extractExplicitHeadcount(rawText) {
+    const countMatch = rawText.match(/(?:一共|我们|就我们)?\s*(\d{1,2}|一|二|两|三|四|五|六|七|八|九|十)\s*个?(?:人|位)?/u);
+    if (!countMatch?.[1]) {
+        return undefined;
+    }
+    return parseChineseNumber(countMatch[1]) ?? Number(countMatch[1]) ?? undefined;
 }
 function inferGroupProfileFromRawText(rawText) {
     const childAgeMatches = [...rawText.matchAll(/(\d{1,2})\s*岁/gu)];
@@ -291,6 +422,57 @@ function inferBudgetLevelFromRawText(rawText) {
     }
     return "medium";
 }
+function inferEnglishGroupProfileFromRawText(rawText) {
+    const childAgeMatches = [...rawText.matchAll(/(\d{1,2})\s*(?:years? old|yo)\b/giu)];
+    const childAges = childAgeMatches.map((match) => Number(match[1])).filter((age) => Number.isFinite(age));
+    if (/\b(wife|husband|family|kid|kids|child|children)\b/iu.test(rawText)) {
+        return {
+            scenarioHint: "family",
+            outingMode: "family",
+            groupType: "family",
+            adults: 2,
+            children: Math.max(1, childAges.length || (/\b(kid|kids|child|children)\b/iu.test(rawText) ? 1 : 0)),
+            childAges,
+            socialNotes: [],
+        };
+    }
+    if (/\b(couple|girlfriend|boyfriend|date|dating)\b/iu.test(rawText)) {
+        return {
+            scenarioHint: "couple",
+            outingMode: "couple",
+            groupType: "couple",
+            adults: 2,
+            children: 0,
+            childAges: [],
+            socialNotes: [],
+        };
+    }
+    const englishFriendCountMatch = rawText.match(/\b(group of|with)\s+(\d{1,2})\s+(friends?|classmates?|people)\b/iu);
+    if (englishFriendCountMatch) {
+        const parsedCount = Number(englishFriendCountMatch[2]);
+        return {
+            scenarioHint: "friends",
+            outingMode: "friends",
+            groupType: "friends",
+            adults: Number.isFinite(parsedCount) ? Math.max(2, parsedCount) : 2,
+            children: 0,
+            childAges: [],
+            socialNotes: [],
+        };
+    }
+    if (/\b(friends?|classmates?|buddies)\b/iu.test(rawText)) {
+        return {
+            scenarioHint: "friends",
+            outingMode: "friends",
+            groupType: "friends",
+            adults: 2,
+            children: 0,
+            childAges: [],
+            socialNotes: [],
+        };
+    }
+    return undefined;
+}
 function inferWeatherPreferenceFromRawText(rawText) {
     if (/(室内|indoor)/iu.test(rawText)) {
         return "indoor";
@@ -309,14 +491,31 @@ function inferCelebrationTypeFromRawText(rawText) {
     }
     return "none";
 }
+function extractExplicitHeadcountStable(rawText) {
+    const countMatch = rawText.match(/(?:一共\s*|我们|就我们)?\s*(\d{1,2}|一|二|两|三|四|五|六|七|八|九|十)\s*(?:个(?:人|位)?|人|位)/u);
+    if (!countMatch?.[1]) {
+        return undefined;
+    }
+    return parseChineseNumber(countMatch[1]) ?? Number(countMatch[1]) ?? undefined;
+}
+function applyExplicitHeadcount(rawText, group) {
+    const explicitHeadcount = extractExplicitHeadcountStable(rawText);
+    if (!explicitHeadcount || group.children > 0) {
+        return group;
+    }
+    return {
+        ...group,
+        adults: Math.max(1, explicitHeadcount),
+    };
+}
 function buildRuleBasedIntentModel(rawText) {
-    const group = inferGroupProfileFromRawText(rawText);
+    const group = applyExplicitHeadcount(rawText, inferEnglishGroupProfileFromRawText(rawText) ?? inferGroupProfileFromRawText(rawText));
     const detectedPreferences = detectStructuredPreferences(rawText);
     const locationText = extractLocationTextFromRawText(rawText);
     const preferredStartTime = normalizeClockFromRawText(rawText);
     const durationHours = inferDurationFromRawText(rawText, preferredStartTime);
     const clarificationMissingFields = [];
-    if (!locationText && nearbyPattern.test(rawText)) {
+    if (!locationText) {
         clarificationMissingFields.push("location");
     }
     if (!preferredStartTime) {
@@ -370,6 +569,9 @@ function defaultClarificationQuestion(missingFields) {
     }
     if (normalizedMissingFields.includes("group_size") && normalizedMissingFields.includes("children_ages")) {
         return "这次一共几个人？如果有小朋友，分别多大？";
+    }
+    if (normalizedMissingFields.includes("outing_mode") && !normalizedMissingFields.includes("group_size")) {
+        return "这次更像朋友一起、情侣约会，还是家人出游？告诉我一种同行场景，我就能按这个方向规划。";
     }
     if (normalizedMissingFields.includes("preferences")) {
         return "有没有更偏室内还是户外，或者更想吃饭、玩乐，还是两者结合？";
@@ -492,6 +694,9 @@ function toMinuteValue(value) {
 }
 function formatClock(hours, minutes) {
     return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
+}
+function isNormalizedClock(value) {
+    return Boolean(value && /^\d{2}:\d{2}$/u.test(value));
 }
 function minutesToClock(totalMinutes) {
     const clamped = Math.max(0, Math.min(totalMinutes, 23 * 60 + 59));
@@ -643,6 +848,21 @@ function inferDurationFromRawText(rawText, startTime) {
     }
     return undefined;
 }
+function normalizePreferredStartTimeValue(rawText, extractedValue) {
+    const normalizedFromRawText = normalizeClockFromRawText(rawText);
+    const trimmedExtractedValue = extractedValue?.trim();
+    if (!trimmedExtractedValue) {
+        return normalizedFromRawText;
+    }
+    if (isNormalizedClock(trimmedExtractedValue)) {
+        return trimmedExtractedValue;
+    }
+    const normalizedFromExtractedValue = normalizeClockFromRawText(trimmedExtractedValue);
+    if (normalizedFromExtractedValue) {
+        return normalizedFromExtractedValue;
+    }
+    return normalizedFromRawText ?? trimmedExtractedValue;
+}
 function shouldUseAgendaContext(rawText, missingFields) {
     return todayContextPattern.test(rawText) && missingFields.some((field) => field === "start_time" || field === "duration");
 }
@@ -733,13 +953,23 @@ function inferGroupFromHistory(extracted, history) {
         childAges: extracted.childAges.length > 0 ? extracted.childAges : childAges,
     };
 }
+function hasExplicitGroupSizeSignalStable(rawText) {
+    return hasExplicitGroupSizeSignal(rawText)
+        || extractExplicitHeadcountStable(rawText) !== undefined
+        || /我们两个|就我们两个|两个人/u.test(rawText);
+}
 function computeCandidateMissingFields(rawText, extracted) {
     const missingFields = new Set();
+    const hasUsableLocationText = Boolean(extracted.locationText?.trim()) && !isPlaceholderLocationText(extracted.locationText);
+    const hasExplicitGroupMode = hasExplicitGroupModeSignal(rawText);
+    const hasExplicitGroupSize = hasExplicitGroupSizeSignalStable(rawText);
     for (const field of dedupeClarificationFields(extracted.clarificationMissingFields)) {
         if (field === "outing_mode" && extracted.outingMode && extracted.groupType && extracted.outingMode === extracted.groupType) {
-            continue;
+            if (hasExplicitGroupMode) {
+                continue;
+            }
         }
-        if (field === "group_size" && extracted.adults + extracted.children > 0) {
+        if (field === "group_size" && extracted.adults + extracted.children > 0 && hasExplicitGroupSize) {
             continue;
         }
         if (field === "children_ages" && (extracted.children === 0 || extracted.childAges.length > 0)) {
@@ -751,12 +981,12 @@ function computeCandidateMissingFields(rawText, extracted) {
         if (field === "duration" && extracted.durationHours !== undefined) {
             continue;
         }
-        if (field === "location" && extracted.locationText?.trim()) {
+        if (field === "location" && hasUsableLocationText) {
             continue;
         }
         missingFields.add(field);
     }
-    if (nearbyPattern.test(rawText) || missingFields.has("location")) {
+    if (!hasUsableLocationText || nearbyPattern.test(rawText) || missingFields.has("location")) {
         missingFields.add("location");
     }
     if (!extracted.preferredStartTime) {
@@ -768,7 +998,10 @@ function computeCandidateMissingFields(rawText, extracted) {
     if (!extracted.outingMode || extracted.outingMode !== extracted.groupType) {
         missingFields.add("outing_mode");
     }
-    if (extracted.adults + extracted.children <= 0) {
+    if (!hasExplicitGroupMode) {
+        missingFields.add("outing_mode");
+    }
+    if (extracted.adults + extracted.children <= 0 || (!hasExplicitGroupSize && !hasExplicitGroupMode)) {
         missingFields.add("group_size");
     }
     if (extracted.children > 0 && extracted.childAges.length === 0) {
@@ -859,87 +1092,117 @@ function inferDurationFromAgenda(startTime, context) {
     }
     return Math.max(4, Math.min(6, Math.floor(availableMinutes / 60)));
 }
+const cityHintPatterns = [
+    { aliases: ["上海", "shanghai"], pattern: /\bshanghai\b|上海/iu },
+    { aliases: ["北京", "beijing"], pattern: /\bbeijing\b|北京/iu },
+    { aliases: ["杭州", "hangzhou"], pattern: /\bhangzhou\b|杭州/iu },
+    { aliases: ["阜新", "fuxin"], pattern: /\bfuxin\b|阜新/iu },
+    { aliases: ["广州", "guangzhou"], pattern: /\bguangzhou\b|广州/iu },
+    { aliases: ["深圳", "shenzhen"], pattern: /\bshenzhen\b|深圳/iu },
+    { aliases: ["南京", "nanjing"], pattern: /\bnanjing\b|南京/iu },
+    { aliases: ["苏州", "suzhou"], pattern: /\bsuzhou\b|苏州/iu },
+    { aliases: ["成都", "chengdu"], pattern: /\bchengdu\b|成都/iu },
+    { aliases: ["武汉", "wuhan"], pattern: /\bwuhan\b|武汉/iu },
+    { aliases: ["天津", "tianjin"], pattern: /\btianjin\b|天津/iu },
+    { aliases: ["重庆", "chongqing"], pattern: /\bchongqing\b|重庆/iu },
+];
+function extractExplicitCityHints(text) {
+    if (!text) {
+        return [];
+    }
+    return cityHintPatterns.filter(({ pattern }) => pattern.test(text)).map(({ aliases }) => aliases);
+}
+function resolvedLocationConflictsWithText(locationText, location) {
+    if (!locationText || !location) {
+        return false;
+    }
+    const hints = extractExplicitCityHints(locationText);
+    if (hints.length === 0) {
+        return false;
+    }
+    const resolvedText = `${location.displayName} ${location.city ?? ""} ${location.district ?? ""} ${location.province ?? ""}`;
+    const normalizedResolvedText = resolvedText.toLowerCase();
+    return hints.some((aliases) => !aliases.some((alias) => normalizedResolvedText.includes(alias.toLowerCase())));
+}
+function isMobilityNeedExplicitlyRequested(rawText, need) {
+    switch (need) {
+        case "stroller-friendly":
+            return /婴儿车|推车|童车|stroller|pram|buggy/iu.test(rawText);
+        case "elder-friendly":
+            return /老人|长辈|elder|senior/iu.test(rawText);
+        case "accessible":
+            return /无障碍|轮椅|accessible|wheelchair/iu.test(rawText);
+    }
+}
+function normalizeMobilityNeeds(rawText, mobilityNeeds) {
+    return mobilityNeeds.filter((need) => need !== "stroller-friendly" || isMobilityNeedExplicitlyRequested(rawText, need));
+}
 async function resolveLocationField(locationText) {
-    const normalizedLocationText = locationText?.trim();
-    if (!normalizedLocationText) {
+    const normalizedLocationText = normalizeLocationCandidate(locationText);
+    if (!normalizedLocationText
+        || isPlaceholderLocationText(normalizedLocationText)
+        || isPotentiallyAmbiguousShortLocation(normalizedLocationText)) {
         return undefined;
     }
-    const location = await getOutingProvider().resolveLocation({ queryText: normalizedLocationText }).catch(() => undefined);
-    if (!location || location.confidence < 0.6) {
-        return undefined;
+    for (const candidate of buildLocationResolutionCandidates(normalizedLocationText)) {
+        const location = await getOutingProvider().resolveLocation({ queryText: candidate }).catch(() => undefined);
+        if (location && location.confidence >= 0.6) {
+            return location;
+        }
     }
-    return location;
+    return undefined;
 }
 async function resolveMissingFields(rawText, extracted, options = {}) {
     const initialMissingFields = computeCandidateMissingFields(rawText, extracted);
     const missingFields = new Set(initialMissingFields);
     const resolutionSources = {};
     const context = await buildResolutionContext(rawText, extracted, initialMissingFields, options);
-    const normalizedLocationText = extracted.locationText?.trim();
-    let locationText = normalizedLocationText;
-    let location = normalizedLocationText ? await resolveLocationField(normalizedLocationText) : undefined;
+    const rawLocationText = extractLocationTextFromRawText(rawText);
+    const fallbackLocationText = extracted.locationText ? rawLocationText : (isLikelyConcreteLocationText(rawLocationText) ? rawLocationText : undefined);
+    const normalizedLocationText = normalizeLocationCandidate(extracted.locationText ?? fallbackLocationText);
+    const normalizedRawLocationText = isLikelyConcreteLocationText(rawLocationText)
+        ? normalizeLocationCandidate(rawLocationText)
+        : undefined;
+    const groundedLocationText = normalizedLocationText && isLocationTextGroundedInRawText(rawText, normalizedLocationText)
+        ? normalizedLocationText
+        : normalizedRawLocationText && isLocationTextGroundedInRawText(rawText, normalizedRawLocationText)
+            ? normalizedRawLocationText
+            : undefined;
+    let locationText = groundedLocationText;
+    let location = groundedLocationText ? await resolveLocationField(groundedLocationText) : undefined;
+    const hasExplicitLocationConflict = Boolean(location && resolvedLocationConflictsWithText(locationText, location));
+    if (hasExplicitLocationConflict) {
+        location = undefined;
+        missingFields.add("location");
+    }
     if (location) {
         missingFields.delete("location");
-        addResolutionSource(resolutionSources, "location", normalizedLocationText ? "provider" : "conversation");
+        addResolutionSource(resolutionSources, "location", groundedLocationText ? "provider" : "conversation");
     }
-    else if (context.authorizedDeviceLocation) {
+    else if (!groundedLocationText && context.authorizedDeviceLocation) {
         location = context.authorizedDeviceLocation;
         locationText = locationText ?? context.authorizedDeviceLocation.queryText;
         missingFields.delete("location");
         addResolutionSource(resolutionSources, "location", "conversation");
     }
-    else {
-        const fallbackLocation = context.currentConversationLocation
-            ?? findLatestResolvedLocation(context.history)
-            ?? findLatestResolvedLocation(context.recentHistory);
-        if (fallbackLocation) {
-            location = fallbackLocation;
-            locationText = locationText ?? fallbackLocation.queryText;
-            missingFields.delete("location");
-            addResolutionSource(resolutionSources, "location", context.currentConversationLocation ? "conversation" : "history");
-        }
+    else if (normalizedLocationText && !groundedLocationText) {
+        missingFields.add("location");
     }
-    let preferredStartTime = extracted.preferredStartTime?.trim() || normalizeClockFromRawText(rawText);
+    let preferredStartTime = normalizePreferredStartTimeValue(rawText, extracted.preferredStartTime);
     if (preferredStartTime) {
         missingFields.delete("start_time");
-        addResolutionSource(resolutionSources, "start_time", extracted.preferredStartTime ? "llm" : "raw_text");
-    }
-    else {
-        preferredStartTime = inferStartTimeFromAgenda(rawText, context.agendaContext);
-        if (preferredStartTime) {
-            missingFields.delete("start_time");
-            addResolutionSource(resolutionSources, "start_time", "agenda");
-        }
-        else {
-            preferredStartTime = inferStartTimeFromHistory(context.history);
-            if (preferredStartTime) {
-                missingFields.delete("start_time");
-                addResolutionSource(resolutionSources, "start_time", "history");
-            }
-        }
+        addResolutionSource(resolutionSources, "start_time", isNormalizedClock(extracted.preferredStartTime?.trim())
+            ? "llm"
+            : "raw_text");
     }
     let durationHours = extracted.durationHours ?? inferDurationFromRawText(rawText, preferredStartTime);
     if (durationHours !== undefined) {
         missingFields.delete("duration");
         addResolutionSource(resolutionSources, "duration", extracted.durationHours !== undefined ? "llm" : "raw_text");
     }
-    else {
-        durationHours = inferDurationFromAgenda(preferredStartTime, context.agendaContext);
-        if (durationHours !== undefined) {
-            missingFields.delete("duration");
-            addResolutionSource(resolutionSources, "duration", "agenda");
-        }
-        else {
-            durationHours = inferDurationFromHistory(context.history);
-            if (durationHours !== undefined) {
-                missingFields.delete("duration");
-                addResolutionSource(resolutionSources, "duration", "history");
-            }
-        }
-    }
     let budgetLevel = extracted.budgetLevel;
     let weatherPreference = extracted.weatherPreference;
-    let mobilityNeeds = extracted.mobilityNeeds;
+    let mobilityNeeds = normalizeMobilityNeeds(rawText, extracted.mobilityNeeds);
     let optionalAddOns = extracted.optionalAddOns;
     if (context.preferenceSummary && shouldClarifyPreferences(extracted, context)) {
         if (budgetLevel === "medium" && context.preferenceSummary.preferredBudgetLevel) {
@@ -962,11 +1225,12 @@ async function resolveMissingFields(rawText, extracted, options = {}) {
             addResolutionSource(resolutionSources, "preferences", "preference");
         }
     }
+    mobilityNeeds = normalizeMobilityNeeds(rawText, mobilityNeeds);
     let outingMode = extracted.outingMode;
     let groupType = extracted.groupType;
     if (missingFields.has("outing_mode")) {
         const fallbackMode = inferModeFromHistory(extracted, context.history);
-        if (fallbackMode) {
+        if (fallbackMode && hasExplicitGroupModeSignal(rawText)) {
             outingMode = fallbackMode.outingMode;
             groupType = fallbackMode.groupType;
             missingFields.delete("outing_mode");
@@ -978,7 +1242,7 @@ async function resolveMissingFields(rawText, extracted, options = {}) {
     let childAges = extracted.childAges;
     if (missingFields.has("group_size") || missingFields.has("children_ages")) {
         const fallbackGroup = inferGroupFromHistory(extracted, context.history);
-        if (fallbackGroup) {
+        if (fallbackGroup && hasExplicitGroupSizeSignalStable(rawText)) {
             adults = fallbackGroup.adults;
             children = fallbackGroup.children;
             childAges = fallbackGroup.childAges;
@@ -994,21 +1258,22 @@ async function resolveMissingFields(rawText, extracted, options = {}) {
     }
     const unresolvedFields = dedupeClarificationFields(Array.from(missingFields));
     const blockingFields = unresolvedFields.filter((field) => {
-        if (field === "location" || field === "outing_mode") {
+        if (field === "location" || field === "outing_mode" || field === "start_time" || field === "duration") {
             return true;
         }
         if (field === "children_ages") {
             return children > 0;
         }
         if (field === "group_size") {
-            return adults + children <= 1;
+            return true;
         }
         return false;
     });
     const shouldReuseOriginalQuestion = unresolvedFields.length > 0
         && extracted.clarificationMissingFields.length > 0
+        && unresolvedFields.length === dedupeClarificationFields(extracted.clarificationMissingFields).length
         && unresolvedFields.every((field) => extracted.clarificationMissingFields.includes(field));
-    if (locationText && !location && unresolvedFields.includes("location")) {
+    if (locationText && !location && unresolvedFields.includes("location") && !isPlaceholderLocationText(locationText)) {
         return {
             locationText,
             location: undefined,
@@ -1056,17 +1321,84 @@ async function resolveMissingFields(rawText, extracted, options = {}) {
     };
 }
 export async function parseIntent(rawText, options = {}) {
-    const response = await callLlm({
-        system: parseIntentSystemPrompt,
-        messages: [
-            {
-                role: "user",
-                content: rawText.trim(),
-            },
-        ],
-        maxTokens: 1000,
-    });
     let extracted;
+    let response;
+    try {
+        response = await callLlm({
+            system: parseIntentSystemPrompt,
+            messages: [
+                {
+                    role: "user",
+                    content: rawText.trim(),
+                },
+            ],
+            maxTokens: 1000,
+        });
+    }
+    catch (error) {
+        logEvent({
+            component: "parse-intent",
+            eventType: "llm.unavailable_fallback",
+            payload: {
+                rawText,
+                errorMessage: error instanceof Error ? error.message : "LLM request failed before intent extraction.",
+            },
+        });
+        extracted = buildRuleBasedIntentModel(rawText);
+        const resolved = await resolveMissingFields(rawText, extracted, options);
+        const detectedPreferences = detectStructuredPreferences(rawText);
+        const clarification = buildClarification(resolved.clarificationQuestion, resolved.clarificationMissingFields);
+        const parsedIntent = parsedIntentSchema.parse({
+            request: {
+                requestId: createRequestId(),
+                rawText: rawText.trim(),
+                scenarioHint: extracted.scenarioHint,
+                locationText: resolved.locationText,
+                location: resolved.location,
+                preferredStartTime: resolved.preferredStartTime,
+                durationHours: resolved.durationHours,
+                maxDistanceKm: extracted.maxDistanceKm,
+                budgetLevel: resolved.budgetLevel,
+                weatherPreference: resolved.weatherPreference,
+                celebrationType: extracted.celebrationType,
+                mobilityNeeds: resolved.mobilityNeeds,
+                mealCategories: mergeEnumList(extracted.mealCategories, detectedPreferences.mealCategories),
+                activityCategories: mergeEnumList(extracted.activityCategories, detectedPreferences.activityCategories),
+                planStructurePreference: extracted.planStructurePreference === "either"
+                    ? detectedPreferences.planStructurePreference
+                    : extracted.planStructurePreference,
+                hardConstraints: dedupeStringList([...extracted.hardConstraints, ...detectedPreferences.hardConstraints]),
+                softPreferences: dedupeStringList([...extracted.softPreferences, ...detectedPreferences.softPreferences]),
+                status: "received",
+            },
+            outingMode: resolved.outingMode,
+            groupProfile: {
+                groupType: resolved.groupType,
+                adults: resolved.adults,
+                children: resolved.children,
+                childAges: resolved.childAges,
+                dietaryNotes: extracted.dietaryNotes,
+                socialNotes: extracted.socialNotes,
+            },
+            keywords: buildKeywords(rawText, extracted.keywords),
+            optionalAddOns: resolved.optionalAddOns,
+            needsReview: resolved.needsReview,
+            clarification,
+        });
+        logEvent({
+            component: "parse-intent",
+            eventType: "cli.command",
+            requestId: parsedIntent.request.requestId,
+            payload: {
+                rawText: parsedIntent.request.rawText,
+                parsedIntent,
+                blockingFields: resolved.blockingFields,
+                clarificationMissingFields: resolved.clarificationMissingFields,
+                resolutionSources: resolved.resolutionSources,
+            },
+        });
+        return parsedIntent;
+    }
     try {
         extracted = parsedIntentModelSchema.parse(extractJson(response.text));
     }
@@ -1088,6 +1420,7 @@ export async function parseIntent(rawText, options = {}) {
             extracted = buildRuleBasedIntentModel(rawText);
         }
     }
+    extracted = applyRawLocationFallback(rawText, extracted);
     const resolved = await resolveMissingFields(rawText, extracted, options);
     const detectedPreferences = detectStructuredPreferences(rawText);
     const clarification = buildClarification(resolved.clarificationQuestion, resolved.clarificationMissingFields);

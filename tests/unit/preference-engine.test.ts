@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { applyPreferenceDefaults, buildPreferencePromptBlock, buildPreferenceSummary } from "../../src/agent/preference-engine.js";
 import { parsedIntentSchema } from "../../src/domain/intent.js";
-import { requestLifecycleAggregateSchema } from "../../src/domain/lifecycle.js";
+import { type PreferenceSummary, requestLifecycleAggregateSchema } from "../../src/domain/lifecycle.js";
 
 const intent = parsedIntentSchema.parse({
   request: {
@@ -114,7 +114,7 @@ describe("preference engine", () => {
   });
 
   it("does not inject stroller-friendly from history unless the new request explicitly asks for it", () => {
-    const summary = {
+    const summary: PreferenceSummary = {
       preferredActivityTypes: [],
       preferredCuisines: [],
       avoidedActivityTypes: [],

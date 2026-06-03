@@ -323,6 +323,59 @@ export class GlobalFallbackOutingProvider {
     async getRestaurant(restaurantId) {
         return this.restaurantCache.get(restaurantId);
     }
+    async findAddOnMerchant(query) {
+        const config = getVenueProviderConfig();
+        const radiusMeters = Math.round((query.maxDistanceKm ?? 3) * 1000);
+        const clauses = query.addon === "flowers"
+            ? [
+                'node["shop"="florist"](around:{{radius}},{{lat}},{{lng}});',
+                'way["shop"="florist"](around:{{radius}},{{lat}},{{lng}});',
+                'relation["shop"="florist"](around:{{radius}},{{lat}},{{lng}});',
+            ]
+            : [
+                'node["shop"~"bakery|pastry"](around:{{radius}},{{lat}},{{lng}});',
+                'way["shop"~"bakery|pastry"](around:{{radius}},{{lat}},{{lng}});',
+                'relation["shop"~"bakery|pastry"](around:{{radius}},{{lat}},{{lng}});',
+                'node["amenity"="cafe"]["cuisine"~"cake|dessert"](around:{{radius}},{{lat}},{{lng}});',
+                'way["amenity"="cafe"]["cuisine"~"cake|dessert"](around:{{radius}},{{lat}},{{lng}});',
+                'relation["amenity"="cafe"]["cuisine"~"cake|dessert"](around:{{radius}},{{lat}},{{lng}});',
+            ];
+        const response = await fetchJson(config.overpassBaseUrl, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "User-Agent": "outing-plan-exec/0.1",
+            },
+            body: new URLSearchParams({
+                data: buildOverpassQuery(query.anchor, radiusMeters, clauses),
+            }).toString(),
+            timeoutMs: 20000,
+        }).catch(() => ({ elements: [] }));
+        const elements = Array.isArray(response.elements)
+            ? (response.elements)
+            : [];
+        const candidate = elements.find((element) => getPoint(element) && element.tags?.name);
+        if (!candidate) {
+            return undefined;
+        }
+        const point = getPoint(candidate);
+        const tags = candidate.tags ?? {};
+        return {
+            addon: query.addon,
+            merchantId: `osm-addon-${candidate.type}-${candidate.id}`,
+            name: tags.name,
+            distanceKm: roundDistanceKm(haversineDistanceKm(query.anchor.coordinates, point)),
+            address: tags["addr:street"] ?? query.anchor.displayName,
+            city: query.anchor.city,
+            district: query.anchor.district,
+            country: query.anchor.country,
+            providerMetadata: {
+                provider: "overpass",
+                sourceId: `addon-${candidate.type}-${candidate.id}`,
+                sourceType: tags.shop ?? tags.amenity ?? (query.addon === "flowers" ? "florist" : "cake_shop"),
+            },
+        };
+    }
     async getActivityAvailability(activityId) {
         return this.activityCache.has(activityId)
             ? { available: true, queueMinutes: 0, slots: 12, holdSupported: false, holdExpiresInMinutes: 0 }

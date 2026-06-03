@@ -3,13 +3,14 @@ import type {
   ActivityAvailability,
   ActivityOption,
   ExecutionConfig,
+  ProviderMetadata,
   RestaurantAvailability,
   RestaurantOption,
 } from "../domain/itinerary.js";
 import { getVenueProviderConfig } from "../config/env.js";
 import { fetchJson } from "../lib/http.js";
 import { formatLngLat, haversineDistanceKm, roundDistanceKm } from "../lib/geo.js";
-import type { ActivityQuery, LocationResolutionQuery, OutingProvider, RestaurantQuery } from "./types.js";
+import type { ActivityQuery, AddOnMerchant, AddOnMerchantQuery, LocationResolutionQuery, OutingProvider, RestaurantQuery } from "./types.js";
 
 type AmapPoi = {
   id?: string;
@@ -396,6 +397,42 @@ export class AmapOutingProvider implements OutingProvider {
 
   async getRestaurant(restaurantId: string): Promise<RestaurantOption | undefined> {
     return this.restaurantCache.get(restaurantId);
+  }
+
+  async findAddOnMerchant(query: AddOnMerchantQuery): Promise<AddOnMerchant | undefined> {
+    const keywords = query.addon === "flowers" ? "花店 鲜花 花艺" : "蛋糕店 甜品 烘焙";
+    const response = await fetchAmap("https://restapi.amap.com/v3/place/around", {
+      location: formatLngLat(query.anchor.coordinates),
+      radius: Math.round((query.maxDistanceKm ?? 3) * 1000),
+      keywords,
+      sortrule: "distance",
+      offset: 10,
+      page: 1,
+      extensions: "base",
+    }).catch(() => ({ pois: [] }));
+
+    const pois = Array.isArray((response as { pois?: unknown[] }).pois) ? ((response as { pois: AmapPoi[] }).pois) : [];
+    const candidate = pois.find((poi) => poi.id && poi.name && parseLocation(poi.location));
+    if (!candidate) {
+      return undefined;
+    }
+
+    const point = parseLocation(candidate.location)!;
+    return {
+      addon: query.addon,
+      merchantId: `amap-addon-${candidate.id}`,
+      name: candidate.name!,
+      distanceKm: roundDistanceKm(haversineDistanceKm(query.anchor.coordinates, point)),
+      address: candidate.address,
+      city: asString(candidate.cityname) ?? query.anchor.city,
+      district: candidate.adname,
+      country: "中国",
+      providerMetadata: {
+        provider: "amap",
+        sourceId: candidate.id!,
+        sourceType: candidate.type ?? (query.addon === "flowers" ? "florist" : "cake_shop"),
+      } satisfies ProviderMetadata,
+    };
   }
 
   async getActivityAvailability(activityId: string): Promise<ActivityAvailability | undefined> {

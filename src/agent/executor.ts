@@ -283,7 +283,7 @@ export async function confirmPlan(planId: string, selectedAddOns: string[] = [])
   actions.push(
     ...addonActions.map((action, index) => ({
       ...action,
-      message: buildActionMessage("order_addon", action.status === "succeeded", addOns[index] ?? "addon"),
+      message: action.message || buildActionMessage("order_addon", action.status === "succeeded", addOns[index] ?? "addon"),
     })),
   );
 

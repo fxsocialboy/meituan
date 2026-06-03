@@ -317,6 +317,39 @@ export class AmapOutingProvider {
     async getRestaurant(restaurantId) {
         return this.restaurantCache.get(restaurantId);
     }
+    async findAddOnMerchant(query) {
+        const keywords = query.addon === "flowers" ? "花店 鲜花 花艺" : "蛋糕店 甜品 烘焙";
+        const response = await fetchAmap("https://restapi.amap.com/v3/place/around", {
+            location: formatLngLat(query.anchor.coordinates),
+            radius: Math.round((query.maxDistanceKm ?? 3) * 1000),
+            keywords,
+            sortrule: "distance",
+            offset: 10,
+            page: 1,
+            extensions: "base",
+        }).catch(() => ({ pois: [] }));
+        const pois = Array.isArray(response.pois) ? (response.pois) : [];
+        const candidate = pois.find((poi) => poi.id && poi.name && parseLocation(poi.location));
+        if (!candidate) {
+            return undefined;
+        }
+        const point = parseLocation(candidate.location);
+        return {
+            addon: query.addon,
+            merchantId: `amap-addon-${candidate.id}`,
+            name: candidate.name,
+            distanceKm: roundDistanceKm(haversineDistanceKm(query.anchor.coordinates, point)),
+            address: candidate.address,
+            city: asString(candidate.cityname) ?? query.anchor.city,
+            district: candidate.adname,
+            country: "中国",
+            providerMetadata: {
+                provider: "amap",
+                sourceId: candidate.id,
+                sourceType: candidate.type ?? (query.addon === "flowers" ? "florist" : "cake_shop"),
+            },
+        };
+    }
     async getActivityAvailability(activityId) {
         return this.activityCache.has(activityId)
             ? { available: true, queueMinutes: 0, slots: 8, holdSupported: true, holdExpiresInMinutes: 20 }

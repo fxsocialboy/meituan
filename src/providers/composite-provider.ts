@@ -2,7 +2,7 @@ import { hasAmapApiKey } from "../config/env.js";
 import { looksChineseLocation } from "../lib/geo.js";
 import { getAmapOutingProvider } from "./amap-provider.js";
 import { getGlobalFallbackOutingProvider } from "./global-fallback-provider.js";
-import type { ActivityQuery, LocationResolutionQuery, OutingProvider, RestaurantQuery } from "./types.js";
+import type { ActivityQuery, AddOnMerchantQuery, LocationResolutionQuery, OutingProvider, RestaurantQuery } from "./types.js";
 
 export class CompositeOutingProvider implements OutingProvider {
   private readonly amapProvider = hasAmapApiKey() ? getAmapOutingProvider() : undefined;
@@ -65,6 +65,10 @@ export class CompositeOutingProvider implements OutingProvider {
 
   async getRestaurant(restaurantId: string) {
     return (await this.fallbackProvider.getRestaurant(restaurantId)) ?? (this.amapProvider ? this.amapProvider.getRestaurant(restaurantId) : undefined);
+  }
+
+  async findAddOnMerchant(query: AddOnMerchantQuery) {
+    return this.providerForAnchor(query.anchor).findAddOnMerchant(query);
   }
 
   async getActivityAvailability(activityId: string) {

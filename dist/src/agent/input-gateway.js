@@ -11,6 +11,8 @@ const locationPatterns = [
     /附近|周边|离家|离我|上海|北京|杭州|深圳|广州|南京|苏州|成都|西安|天津|重庆|武汉|阜新|海州|西湖|外滩|静安寺|交通大学|交大|国贸|闵行|海淀|朝阳/u,
     /\bnearby|near me|close to me|around\b/iu,
     /\bnear\s+[a-z0-9 ,.'-]{3,80}\b/iu,
+    /\b(?:in|at)\s+[a-z][a-z0-9 ,.'&/-]{3,80}\b/iu,
+    /(?:广场|商圈|商场|大学|校区|中学|公园|景区|地铁站|火车站|路|街|mall|plaza|square|park|campus|university|station|road|street)\b/iu,
 ];
 const groupPatterns = [
     /老婆|老公|孩子|朋友|同学|家人|闺蜜|情侣|女朋友|男朋友|我们|一家|亲子|2个男生2个女生|\d+\s*个人|\d+\s*大\d+\s*小/u,
@@ -70,6 +72,7 @@ function dedupeFields(fields) {
 }
 function inferFallbackMissingFields(input) {
     const missingFields = [];
+    const hasDurationSignal = /小时|hours?|hour|半天|两三个小时|(?:\d+|[一二两三四五六七八九十])\s*点到(?:\d+|[一二两三四五六七八九十])\s*点|\d{1,2}:\d{2}\s*(?:到|-|~|to)\s*\d{1,2}:\d{2}/iu.test(input);
     if (!matchesAny(groupPatterns, input)) {
         missingFields.push("outing_mode", "group_size");
     }
@@ -79,7 +82,7 @@ function inferFallbackMissingFields(input) {
     if (!matchesAny(timePatterns, input)) {
         missingFields.push("start_time", "duration");
     }
-    else if (!/小时|hours?|hour|半天|两三个小时|\d+\s*点到\d+\s*点/iu.test(input)) {
+    else if (!hasDurationSignal) {
         missingFields.push("duration");
     }
     if (!matchesAny(preferencePatterns, input)) {
@@ -88,11 +91,34 @@ function inferFallbackMissingFields(input) {
     return dedupeFields(missingFields);
 }
 function buildFallbackClarificationQuestion(missingFields) {
+    const normalizedMissingFields = dedupeFields(missingFields);
+    const onlyMissing = (field) => normalizedMissingFields.length === 1 && normalizedMissingFields[0] === field;
+    if (onlyMissing("location")) {
+        return "想在哪个地点附近安排？比如阜新市解放广场、上海南京东路，或者 Hangzhou West Lake。";
+    }
+    if (onlyMissing("outing_mode")) {
+        return "这次同行人类型是什么？比如朋友、情侣、家庭、亲子或同事。";
+    }
+    if (onlyMissing("group_size")) {
+        return "这次大概几个人同行？直接说 2 个人、4 个人，或我自己一个人都可以。";
+    }
+    if (onlyMissing("start_time")) {
+        return "你打算几点开始？比如下午两点、今晚七点，或 today 7pm。";
+    }
+    if (onlyMissing("duration")) {
+        return "这次准备玩多久？比如 2 小时、4 到 5 小时，或玩到晚上八点。";
+    }
+    if (onlyMissing("preferences")) {
+        return "还有什么偏好吗？比如室内一点、先玩再吃、想吃烧烤、预算偏低。";
+    }
     if (missingFields.includes("location") && missingFields.includes("group_size")) {
         return "我先能继续，但还缺关键信息：你想在哪附近出发，以及这次是谁一起去、几个人？";
     }
     if (missingFields.includes("location")) {
         return "我先需要一个地点锚点：你想在哪附近出发，或者离家/离某个商圈别太远？";
+    }
+    if (missingFields.includes("outing_mode") && !missingFields.includes("group_size")) {
+        return "这次更像朋友一起、情侣约会，还是家人出游？告诉我一种同行场景，我就能按这个方向继续规划。";
     }
     if (missingFields.includes("group_size") || missingFields.includes("outing_mode")) {
         return "这次是谁一起去、几个人？是家庭、朋友、情侣，还是混合同行？";
@@ -113,6 +139,28 @@ function buildParseFailureClarification(input) {
             : "我已经识别到这是一条出游规划需求，但这一轮结构化解析还不够稳定。你可以只补一句更明确的时间表达，比如“晚上7点开始，玩2小时”，我会继续往下规划。",
         missingFields,
     };
+}
+function inferMissingFieldsFromReadyIntent(intent) {
+    const missingFields = [];
+    if (!intent.request.location && !intent.request.locationText) {
+        missingFields.push("location");
+    }
+    if (!intent.request.preferredStartTime) {
+        missingFields.push("start_time");
+    }
+    if (intent.request.durationHours === undefined) {
+        missingFields.push("duration");
+    }
+    if (!intent.outingMode || intent.outingMode !== intent.groupProfile.groupType) {
+        missingFields.push("outing_mode");
+    }
+    if (intent.groupProfile.adults + intent.groupProfile.children <= 0) {
+        missingFields.push("group_size");
+    }
+    if (intent.groupProfile.children > 0 && intent.groupProfile.childAges.length === 0) {
+        missingFields.push("children_ages");
+    }
+    return dedupeFields(missingFields);
 }
 export async function analyzePlanningInput(rawText, options = {}) {
     const trimmed = rawText.trim();
@@ -144,6 +192,16 @@ export async function analyzePlanningInput(rawText, options = {}) {
                 originalUserInput: intent.request.rawText,
                 question: intent.clarification.question,
                 missingFields: intent.clarification.missingFields,
+            };
+        }
+        const forcedMissingFields = inferMissingFieldsFromReadyIntent(intent);
+        if (forcedMissingFields.length > 0) {
+            return {
+                status: "needs_clarification",
+                reason: "missing_info",
+                originalUserInput: intent.request.rawText,
+                question: buildFallbackClarificationQuestion(forcedMissingFields),
+                missingFields: forcedMissingFields,
             };
         }
         return {

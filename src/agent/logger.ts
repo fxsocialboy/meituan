@@ -10,6 +10,7 @@ export type LogEventType =
   | "llm.response"
   | "llm.validation_error"
   | "llm.repair_attempt"
+  | "llm.unavailable_fallback"
   | "agent.tool_call"
   | "agent.tool_result"
   | "provider.call"

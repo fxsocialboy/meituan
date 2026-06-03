@@ -259,12 +259,21 @@ export function formatPlanPresentation(intent: ParsedIntent, plans: PlanCandidat
 
 export function formatExecutionPresentation(summary: ExecutionSummary): string {
   const succeeded = summary.actions.filter((action) => action.status === "succeeded").map((action) => action.message);
+  const formatFailedAction = (action: ExecutionSummary["actions"][number]) => {
+    if (action.actionType === "order_addon" && action.message) {
+      return action.failureReason && action.failureReason !== action.message
+        ? `${action.message}：${action.failureReason}`
+        : action.message;
+    }
+
+    return action.failureReason ?? action.message;
+  };
   const failedBlocking = summary.actions
     .filter((action) => action.status === "failed" && action.blocking)
-    .map((action) => action.failureReason ?? action.message);
+    .map(formatFailedAction);
   const failedNonBlocking = summary.actions
     .filter((action) => action.status === "failed" && !action.blocking)
-    .map((action) => action.failureReason ?? action.message);
+    .map(formatFailedAction);
   const skipped = summary.actions.filter((action) => action.status === "skipped").map((action) => action.message);
   const departureSet = new Set(summary.departureAdvice);
   const nextSteps = summary.nextSteps.filter((step) => !departureSet.has(step));

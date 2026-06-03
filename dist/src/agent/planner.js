@@ -10,6 +10,8 @@ import { getOutingProvider } from "../providers/index.js";
 import { checkActivityAvailability, checkRestaurantAvailability } from "../tools/check-availability.js";
 import { checkActivityFit, checkRestaurantFit } from "../tools/check-fit.js";
 import { checkQueue } from "../tools/check-queue.js";
+import { searchActivities } from "../tools/search-activities.js";
+import { searchRestaurants } from "../tools/search-restaurants.js";
 function parseClock(value) {
     const [hours, minutes] = value.split(":").map((part) => Number(part));
     return hours * 60 + minutes;
@@ -181,11 +183,11 @@ async function normalizeSteps(intent, draftSteps) {
             ]),
         },
     ];
-    const extraTarget = addOnDraft
-        ? { targetId: addOnDraft.targetId, targetName: (await getActivity(addOnDraft.targetId)).name }
+    const extraActivity = addOnDraft ? await getActivity(addOnDraft.targetId).catch(() => undefined) : undefined;
+    const extraTarget = extraActivity
+        ? { targetId: extraActivity.activityId, targetName: extraActivity.name }
         : pickDefaultExtraActivity(intent);
     if (timeline.extraStart && timeline.extraEnd) {
-        const extraActivity = addOnDraft ? await getActivity(addOnDraft.targetId) : undefined;
         steps.push({
             stepId: normalizeStepId("add_on"),
             stepType: "add_on",
@@ -512,8 +514,44 @@ async function evaluateDraftPlan(intent, plan) {
         executionPolicySummary: buildExecutionPolicySummary(signals, recommendedAddOns),
     };
 }
+function buildCandidateCatalog(activities, restaurants) {
+    return {
+        activitiesById: new Map(activities.map((activity) => [activity.activityId, activity])),
+        restaurantsById: new Map(restaurants.map((restaurant) => [restaurant.restaurantId, restaurant])),
+    };
+}
+async function validateDraftPlanCandidates(plan, catalog) {
+    const invalidReasons = [];
+    const sanitizedSteps = (await Promise.all(plan.steps.map(async (step) => {
+        if (step.stepType === "activity") {
+            const valid = catalog.activitiesById.has(step.targetId) || Boolean(await getOutingProvider().getActivity(step.targetId).catch(() => undefined));
+            if (!valid) {
+                invalidReasons.push(`unknown activity candidate: ${step.targetId}`);
+            }
+            return valid ? step : undefined;
+        }
+        if (step.stepType === "meal") {
+            const valid = catalog.restaurantsById.has(step.targetId) || Boolean(await getOutingProvider().getRestaurant(step.targetId).catch(() => undefined));
+            if (!valid) {
+                invalidReasons.push(`unknown restaurant candidate: ${step.targetId}`);
+            }
+            return valid ? step : undefined;
+        }
+        const valid = catalog.activitiesById.has(step.targetId) || Boolean(await getOutingProvider().getActivity(step.targetId).catch(() => undefined));
+        if (!valid) {
+            invalidReasons.push(`dropped unknown add-on candidate: ${step.targetId}`);
+            return undefined;
+        }
+        return step;
+    }))).filter((step) => Boolean(step));
+    return {
+        valid: sanitizedSteps.some((step) => step.stepType === "activity") && sanitizedSteps.some((step) => step.stepType === "meal"),
+        invalidReasons,
+        sanitizedSteps,
+    };
+}
 function buildPlanId(intent, activityId, restaurantId, fallbackLevel) {
-    return `${intent.groupProfile.groupType}_${activityId}_${restaurantId}_${fallbackLevel}`;
+    return `${intent.request.requestId}_${intent.groupProfile.groupType}_${activityId}_${restaurantId}_${fallbackLevel}`;
 }
 function hasBlockingClarification(intent) {
     const missingFields = intent.clarification?.missingFields ?? [];
@@ -540,8 +578,24 @@ export async function generatePlans(intent) {
     const history = getRelevantHistory(intent);
     const preferenceSummary = history.length ? buildPreferenceSummary(history) : undefined;
     const effectiveIntent = applyPreferenceDefaults(intent, preferenceSummary);
+    const [activityCandidates, restaurantCandidates] = await Promise.all([
+        searchActivities(effectiveIntent),
+        searchRestaurants(effectiveIntent),
+    ]);
+    const candidateCatalog = buildCandidateCatalog(activityCandidates, restaurantCandidates);
     const result = await runPlanningAgent(effectiveIntent, preferenceSummary);
-    const evaluated = await Promise.all(result.plans.slice(0, 2).map((plan) => evaluateDraftPlan(effectiveIntent, plan)));
+    const validatedPlans = (await Promise.all(result.plans.slice(0, 2).map(async (plan) => {
+        const validation = await validateDraftPlanCandidates(plan, candidateCatalog);
+        return {
+            ...plan,
+            steps: validation.sanitizedSteps,
+            notes: unique([...plan.notes, ...validation.invalidReasons]),
+            valid: validation.valid,
+        };
+    })))
+        .filter((plan) => plan.valid)
+        .map(({ valid: _valid, ...plan }) => plan);
+    const evaluated = await Promise.all(validatedPlans.map((plan) => evaluateDraftPlan(effectiveIntent, plan)));
     const plans = evaluated
         .sort((left, right) => right.score - left.score)
         .map((plan, index) => {

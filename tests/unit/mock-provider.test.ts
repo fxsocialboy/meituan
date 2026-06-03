@@ -70,4 +70,24 @@ describe("MockOutingProvider", () => {
 
     expect(restaurants.map((restaurant) => restaurant.restaurantId)).toEqual(["restaurant_friends_bbq"]);
   });
+
+  it("finds a nearby florist or cake shop for addon ordering", async () => {
+    const provider = getMockOutingProvider();
+    const anchor = await provider.resolveLocation({ queryText: "北京海淀" });
+
+    const florist = await provider.findAddOnMerchant({
+      anchor: anchor!,
+      addon: "flowers",
+    });
+    const cakeShop = await provider.findAddOnMerchant({
+      anchor: anchor!,
+      addon: "cake",
+    });
+
+    expect(florist?.addon).toBe("flowers");
+    expect(florist?.name).toBeTruthy();
+    expect(florist?.distanceKm).toBeGreaterThanOrEqual(0);
+    expect(cakeShop?.addon).toBe("cake");
+    expect(cakeShop?.name).toBeTruthy();
+  });
 });

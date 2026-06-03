@@ -5,6 +5,9 @@ function activityHasTag(activity, tag) {
 function restaurantHasTag(restaurant, tag) {
     return restaurant.dietaryTags.includes(tag);
 }
+function isHardMobilityNeed(need) {
+    return need === "elder-friendly" || need === "accessible";
+}
 export function checkActivityFit(intent, activity) {
     const reasons = [];
     const groupSize = intent.groupProfile.adults + intent.groupProfile.children;
@@ -28,7 +31,7 @@ export function checkActivityFit(intent, activity) {
         return { passed: false, reasons: ["activity does not fit the budget"] };
     }
     for (const need of intent.request.mobilityNeeds) {
-        if (!activityHasTag(activity, need)) {
+        if (isHardMobilityNeed(need) && !activityHasTag(activity, need)) {
             return { passed: false, reasons: [`activity does not support ${need}`] };
         }
     }
@@ -55,6 +58,11 @@ export function checkActivityFit(intent, activity) {
     reasons.push(`${activity.type} matches ${intent.groupProfile.groupType} outing`);
     if (intent.groupProfile.groupType === "family") {
         reasons.push(youngestChild !== undefined && youngestChild <= 5 ? `comfortable for a ${youngestChild}-year-old child` : "family-friendly pacing for kids");
+        if (intent.request.mobilityNeeds.includes("stroller-friendly")) {
+            reasons.push(activityHasTag(activity, "stroller-friendly")
+                ? "stroller access is supported"
+                : "stroller access is not fully confirmed");
+        }
     }
     if (intent.groupProfile.groupType === "friends") {
         reasons.push(`works for a ${groupSize}-person social group`);
@@ -107,7 +115,7 @@ export function checkRestaurantFit(intent, restaurant) {
         return { passed: false, reasons: ["restaurant does not match the requested meal style"] };
     }
     for (const need of intent.request.mobilityNeeds) {
-        if (!restaurantHasTag(restaurant, need)) {
+        if (isHardMobilityNeed(need) && !restaurantHasTag(restaurant, need)) {
             return { passed: false, reasons: [`restaurant does not support ${need}`] };
         }
     }
@@ -137,6 +145,11 @@ export function checkRestaurantFit(intent, restaurant) {
     }
     if (intent.groupProfile.groupType === "family") {
         reasons.push(youngestChild !== undefined ? `easy to handle with a ${youngestChild}-year-old child` : "family-friendly seating and pacing");
+        if (intent.request.mobilityNeeds.includes("stroller-friendly")) {
+            reasons.push(restaurantHasTag(restaurant, "stroller-friendly")
+                ? "stroller access is supported"
+                : "stroller access is not fully confirmed");
+        }
     }
     if (intent.groupProfile.groupType === "couple") {
         reasons.push(restaurant.ambienceTags.includes("romantic") ? "fits a romantic date-night meal" : "fits a date-night meal");

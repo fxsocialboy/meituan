@@ -418,3 +418,55 @@ export const mockExecutionConfigs = {
     "order_addon:balloons": { success: true, prefix: "balloons", outcomeCode: "confirmed", retryable: false, blocksReadyToGo: false, degradesPlan: false },
     "order_addon:gift": { success: true, prefix: "gift", outcomeCode: "confirmed", retryable: false, blocksReadyToGo: false, degradesPlan: false },
 };
+function withAddOnProvider(value, sourceId, sourceType) {
+    return {
+        ...value,
+        providerMetadata: {
+            provider: "mock",
+            sourceId,
+            sourceType,
+        },
+    };
+}
+export const mockAddOnMerchants = [
+    withAddOnProvider({
+        addon: "flowers",
+        merchantId: "mock-florist-haidian-1",
+        name: "Bloom Corner Florist",
+        distanceKm: 0,
+        address: "Mock 18 Garden Plaza, Haidian",
+        city: "Beijing",
+        district: "Haidian",
+        country: "China",
+    }, "mock-florist-haidian-1", "florist"),
+    withAddOnProvider({
+        addon: "cake",
+        merchantId: "mock-cake-haidian-1",
+        name: "Sweet Day Cake Studio",
+        distanceKm: 0,
+        address: "Mock 6 Olive Terrace, Haidian",
+        city: "Beijing",
+        district: "Haidian",
+        country: "China",
+    }, "mock-cake-haidian-1", "cake_shop"),
+    withAddOnProvider({
+        addon: "flowers",
+        merchantId: "mock-florist-chaoyang-1",
+        name: "West Lane Flowers",
+        distanceKm: 0,
+        address: "Mock Lane 8, Chaoyang",
+        city: "Beijing",
+        district: "Chaoyang",
+        country: "China",
+    }, "mock-florist-chaoyang-1", "florist"),
+    withAddOnProvider({
+        addon: "cake",
+        merchantId: "mock-cake-chaoyang-1",
+        name: "Velvet Slice Patisserie",
+        distanceKm: 0,
+        address: "Mock Art Lane, Chaoyang",
+        city: "Beijing",
+        district: "Chaoyang",
+        country: "China",
+    }, "mock-cake-chaoyang-1", "cake_shop"),
+];

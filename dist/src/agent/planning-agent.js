@@ -153,6 +153,12 @@ async function getRestaurantById(restaurantId) {
     }
     return restaurant;
 }
+async function tryGetActivityById(activityId) {
+    return getOutingProvider().getActivity(activityId).catch(() => undefined);
+}
+async function tryGetRestaurantById(restaurantId) {
+    return getOutingProvider().getRestaurant(restaurantId).catch(() => undefined);
+}
 function asObject(input) {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
         return {};
@@ -272,9 +278,13 @@ export async function runPlanningAgent(intent, preferenceSummary) {
                 plans: await Promise.all(result.plans.map(async (plan) => {
                     const activityId = plan.steps.find((step) => step.stepType === "activity")?.targetId;
                     const restaurantId = plan.steps.find((step) => step.stepType === "meal")?.targetId;
-                    const shareMessage = plan.shareMessage || !activityId || !restaurantId
+                    const [activity, restaurant] = await Promise.all([
+                        activityId ? tryGetActivityById(activityId) : Promise.resolve(undefined),
+                        restaurantId ? tryGetRestaurantById(restaurantId) : Promise.resolve(undefined),
+                    ]);
+                    const shareMessage = plan.shareMessage || !activity || !restaurant
                         ? plan.shareMessage
-                        : buildShareMessage(intent, (await getActivityById(activityId)).name, (await getRestaurantById(restaurantId)).name);
+                        : buildShareMessage(intent, activity.name, restaurant.name);
                     return {
                         ...plan,
                         shareMessage,

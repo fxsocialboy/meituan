@@ -211,7 +211,7 @@ export async function confirmPlan(planId, selectedAddOns = []) {
     const addonActions = executionState.readyToGo ? await Promise.all(addOns.map((addon) => orderAddon(planId, addon))) : [];
     actions.push(...addonActions.map((action, index) => ({
         ...action,
-        message: buildActionMessage("order_addon", action.status === "succeeded", addOns[index] ?? "addon"),
+        message: action.message || buildActionMessage("order_addon", action.status === "succeeded", addOns[index] ?? "addon"),
     })));
     actions.push(await runProviderAction("send_share", planId, stored.plan.planId, stored.plan.title, "Plan share handoff failed."));
     const finalState = summarizeExecution(actions, stored.plan);

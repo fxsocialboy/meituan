@@ -115,4 +115,121 @@ describe("analyzePlanningInput", () => {
             expect(result.missingFields).not.toContain("location");
         }
     });
+    it("returns ready when parseIntent normalizes vague time text into a complete intent", async () => {
+        mockedParseIntent.mockReset();
+        mockedParseIntent.mockResolvedValueOnce(parsedIntentSchema.parse({
+            ...makeIntent(),
+            request: {
+                ...makeIntent().request,
+                rawText: "今天下午想和老婆孩子在上海交通大学闵行校区附近玩4小时，孩子5岁，先玩再吃，吃得清淡一点",
+                locationText: "上海交通大学闵行校区附近",
+                preferredStartTime: "14:00",
+                durationHours: 4,
+            },
+            groupProfile: {
+                ...makeIntent().groupProfile,
+                childAges: [5],
+            },
+        }));
+        const result = await analyzePlanningInput("今天下午想和老婆孩子在上海交通大学闵行校区附近玩4小时，孩子5岁，先玩再吃，吃得清淡一点");
+        expect(result.status).toBe("ready");
+        if (result.status === "ready") {
+            expect(result.intent.request.preferredStartTime).toBe("14:00");
+            expect(result.intent.request.durationHours).toBe(4);
+        }
+    });
+    it("does not ask for duration again when a parsed intent already resolved a chinese time range", async () => {
+        mockedParseIntent.mockReset();
+        mockedParseIntent.mockResolvedValueOnce(parsedIntentSchema.parse({
+            ...makeIntent(),
+            request: {
+                ...makeIntent().request,
+                rawText: "今晚七点到九点，和女朋友在上海交通大学闵行校区附近散步，吃得爽一点，别太贵",
+                scenarioHint: "couple",
+                locationText: "上海交通大学闵行校区附近",
+                preferredStartTime: "19:00",
+                durationHours: 2,
+            },
+            outingMode: "couple",
+            groupProfile: {
+                groupType: "couple",
+                adults: 2,
+                children: 0,
+                childAges: [],
+                dietaryNotes: [],
+                socialNotes: [],
+            },
+            needsReview: false,
+        }));
+        const result = await analyzePlanningInput("今晚七点到九点，和女朋友在上海交通大学闵行校区附近散步，吃得爽一点，别太贵");
+        expect(result.status).toBe("ready");
+    });
+    it("downgrades a supposedly ready intent when location is still missing", async () => {
+        mockedParseIntent.mockReset();
+        mockedParseIntent.mockResolvedValueOnce(parsedIntentSchema.parse({
+            ...makeIntent(),
+            request: {
+                ...makeIntent().request,
+                rawText: "今天和朋友下午两点开始玩到晚上七点，预算偏低",
+                locationText: undefined,
+                location: undefined,
+            },
+            outingMode: "friends",
+            groupProfile: {
+                groupType: "friends",
+                adults: 2,
+                children: 0,
+                childAges: [],
+                dietaryNotes: [],
+                socialNotes: [],
+            },
+            needsReview: false,
+            clarification: undefined,
+        }));
+        const result = await analyzePlanningInput("今天和朋友下午两点开始玩到晚上七点，预算偏低");
+        expect(result.status).toBe("needs_clarification");
+        if (result.status === "needs_clarification") {
+            expect(result.missingFields).toContain("location");
+        }
+    });
+    it("uses a single-field location clarification when only location is missing after parse failure", async () => {
+        mockedParseIntent.mockReset();
+        mockedParseIntent.mockRejectedValueOnce(new Error("Could not parse request"));
+        const result = await analyzePlanningInput("今天下午和两个朋友出去玩，下午两点开始，玩4小时，想吃烧烤");
+        expect(result.status).toBe("needs_clarification");
+        if (result.status === "needs_clarification") {
+            expect(result.missingFields).toEqual(["location"]);
+            expect(result.question).toContain("比如");
+        }
+    });
+    it("uses a single-field outing-mode clarification with examples", async () => {
+        mockedParseIntent.mockReset();
+        mockedParseIntent.mockResolvedValueOnce(parsedIntentSchema.parse({
+            ...makeIntent(),
+            request: {
+                ...makeIntent().request,
+                rawText: "今天下午两点到六点，在上海南京东路附近，2个人，想吃烧烤",
+                locationText: "上海南京东路",
+                preferredStartTime: "14:00",
+                durationHours: 4,
+            },
+            outingMode: "friends",
+            groupProfile: {
+                groupType: "mixed_group",
+                adults: 2,
+                children: 0,
+                childAges: [],
+                dietaryNotes: [],
+                socialNotes: [],
+            },
+            needsReview: false,
+            clarification: undefined,
+        }));
+        const result = await analyzePlanningInput("今天下午两点到六点，在上海南京东路附近，2个人，想吃烧烤");
+        expect(result.status).toBe("needs_clarification");
+        if (result.status === "needs_clarification") {
+            expect(result.missingFields).toContain("outing_mode");
+            expect(result.question).toContain("朋友");
+        }
+    });
 });

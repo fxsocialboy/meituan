@@ -1,4 +1,4 @@
-import { getTodayAgenda } from "../agent/agenda-service.js";
+﻿import { getTodayAgenda } from "../agent/agenda-service.js";
 import { routeConversationIntent } from "../agent/conversation-intent-router.js";
 import { confirmPlan } from "../agent/executor.js";
 import {
@@ -86,11 +86,11 @@ function parseAddOns(input: string): Array<"cake" | "flowers" | "balloons" | "gi
   const lower = input.toLowerCase();
   const addOns: Array<"cake" | "flowers" | "balloons" | "gift"> = [];
 
-  if (/(cake|蛋糕)/u.test(lower)) {
+  if (/(cake|蛋糕|买个蛋糕|带蛋糕)/u.test(lower)) {
     addOns.push("cake");
   }
 
-  if (/(flowers|flower|鲜花)/u.test(lower)) {
+  if (/(flowers|flower|鲜花|花束|一束花|带花|带鲜花|买花)/u.test(lower)) {
     addOns.push("flowers");
   }
 
@@ -622,11 +622,11 @@ function parseChatAddOns(input: string): Array<"cake" | "flowers" | "balloons" |
   const lower = input.toLowerCase();
   const addOns: Array<"cake" | "flowers" | "balloons" | "gift"> = [];
 
-  if (/(cake|蛋糕)/u.test(lower)) {
+  if (/(cake|蛋糕|买个蛋糕|带蛋糕)/u.test(lower)) {
     addOns.push("cake");
   }
 
-  if (/(flowers|flower|鲜花)/u.test(lower)) {
+  if (/(flowers|flower|鲜花|花束|一束花|带花|带鲜花|买花)/u.test(lower)) {
     addOns.push("flowers");
   }
 

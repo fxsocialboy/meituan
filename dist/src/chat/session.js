@@ -71,7 +71,13 @@ export function setPresentedPlansWithContext(session, requestId, planIds, intent
     return session;
 }
 export function markEditingPlan(session) {
+    session.lastPresentedPlanIds = session.lastPresentedPlanIds;
     session.mode = "editing_plan";
+    return session;
+}
+export function setLatestPlanningContext(session, planningInput, intent) {
+    session.latestPlanningInput = planningInput;
+    session.latestIntent = intent ?? session.latestIntent;
     return session;
 }
 export function setActivePlan(session, planId) {

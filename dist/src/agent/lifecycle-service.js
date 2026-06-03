@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { appendTripEvent, getLifecycleAggregateByPlanId, getLifecycleAggregateByRequestId, saveFeedback, savePreferenceSnapshot, updateLifecycleByPlanId, updateLifecycleByRequestId, } from "./plan-store.js";
+import { appendTripEvent, getLifecycleAggregateByPlanId, getLifecycleAggregateByRequestId, saveFeedback, savePreferenceSnapshot, setCurrentConversation, updateLifecycleByPlanId, updateLifecycleByRequestId, } from "./plan-store.js";
 import { buildPreferenceSummary } from "./preference-engine.js";
 import { logEvent } from "./logger.js";
 function touchState(current, lifecycleState, lastError) {
@@ -40,6 +40,7 @@ export function selectPlan(planId) {
         ...touchState(current, "selected"),
         selectedPlanId: planId,
     }));
+    setCurrentConversation({ requestId: aggregate.requestId, planId });
     logLifecycleTransition("lifecycle-service", aggregate, { cause: "selectPlan" });
     return aggregate;
 }
@@ -50,6 +51,7 @@ export function markPlanConfirmed(planId) {
         confirmedPlanId: planId,
         confirmedAt: current.confirmedAt ?? new Date().toISOString(),
     }));
+    setCurrentConversation({ requestId: aggregate.requestId, planId });
     logLifecycleTransition("lifecycle-service", aggregate, { cause: "markPlanConfirmed" });
     return aggregate;
 }
@@ -60,6 +62,7 @@ export function markBookingInProgress(planId) {
         confirmedPlanId: current.confirmedPlanId ?? planId,
         confirmedAt: current.confirmedAt ?? new Date().toISOString(),
     }));
+    setCurrentConversation({ requestId: aggregate.requestId, planId });
     logLifecycleTransition("lifecycle-service", aggregate, { cause: "markBookingInProgress" });
     return aggregate;
 }
@@ -73,6 +76,7 @@ export function finalizeExecution(planId, summary) {
         fallbackReason: summary.readyToGo ? current.fallbackReason : summary.blockingIssues[0] ?? current.fallbackReason,
         securedReservationRefs: summary.actions.flatMap((action) => (action.referenceId ? [action.referenceId] : [])),
     }));
+    setCurrentConversation({ requestId: aggregate.requestId, planId });
     logLifecycleTransition("lifecycle-service", aggregate, {
         cause: "finalizeExecution",
         executionStatus: summary.executionStatus,

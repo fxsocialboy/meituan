@@ -127,4 +127,36 @@ describe("lifecycle flywheel", () => {
         expect(afterFeedback.preferenceSnapshot?.preferredAddOns).toContain("gift");
         expect(afterFeedback.preferenceSnapshot?.positiveSignals).toContain("prefer_quiet_dinner");
     });
+    it("does not cross-wire state when two requests generate the same activity and restaurant combination", async () => {
+        const intentA = parsedIntentSchema.parse({
+            ...coupleIntent,
+            request: {
+                ...coupleIntent.request,
+                requestId: "req-cross-a",
+            },
+        });
+        const intentB = parsedIntentSchema.parse({
+            ...coupleIntent,
+            request: {
+                ...coupleIntent.request,
+                requestId: "req-cross-b",
+            },
+        });
+        mockCouplePlan();
+        const [planA] = await generatePlans(intentA);
+        mockCouplePlan();
+        const [planB] = await generatePlans(intentB);
+        expect(planA.planId).not.toBe(planB.planId);
+        selectPlan(planB.planId);
+        const aggregateAAfterSelect = getLifecycleStatusByRequestId(intentA.request.requestId);
+        const aggregateBAfterSelect = getLifecycleStatusByRequestId(intentB.request.requestId);
+        expect(aggregateAAfterSelect.selectedPlanId).toBeUndefined();
+        expect(aggregateBAfterSelect.selectedPlanId).toBe(planB.planId);
+        await confirmPlan(planB.planId);
+        const aggregateAAfterConfirm = getLifecycleStatusByRequestId(intentA.request.requestId);
+        const aggregateBAfterConfirm = getLifecycleStatusByRequestId(intentB.request.requestId);
+        expect(aggregateAAfterConfirm.confirmedPlanId).toBeUndefined();
+        expect(aggregateBAfterConfirm.confirmedPlanId).toBe(planB.planId);
+        expect(["ready_to_go", "attention_needed", "failed"]).toContain(aggregateBAfterConfirm.lifecycleState);
+    });
 });

@@ -46,7 +46,13 @@ const mockedAnalyzePlanningInput = vi.mocked(analyzePlanningInput);
 const mockedConfirmPlan = vi.mocked(confirmPlan);
 const mockedGeneratePlans = vi.mocked(generatePlans);
 
-function makeIntent(overrides?: Partial<ReturnType<typeof parsedIntentSchema.parse>>) {
+type ParsedIntentFixture = ReturnType<typeof parsedIntentSchema.parse>;
+type ParsedIntentOverrides = Partial<Omit<ParsedIntentFixture, "request" | "groupProfile">> & {
+  request?: Partial<ParsedIntentFixture["request"]>;
+  groupProfile?: Partial<ParsedIntentFixture["groupProfile"]>;
+};
+
+function makeIntent(overrides?: ParsedIntentOverrides) {
   const base = {
     request: {
       requestId: "req-base",
