@@ -8,6 +8,7 @@ import type {
 } from "@anthropic-ai/sdk/resources/messages/messages";
 
 import { getLlmConfig, type LlmProvider } from "../config/env.js";
+import { normalizeLlmError } from "./llm-error.js";
 import { logEvent } from "./logger.js";
 
 export type LlmTextBlock = {
@@ -347,6 +348,66 @@ async function callOpenAiLlm(params: {
   };
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function executeWithLlmRetry(params: {
+  traceId: string;
+  provider: LlmProvider;
+  model: string;
+  execute: () => Promise<LlmResponse>;
+}): Promise<LlmResponse> {
+  const maxAttempts = 3;
+  const retryWaitsMs = [300, 800];
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await params.execute();
+    } catch (error) {
+      const normalized = normalizeLlmError(error);
+
+      logEvent({
+        component: "llm-client",
+        eventType: "llm.error",
+        traceId: params.traceId,
+        payload: {
+          provider: params.provider,
+          model: params.model,
+          attempt,
+          maxAttempts,
+          category: normalized.category,
+          retryable: normalized.retryable,
+          message: normalized.debugMessage,
+        },
+      });
+
+      if (!normalized.retryable || attempt >= maxAttempts) {
+        throw new Error(`${normalized.displayMessage} (${normalized.category})`);
+      }
+
+      const waitMs = retryWaitsMs[attempt - 1] ?? retryWaitsMs[retryWaitsMs.length - 1] ?? 300;
+      logEvent({
+        component: "llm-client",
+        eventType: "llm.retry",
+        traceId: params.traceId,
+        payload: {
+          provider: params.provider,
+          model: params.model,
+          attempt,
+          nextAttempt: attempt + 1,
+          maxAttempts,
+          waitMs,
+          category: normalized.category,
+        },
+      });
+      await sleep(waitMs);
+    }
+  }
+
+  throw new Error("LLM upstream temporarily unavailable (unknown)");
+}
+
 export async function callLlm(params: {
   system: string;
   messages: LlmMessage[];
@@ -372,10 +433,20 @@ export async function callLlm(params: {
   });
 
   if (config.provider === "anthropic") {
-    return callAnthropicLlm({ ...params, traceId });
+    return executeWithLlmRetry({
+      traceId,
+      provider: config.provider,
+      model: config.model,
+      execute: () => callAnthropicLlm({ ...params, traceId }),
+    });
   }
 
-  return callOpenAiLlm({ ...params, traceId });
+  return executeWithLlmRetry({
+    traceId,
+    provider: config.provider,
+    model: config.model,
+    execute: () => callOpenAiLlm({ ...params, traceId }),
+  });
 }
 
 export function getConfiguredLlmProvider(): LlmProvider {

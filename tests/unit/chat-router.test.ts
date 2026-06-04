@@ -489,6 +489,24 @@ describe("chat router", () => {
     expect(mockedRunPlanningCycle).not.toHaveBeenCalled();
   });
 
+  it("shows a normalized upstream error message instead of raw fetch failed when planning hits llm outage", async () => {
+    mockedAnalyzePlanningInput.mockReset();
+    mockedRunPlanningCycle.mockReset();
+
+    mockedAnalyzePlanningInput.mockResolvedValueOnce({
+      status: "ready",
+      intent: makeReadyIntent(),
+    });
+    mockedRunPlanningCycle.mockRejectedValueOnce(new Error("LLM upstream temporarily unavailable (transient_network)"));
+
+    const session = createChatSessionState();
+    const reply = await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
+
+    expect(reply.text).toContain("我已经接收到你的要求，但这轮方案生成没有稳定完成。");
+    expect(reply.text).toContain("LLM upstream temporarily unavailable");
+    expect(reply.text).not.toContain("fetch failed");
+  });
+
   it("replans within the same conversation when the user revises the current plan", async () => {
     mockedAnalyzePlanningInput.mockReset();
     mockedRunPlanningCycle.mockReset();

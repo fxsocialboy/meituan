@@ -1,3 +1,4 @@
+import { inferActivityDurationMinutes } from "../agent/activity-duration.js";
 import { inferRestaurantMealCategories, isQuickSipVenue } from "../agent/meal-preference.js";
 import { getVenueProviderConfig } from "../config/env.js";
 import { fetchJson } from "../lib/http.js";
@@ -232,7 +233,13 @@ export class GlobalFallbackOutingProvider {
                 name,
                 type: guessActivityType(tags),
                 suitableFor: buildActivityTags(tags),
-                durationMinutes: tags.leisure === "park" ? 75 : 90,
+                durationMinutes: inferActivityDurationMinutes({
+                    name,
+                    type: guessActivityType(tags),
+                    tags: buildActivityTags(tags),
+                    ambienceTags: [tags.tourism, tags.leisure, tags.amenity].filter(Boolean),
+                    sourceText: `${tags.tourism ?? ""} ${tags.leisure ?? ""} ${tags.amenity ?? ""} ${tags.name ?? ""}`,
+                }),
                 distanceKm: roundDistanceKm(haversineDistanceKm(query.anchor.coordinates, point)),
                 coordinates: point,
                 address: tags["addr:street"] ?? query.anchor.displayName,

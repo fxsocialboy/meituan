@@ -1,327 +1,212 @@
-# Iterationver64 计划 Agent 方案结构过简问题分析文档
-更新时间：`2026-06-04`
+# Iterationver64 计划Agent方案结构过简问题分析文档
 
----
+更新时间：`2026-06-04`
 
 ## 1. 文档目的
 
-本文档用于分析当前计划 Agent 在方案设计层面的结构性问题，重点回答两个问题：
+这份文档只回答三个问题：
 
-1. 为什么像 `KTV`、`电影` 这类活动会出现明显不合理的时长建模
-2. 为什么当前系统普遍只生成“一个活动 + 一次吃饭”的方案，导致通用性不足
+1. 当前计划智能体实际上是怎么规划活动的。
+2. 为什么很多活动都会被设定成 `75-90` 分钟。
+3. 为什么当前方案很容易公式化成“一个活动 + 一次吃饭”。
 
-结论先说：
+本文档不提出完整优化方案，先把当前实现和当前不足讲清楚，方便后续再决定是否进入新的优化阶段。
 
-> 是的，当前计划 Agent 的计划方案设计偏简单，已经开始成为后续多智能体协同优化的上限约束，而不只是单点 bug。
+## 2. 结论先说
 
-这不是 Judge 接入后才产生的问题，而是阶段四接入 Judge 之后，这个问题被更稳定地暴露出来了。
+当前计划智能体本质上不是一个开放式、多段式行程编排器，而是一个结构非常固定的组合器：
 
----
+1. 先找一个活动候选。
+2. 再找一个餐厅候选。
+3. 把两者拼成一条主链路。
+4. 如果还有剩余时间，最多再补一个附加项。
 
-## 2. 当前现象
+所以你现在观察到的两个现象，本质上都不是偶发 bug，而是当前设计直接导致的结果：
 
-从最近真实测试和代码实现看，当前系统存在以下典型现象：
+1. 活动时长高度依赖 provider 侧预设的 `durationMinutes`。
+2. provider 对活动时长的建模很粗，很多活动直接被压成 `75` 或 `90` 分钟。
+3. planner 在结构上强约束每条方案必须包含一个 `activity` 和一个 `meal`。
+4. 剩余时间不会优先用来延长主活动，也不会自然扩成第二个主活动，而是最多补一个 `add_on`。
 
-1. `KTV` 常被规划成 `75 分钟`
-2. `电影` 也常被规划成 `75 分钟`
-3. 用户给出 `6 小时` 窗口时，主行程往往只覆盖 `3~4 小时`
-4. 方案主体通常固定为：
-   - 一个活动
-   - 一次转场
-   - 一次用餐
-   - 最多一个泛化的附加项
-5. 所谓附加项更多是在“补时长”，而不是基于用户真实目标设计的核心环节
+因此，当前计划Agent确实存在明显的结构性不足。
 
-因此 Judge 会持续打出类似问题：
+## 3. 当前计划智能体是怎么规划活动的
 
-1. `duration fit is short`
-2. `plan integrity` 不够强
-3. `share message` 与真实步骤时间不一致
-4. `fallback coverage` 弱
+### 3.1 主流程
 
----
+从 [planner.ts](G:\mtluo\MTHackson\runonwindows\src\agent\planner.ts) 和 [planning-agent.ts](G:\mtluo\MTHackson\runonwindows\src\agent\planning-agent.ts) 可以看出，当前主流程大致如下：
 
-## 3. 直接原因
+1. `generatePlans(...)` 先整理意图、人数、时间窗、地点、预算和历史偏好。
+2. 调用 `searchActivities(intent)` 搜活动候选。
+3. 调用 `searchRestaurants(intent)` 搜餐饮候选。
+4. 调用 `runPlanningAgent(...)`，让 LLM 在候选中产出最多 `2` 条草案。
+5. 调用 `validateDraftPlanCandidates(...)` 校验草案中引用的候选项是否真实存在。
+6. 调用 `evaluateDraftPlan(...)` 计算时长、转场、风险、执行动作和展示文案。
+7. 最后按得分排序，输出 `primary` 和 `fallback` 两条方案。
 
-## 3.1 活动时长建模过于统一
+这里最关键的不是“搜索”本身，而是第 4 到第 6 步对方案结构的硬限制。
 
-当前 Planner 明显依赖候选活动上的统一 `durationMinutes`，而这些候选活动多数被建模为统一的短时长块。
+### 3.2 LLM 草案阶段就被限制成“一个活动 + 一个吃饭”
 
-从代码上看：
+在 [planning-agent.ts](G:\mtluo\MTHackson\runonwindows\src\agent\planning-agent.ts) 里，system prompt 直接要求：
 
-1. [planner.ts](G:\mtluo\MTHackson\runonwindows\src\agent\planner.ts#L189)
-   直接使用 `activity.durationMinutes` 作为活动结束时间
-2. [planner.ts](G:\mtluo\MTHackson\runonwindows\src\agent\planner.ts#L234)
-   最终步骤也直接落成 `durationMinutes: activity.durationMinutes`
+`Each final plan must include one activity step and one meal step.`
 
-这意味着：
+这意味着模型从一开始就不是在做开放式行程编排，而是在做一个固定结构的方案填充。
 
-1. Planner 不区分 `KTV`、`电影`、`博物馆`、`散步`、`商场闲逛` 的天然时长差异
-2. 只要 provider 给出的活动默认时长接近，Planner 就会机械复用
-3. Judge 看到的不是“用户想唱歌一下午”，而是“一个 75 分钟活动块”
+同时，在 [planning-agent.ts](G:\mtluo\MTHackson\runonwindows\src\domain\planning-agent.ts) 中，草案步骤类型只定义了三类：
 
-这在结构上必然导致：
+1. `activity`
+2. `meal`
+3. `add_on`
 
-1. `KTV` 被规划得过短
-2. `电影` 不符合真实观影时长
-3. 长窗口需求被系统性低估
+也就是说，当前草案模型里根本没有被自然建模成以下这些结构：
 
----
+1. `activity -> break -> meal -> second_activity`
+2. `long_activity -> meal`
+3. `movie -> coffee -> dinner`
+4. `ktv -> dinner -> walk`
+5. `shopping -> dessert -> movie -> supper`
 
-## 3.2 方案骨架被硬编码为“一活动 + 一用餐”
-
-当前 Planner 主体不是“开放式行程编排器”，而是“单活动单用餐组合器”。
-
-从代码约束看：
-
-1. [planning-agent.ts](G:\mtluo\MTHackson\runonwindows\src\agent\planning-agent.ts#L34)
-   Prompt 明确要求：`Each final plan must include one activity step and one meal step.`
-2. [planner.ts](G:\mtluo\MTHackson\runonwindows\src\agent\planner.ts#L144)
-   `ensurePlanRequirements(...)` 强制要求至少一个 `activity` 和一个 `meal`
-3. [planner.ts](G:\mtluo\MTHackson\runonwindows\src\agent\planner.ts#L213)
-   `normalizeSteps(...)` 只显式抽取：
-   - `activity`
-   - `meal`
-   - 可选 `add_on`
-4. [domain/planning-agent.ts](G:\mtluo\MTHackson\runonwindows\src\domain\planning-agent.ts#L14)
-   草案步骤类型只有：
-   - `activity`
-   - `meal`
-   - `add_on`
-
-这说明当前计划模型的真实世界假设非常强：
-
-1. 一次出游的核心活动只能有一个
-2. 一顿饭只能有一个主用餐步骤
-3. 额外内容只能是附属的 `add_on`
-
-它不天然支持：
-
-1. `KTV -> 晚饭 -> 夜间散步`
-2. `电影 -> 咖啡 -> 晚饭`
-3. `下午展览 -> 休息/甜品 -> 晚饭 -> 二段活动`
-4. `长时段主活动 + 中段补给 + 二段活动`
-
-所以你感觉它“不像一个通用 planner”，这个判断是对的。
-
----
-
-## 3.3 长时段补齐方式不合理
-
-当前系统并不是先按用户时长建模活动结构，再分配时间，而是先生成一个核心活动和一顿饭，再看是否需要塞入附加项。
-
-从代码看：
-
-1. [planner.ts](G:\mtluo\MTHackson\runonwindows\src\agent\planner.ts#L194)
-   先算目标结束时间 `targetEnd`
-2. [planner.ts](G:\mtluo\MTHackson\runonwindows\src\agent\planner.ts#L195)
-   再从饭后推一个 `extraStart`
-3. [planner.ts](G:\mtluo\MTHackson\runonwindows\src\agent\planner.ts#L205)
-   只有剩余时间足够，才创建一个可选 `add_on`
-
-也就是说，当前逻辑是：
-
-1. 主干先固定
-2. 不够长再“补一个额外活动”
-
-这种补法的问题是：
-
-1. 它不是围绕用户目标设计的完整节奏
-2. 它会把时长问题转化为“饭后随便补点内容”
-3. 对 `6 小时` 这种请求会显得尤其机械
-
-对 `KTV` 这种天然可以占据较长时间的活动，这种补法尤其不合理，因为正确做法往往应该是：
-
-1. 先把主活动本身拉长
-2. 再根据用户状态决定是否需要第二段内容
-
-而不是默认：
-
-1. `KTV 75 分钟`
-2. `吃饭 90 分钟`
-3. 剩下时间再随便塞个附加项
-
----
-
-## 3.4 Provider 与 Planner 之间缺少“活动时长语义层”
-
-当前活动提供方返回的是一个已经定值化的 `durationMinutes`，但没有向 Planner 暴露更高层语义，例如：
-
-1. 该活动是“短停留型”还是“长停留型”
-2. 最短/推荐/最长时长分别是多少
-3. 该活动是否适合作为主活动占用半天
-4. 该活动是否支持用户自由拉长时长
-
-于是 Planner 只能把 `durationMinutes` 当作强默认值，而不是一个可调整区间。
-
-这也是为什么：
-
-1. `电影` 没有按片长建模
-2. `KTV` 没有按包厢时段建模
-3. `博物馆`、`商场`、`城市漫步` 也没有“可伸缩时长”表达
-
----
-
-## 4. 为什么阶段四后这个问题更明显
-
-阶段四接入的是：
-
-1. Planner
-2. PreJudge
-3. Judge
-4. Replan
-
-Judge 的作用不是制造问题，而是稳定暴露问题。
-
-在单 Planner 模式下：
-
-1. 只要能凑出一个“像样”的活动加吃饭组合，就可能直接展示给用户
-
-在现有多智能体模式下：
-
-1. Judge 会对时长、完整性、一致性、鲁棒性做显式打分
-2. 原本被掩盖的结构问题会被重复指出
-3. 于是系统更容易进入：
-   - 首轮规划
-   - 评审打回
-   - 再规划
-   - 仍不完全满足
-
-所以阶段四后“变慢”的本质之一，就是：
-
-> 评审层把计划结构过简的问题稳定放大了。
-
----
-
-## 5. 这是不是“过于简单且不合理”
-
-结论是：**是的，但要分层理解。**
-
-### 5.1 作为早期 MVP，它是合理的
-
-在早期版本里，固定成：
-
-1. 一个活动
-2. 一顿饭
-3. 一个可选附加项
-
-有几个明显优点：
-
-1. 容易跑通链路
-2. 容易做确认与执行
-3. 方便 mock 预订
-4. 适合短时轻出游 demo
-
-所以它在 MVP 阶段是合理的。
-
-### 5.2 作为后续通用规划底座，它已经不合理
-
-因为你的产品目标已经不是“只做一个简单 demo”，而是：
-
-1. 支持更多活动类型
-2. 支持更长时段
-3. 支持 Planner-Judge-Replan 闭环
-4. 支持更真实的本地出游规划
-
-在这个目标下，当前模型的问题已经不是“效果略差”，而是“能力边界太窄”。
-
----
-
-## 6. 当前问题的根本性质
-
-这个问题不是单一 bug，而是三个层次叠加：
-
-### 6.1 领域建模不足
-
-系统没有把活动分成：
-
-1. 固定时段型
-2. 可伸缩时长型
-3. 主活动型
-4. 附属活动型
-
-### 6.2 计划结构抽象不足
-
-系统把“出游计划”抽象成：
+它被建模成的只有：
 
 1. 一个主活动
-2. 一顿饭
-3. 一个附加项
+2. 一个主用餐
+3. 一个可选附加项
 
-而不是“多个阶段的节奏编排”。
+所以“一个活动 + 一次吃饭”的格式，并不是模型偶然生成出来的，而是 prompt 和输出 schema 一开始就把它锁死了。
 
-### 6.3 规划目标函数过简
+### 3.3 代码层又二次固化了这个结构
 
-当前 Planner 更像是在做：
+在 [planner.ts](G:\mtluo\MTHackson\runonwindows\src\agent\planner.ts) 中还有两层非常明确的硬约束。
 
-1. 候选活动 × 候选餐厅 的二元配对
+第一层是 `ensurePlanRequirements(...)`：
 
-而不是做：
+1. 必须存在一个 `activity`
+2. 必须存在一个 `meal`
 
-1. 用户时间预算内的多阶段序列优化
+第二层是 `normalizeSteps(...)`：
 
----
+1. 只抽取 `activityDraft`
+2. 只抽取 `mealDraft`
+3. 最多再抽取一个 `addOnDraft`
 
-## 7. 具体改进方向
+这说明 planner 的真实世界假设非常强：
 
-本文档只做问题分析，不展开完整开发方案，但方向已经很明确：
+1. 一次出游只存在一个核心活动。
+2. 一次出游只存在一个主餐饮节点。
+3. 额外内容只能是附属项，而不是第二主段。
 
-### 方向 1：把活动时长从“定值”改成“区间/模板”
+所以它天然更像“活动 + 吃饭组合器”，而不是“通用行程规划器”。
 
-例如：
+## 4. 为什么所有活动都容易被设成 75-90 分钟
 
-1. `电影`
-   - 典型时长：`120~180 分钟`
-2. `KTV`
-   - 典型时长：`120~240 分钟`
-3. `citywalk`
-   - 典型时长：`60~180 分钟`
-4. `商场闲逛`
-   - 典型时长：`60~150 分钟`
+### 4.1 不是 planner 智能推理出来的，而是 provider 预先给的
 
-Planner 再根据总时长预算去分配。
+在当前实现里，planner 本身并没有对不同活动类型做深入的时长推理。大多数情况下，活动时长来自候选项自己的 `durationMinutes` 字段。
 
-### 方向 2：把计划骨架从“一活动一用餐”升级成“多阶段行程”
+换句话说：
 
-至少应支持：
+1. planner 并不是根据“KTV 通常会唱多久”“电影通常接近两小时”去动态估算。
+2. planner 主要只是消费 provider 返回的数据。
+3. provider 如果给得粗，planner 最终就会粗。
 
-1. `activity -> meal`
-2. `activity -> break -> meal`
-3. `activity -> meal -> activity`
-4. `long_activity -> meal`
-5. `activity -> meal -> optional_social_extension`
+### 4.2 Amap provider 直接把很多活动压成 75 或 90 分钟
 
-### 方向 3：让主活动可拉伸
+在 [amap-provider.ts](G:\mtluo\MTHackson\runonwindows\src\providers\amap-provider.ts) 里，活动时长的处理是明显模板化的。当前规则本质上接近：
 
-对 `KTV`、`电影`、`商场`、`展馆` 这类活动，不应只吃固定 `durationMinutes`，而应允许：
+1. 如果命中 `公园|乐园|游乐` 一类标签，就给 `90` 分钟。
+2. 其他大多数活动，直接给 `75` 分钟。
 
-1. 按活动类型扩展
-2. 按总时长预算补足
-3. 按人群偏好调节
+这就导致：
 
-### 方向 4：让 Judge 的反馈能驱动“结构级重规划”
+1. 电影院、KTV、桌游、展览、商场体验店等不同活动，没有被精细区分。
+2. 很多现实中明显不同的活动，被映射到了同一个时长档位。
+3. 一旦 activity 搜索结果主要来自这个 provider，最终时间轴就会呈现统一的 `75/90` 分钟风格。
 
-当前 Judge 已能指出：
+### 4.3 全局 fallback provider 也采用同样粗粒度的时长模板
 
-1. 时长不够
-2. fallback 太弱
-3. 文案与时间不一致
+在 [global-fallback-provider.ts](G:\mtluo\MTHackson\runonwindows\src\providers\global-fallback-provider.ts) 中，默认活动时长也非常粗：
 
-但如果 Planner 本身只能生成“一活动一餐”，Judge 再聪明也无法真正把结构修好。
+1. 公园类给 `75`
+2. 非公园类给 `90`
 
-所以后续必须让 Judge 的反馈能驱动：
+这说明不仅 Amap 分支是粗建模，就连兜底 provider 也是同一思路。也就是说，当前系统在“活动时长建模”这件事上还没有真正按活动品类做精细化。
 
-1. 延长主活动
-2. 增加中段环节
-3. 增加二段活动
-4. 替换“补时长 add_on”为真正的结构性步骤
+### 4.4 用餐时长其实也是模板化的
 
----
+在 [meal-preference.ts](G:\mtluo\MTHackson\runonwindows\src\agent\meal-preference.ts) 里，用餐时长同样是预设模板，例如：
 
-## 8. 一句话结论
+1. 朋友聚餐火锅、烧烤、自助，可能给 `95`
+2. 一般正餐常见给 `90`
+3. 咖啡甜品常见给 `45`
 
-当前计划 Agent 的问题，不只是某个活动时长写错了，而是：
+只是因为餐饮本来就比活动更适合模板化，用户感知没有活动那么强烈，所以问题没有活动侧那么突出。
 
-> 计划方案的领域建模、步骤结构和时间分配策略都偏向早期 demo 版本，已经不足以支撑更真实、更通用的多阶段本地出游规划。
+## 5. 为什么会公式化成“一个活动 + 吃饭”
 
-Judge 接入后，这个问题不是被制造出来，而是被稳定暴露出来了。
+### 5.1 时间轴构造方式决定了它天然只会产出一主活动一主餐
+
+在 [planner.ts](G:\mtluo\MTHackson\runonwindows\src\agent\planner.ts) 的 `buildPlanTimeline(...)` 中，当前时间轴基本是这样算出来的：
+
+1. `activityEnd = planStart + activity.durationMinutes`
+2. 在活动后加入缓冲和转场
+3. 再安排 meal 的开始时间和结束时间
+4. 如果还有足够剩余时间，再考虑是否塞入一个 `add_on`
+
+这意味着时间轴本身不是一个“可扩展段列表”，而更像一个固定公式：
+
+`planStart -> activity -> transit/buffer -> meal -> optional add_on`
+
+只要这个公式不变，输出自然就会长期稳定在“一次活动 + 一次吃饭”的形态。
+
+### 5.2 剩余时间没有被用来“扩计划”，而是只被用来“补挂件”
+
+当前逻辑里，如果总时长更长，系统不会优先思考：
+
+1. 这次活动是否应该从 75 分钟延长到 150 分钟。
+2. 是否应该在饭前再插入一个轻活动。
+3. 是否应该在饭后再增加一个第二主活动。
+4. 是否应该基于用户的“先 KTV 再吃饭”生成长时段 KTV 主活动。
+
+它更常见的处理方式是：
+
+1. 主活动照旧
+2. 吃饭照旧
+3. 剩余时间足够再补一个 `add_on`
+
+所以方案会显得很“拼装化”，不够像真实人类安排半天或一天活动的方式。
+
+### 5.3 当前评审链路不会自动修正这个结构问题
+
+即使现在已经接入了 Judge / Replan 链路，评审模块当前更多是在检查：
+
+1. 是否可执行
+2. 是否满足顺序约束
+3. 是否存在明显冲突
+4. 是否需要重规划
+
+它不是在重新定义“计划结构空间”。如果上游 planner 的候选空间本来就只有“一个活动 + 一个吃饭 + 一个附加项”，那么 judge 再严格，也只能在这个窄空间里挑错和回退，不能自然长出真正多段式的方案结构。
+
+## 6. 当前计划Agent的核心不足
+
+结合上面的代码结构，当前不足可以归纳为四点：
+
+1. 方案空间过窄，不是真正的多段式 itinerary 规划。
+2. 活动时长建模过粗，严重依赖 provider 里的固定模板值。
+3. 时间分配不理解活动品类差异，KTV、电影、展览、逛街等都容易被同质化。
+4. 长时间窗没有被有效利用，最终仍然容易压缩成一个活动加一顿饭。
+
+## 7. 这份分析对后续优化意味着什么
+
+如果后续要优化计划Agent，真正需要动的不是某一个 prompt 句子，而是下面三层：
+
+1. 候选项时长建模层
+2. 草案结构 schema 层
+3. 时间轴编排与评审约束层
+
+如果只改 prompt、不改 schema 和 timeline 公式，那么“一个活动 + 吃饭”的结果大概率还会持续出现。
+
+## 8. 结语
+
+所以你现在的判断是对的：当前计划Agent不是偶尔把方案做简单了，而是它目前的实现方式本来就偏向简单、固定、模板化。它能跑通主链路，但距离“通用、自然、多段式”的活动规划，还有明显差距。

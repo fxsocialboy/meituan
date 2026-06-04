@@ -1,6 +1,7 @@
 import { buildShareMessage } from "./share-message.js";
 import { logEvent } from "./logger.js";
 import { buildPreferencePromptBlock } from "./preference-engine.js";
+import { applyWeatherActivityBias } from "./activity-weather-ranking.js";
 import { callLlm, } from "./llm-client.js";
 import { planningAgentResultSchema } from "../domain/planning-agent.js";
 import { getOutingProvider } from "../providers/index.js";
@@ -113,14 +114,23 @@ function extractJson(text) {
 function parsePlanningResult(text) {
     return planningAgentResultSchema.parse(extractJson(text));
 }
-function buildPlanningUserPrompt(intent, preferenceSummary) {
+function buildPlanningUserPrompt(intent, preferenceSummary, weatherContext, activityPlanningBias) {
     const preferenceBlock = buildPreferencePromptBlock(preferenceSummary);
+    const weatherBlock = weatherContext
+        ? [
+            "Weather planning context:",
+            JSON.stringify(weatherContext, null, 2),
+            activityPlanningBias ? `Activity planning bias: ${JSON.stringify(activityPlanningBias, null, 2)}` : undefined,
+            "Respect explicit user indoor/outdoor preference first. When the request is flexible, use the weather planning bias to prefer safer activity types.",
+        ].join("\n")
+        : undefined;
     return [
         "Plan a nearby outing that matches the parsed time window and meal/activity structure.",
         "Use tools before choosing venues.",
         "Honor the current request first; use prior preferences only as a tiebreaker when the new request is underspecified.",
         "If the parsed intent includes explicit mealCategories, keep the meal aligned with them.",
         "Avoid light beverage venues as the main meal unless the user explicitly asked for coffee, tea, dessert, or drinks.",
+        weatherBlock,
         preferenceBlock,
         "Parsed intent:",
         JSON.stringify(intent, null, 2),
@@ -201,7 +211,7 @@ function logToolResult(intent, toolUse, result) {
     });
     return result;
 }
-async function handleToolUse(intent, toolUse) {
+async function handleToolUse(intent, toolUse, activityPlanningBias) {
     const input = asObject(toolUse.input);
     logEvent({
         component: "planning-agent",
@@ -216,7 +226,13 @@ async function handleToolUse(intent, toolUse) {
     try {
         switch (toolUse.name) {
             case "search_activities":
-                return logToolResult(intent, toolUse, buildToolResult(toolUse.id, await searchActivities(intent)));
+                return logToolResult(intent, toolUse, buildToolResult(toolUse.id, applyWeatherActivityBias(await searchActivities(intent), activityPlanningBias ?? {
+                    mode: "neutral",
+                    penalizeOutdoor: false,
+                    promoteOutdoor: false,
+                    explicitPreferenceApplied: false,
+                    reason: "no activity planning bias applied",
+                })));
             case "search_restaurants":
                 return logToolResult(intent, toolUse, buildToolResult(toolUse.id, await searchRestaurants(intent)));
             case "check_activity_fit": {
@@ -266,7 +282,10 @@ export async function runPlanningAgent(intent, preferenceSummary, options) {
     const messages = [
         {
             role: "user",
-            content: [buildPlanningUserPrompt(intent, preferenceSummary), replanBlock].filter(Boolean).join("\n\n"),
+            content: [
+                buildPlanningUserPrompt(intent, preferenceSummary, options?.weatherContext, options?.activityPlanningBias),
+                replanBlock,
+            ].filter(Boolean).join("\n\n"),
         },
     ];
     for (let turn = 0; turn < MAX_TURNS; turn += 1) {
@@ -284,7 +303,7 @@ export async function runPlanningAgent(intent, preferenceSummary, options) {
         if (toolUses.length) {
             messages.push({
                 role: "user",
-                content: await Promise.all(toolUses.map((toolUse) => handleToolUse(intent, toolUse))),
+                content: await Promise.all(toolUses.map((toolUse) => handleToolUse(intent, toolUse, options?.activityPlanningBias))),
             });
             continue;
         }

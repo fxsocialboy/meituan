@@ -8,6 +8,8 @@ export type LogEventType =
   | "cli.command"
   | "llm.request"
   | "llm.response"
+  | "llm.error"
+  | "llm.retry"
   | "llm.validation_error"
   | "llm.repair_attempt"
   | "llm.unavailable_fallback"

@@ -7,6 +7,7 @@ import type {
   RestaurantAvailability,
   RestaurantOption,
 } from "../domain/itinerary.js";
+import { inferActivityDurationMinutes } from "../agent/activity-duration.js";
 import { getVenueProviderConfig } from "../config/env.js";
 import { listLifecycleAggregates } from "../agent/plan-store.js";
 import { fetchJson } from "../lib/http.js";
@@ -313,7 +314,13 @@ export class AmapOutingProvider implements OutingProvider {
         name: poi.name,
         type: poi.type ?? "activity",
         suitableFor: buildActivityTags(poi),
-        durationMinutes: /公园|乐园|游乐/u.test(poi.type ?? poi.name) ? 90 : 75,
+        durationMinutes: inferActivityDurationMinutes({
+          name: poi.name,
+          type: poi.type,
+          tags: buildActivityTags(poi),
+          ambienceTags: [poi.type ?? "activity"],
+          sourceText: `${poi.type ?? ""} ${poi.name ?? ""}`,
+        }),
         distanceKm: roundDistanceKm(haversineDistanceKm(query.anchor.coordinates, point)),
         coordinates: point,
         address: poi.address,

@@ -1,10 +1,14 @@
 import { getRelevantHistory } from "./history-query.js";
+import { applyWeatherActivityBias } from "./activity-weather-ranking.js";
 import { getSuggestedMealDurationMinutes, hasExplicitMealPreference, isQuickSipVenue, wantsSubstantiveMeal } from "./meal-preference.js";
 import { savePlans, savePreferenceSnapshot } from "./plan-store.js";
 import { applyPreferenceDefaults, buildPreferenceSummary } from "./preference-engine.js";
 import { buildShareMessage } from "./share-message.js";
+import { resolveActivityPlanningBias } from "./weather-activity-bias.js";
+import { buildWeatherQueryWindow } from "./weather-query-window.js";
 import { runPlanningAgent } from "./planning-agent.js";
 import { type PlannerFeedback } from "../domain/plan-judgement.js";
+import { getWeatherPlanningContext, resolveEffectiveWeatherPreference, type WeatherPlanningContext } from "../tools/get-weather.js";
 import { type ClarificationField, type ParsedIntent } from "../domain/intent.js";
 import {
   planCandidateSchema,
@@ -574,12 +578,17 @@ function buildRationale(
   fallbackLevel: "primary" | "fallback",
   recommendedAddOns: Array<"cake" | "flowers" | "balloons" | "gift">,
   signals: OperationalSignals,
+  weatherContext?: WeatherPlanningContext,
 ): string {
   const segments = [
     `${intent.groupProfile.groupType} outing`,
     `${intent.request.budgetLevel} budget`,
     intent.request.weatherPreference === "flexible" ? "flexible weather plan" : `${intent.request.weatherPreference} preference`,
   ];
+
+  if (weatherContext && intent.request.weatherPreference === "flexible") {
+    segments.push(weatherContext.summary);
+  }
 
   if (signals.transitMinutes <= 15) {
     segments.push("short transfer between play and meal");
@@ -686,6 +695,7 @@ function buildExecutionPolicySummary(
 async function evaluateDraftPlan(
   intent: ParsedIntent,
   plan: { title: string; steps: DraftPlanStep[]; notes: string[]; shareMessage?: string; reservationNeeded?: boolean; suitabilityScore?: number },
+  weatherContext?: WeatherPlanningContext,
 ): Promise<EvaluatedDraftPlan> {
   const steps = await normalizeSteps(intent, plan.steps);
   const signals = await collectOperationalSignals(intent, steps);
@@ -699,7 +709,7 @@ async function evaluateDraftPlan(
     steps,
     score,
     reservationNeeded,
-    rationale: buildRationale(intent, fitSummary, pressureNotes, "primary", recommendedAddOns, signals),
+    rationale: buildRationale(intent, fitSummary, pressureNotes, "primary", recommendedAddOns, signals, weatherContext),
     fitSummary,
     recommendedAddOns,
     executionPreview: buildExecutionPreview(steps, signals, reservationNeeded, recommendedAddOns),
@@ -798,13 +808,30 @@ export async function generatePlans(
 
   const history = getRelevantHistory(intent);
   const preferenceSummary = history.length ? buildPreferenceSummary(history) : undefined;
-  const effectiveIntent = applyPreferenceDefaults(intent, preferenceSummary);
-  const [activityCandidates, restaurantCandidates] = await Promise.all([
+  const baseIntent = applyPreferenceDefaults(intent, preferenceSummary);
+  const weatherContext = await getWeatherPlanningContext(baseIntent, buildWeatherQueryWindow(baseIntent));
+  const effectiveWeatherPreference = resolveEffectiveWeatherPreference(baseIntent.request.weatherPreference, weatherContext);
+  const activityPlanningBias = resolveActivityPlanningBias(baseIntent.request.weatherPreference, weatherContext);
+  const effectiveIntent = effectiveWeatherPreference === baseIntent.request.weatherPreference
+    ? baseIntent
+    : {
+      ...baseIntent,
+      request: {
+        ...baseIntent.request,
+        weatherPreference: effectiveWeatherPreference,
+      },
+    };
+  const [rawActivityCandidates, restaurantCandidates] = await Promise.all([
     searchActivities(effectiveIntent),
     searchRestaurants(effectiveIntent),
   ]);
+  const activityCandidates = applyWeatherActivityBias(rawActivityCandidates, activityPlanningBias);
   const candidateCatalog = buildCandidateCatalog(activityCandidates, restaurantCandidates);
-  const result = await runPlanningAgent(effectiveIntent, preferenceSummary, options);
+  const result = await runPlanningAgent(effectiveIntent, preferenceSummary, {
+    ...options,
+    weatherContext,
+    activityPlanningBias,
+  });
   const validatedPlans = (
     await Promise.all(result.plans.slice(0, 2).map(async (plan) => {
       const validation = await validateDraftPlanCandidates(plan, candidateCatalog);
@@ -818,7 +845,7 @@ export async function generatePlans(
   )
     .filter((plan) => plan.valid)
     .map(({ valid: _valid, ...plan }) => plan);
-  const evaluated = await Promise.all(validatedPlans.map((plan) => evaluateDraftPlan(effectiveIntent, plan)));
+  const evaluated = await Promise.all(validatedPlans.map((plan) => evaluateDraftPlan(effectiveIntent, plan, weatherContext)));
 
   const plans = evaluated
     .sort((left, right) => right.score - left.score)

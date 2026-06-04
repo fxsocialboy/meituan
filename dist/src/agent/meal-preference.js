@@ -99,10 +99,10 @@ export function isQuickSipVenue(restaurant) {
 export function getSuggestedMealDurationMinutes(intent, restaurant) {
     const categories = inferRestaurantMealCategories(restaurant);
     if (categories.includes("bbq") || categories.includes("hotpot") || categories.includes("buffet")) {
-        return intent.groupProfile.groupType === "friends" ? 95 : 90;
+        return 95;
     }
     if (categories.includes("coffee") || categories.includes("tea") || categories.includes("dessert") || categories.includes("drink")) {
-        return 45;
+        return 40;
     }
     if (restaurant.dietaryTags.includes("quick-meal")) {
         return 50;
