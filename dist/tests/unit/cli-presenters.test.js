@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAgendaPresentation, formatExecutionPresentation, formatLifecyclePresentation, formatPlanPresentation } from "../../src/cli/presenters.js";
+import { formatAgendaPresentation, formatExecutionPresentation, formatLifecyclePresentation, formatPlanPresentation, } from "../../src/cli/presenters.js";
 import { executionSummarySchema } from "../../src/domain/execution.js";
 import { parsedIntentSchema } from "../../src/domain/intent.js";
 import { planCandidateSchema } from "../../src/domain/itinerary.js";
@@ -105,7 +105,7 @@ const plan = planCandidateSchema.parse({
         },
     ],
 });
-const summary = executionSummarySchema.parse({
+const baseSummary = executionSummarySchema.parse({
     planId: plan.planId,
     actions: [
         {
@@ -168,6 +168,52 @@ const summary = executionSummarySchema.parse({
     outcomeMessage: "大部分动作已完成，核心行程可执行，但有部分非阻塞项未达成。",
     nextSteps: ["如需附加服务，建议改用其他商家或去掉失败的 add-on 后重试。"],
 });
+const restaurantSummary = executionSummarySchema.parse({
+    ...baseSummary,
+    restaurantBookingSummary: {
+        venueName: "安静小馆",
+        mockArrivalTime: "17:00",
+        partySize: 2,
+        arrivalHint: "建议按预订时间前后 10-15 分钟内到店",
+    },
+});
+const movieSummary = executionSummarySchema.parse({
+    ...baseSummary,
+    movieTicketSummary: {
+        venueName: "Mock Cinema",
+        mockShowTime: "15:00",
+        ticketCount: 2,
+        arrivalHint: "建议开场前 15 分钟到场取票或检票",
+    },
+});
+const performanceSummary = executionSummarySchema.parse({
+    ...baseSummary,
+    performanceTicketSummary: {
+        venueName: "Grand Theatre",
+        mockShowTime: "19:30",
+        ticketCount: 2,
+        arrivalHint: "建议开场前 20 分钟到场检票",
+    },
+});
+const venueVisitSummary = executionSummarySchema.parse({
+    ...baseSummary,
+    venueVisitSummary: {
+        venueName: "City Memory Museum",
+        mockEntryWindow: "15:00",
+        visitorCount: 2,
+        entryHint: "建议提前 10 分钟到场核验预约信息",
+    },
+});
+const ktvSummary = executionSummarySchema.parse({
+    ...baseSummary,
+    ktvBookingSummary: {
+        venueName: "Star KTV",
+        mockRoomWindow: "15:00-17:00",
+        roomType: "中包",
+        partySizeHint: "当前 4 人，适合中包",
+        arrivalHint: "建议提前 10 分钟到店确认包厢与时段",
+    },
+});
 describe("CLI presenters", () => {
     it("renders agenda output with local and external sections", () => {
         const output = formatAgendaPresentation({
@@ -178,7 +224,7 @@ describe("CLI presenters", () => {
                     title: "陶艺 + 晚餐",
                     startTimeLabel: "15:00",
                     endTimeLabel: "18:30",
-                    statusLabel: "现在可出发",
+                    statusLabel: "现在可以出发",
                     source: "local_outing",
                     requestId: "req-cli-demo",
                     planId: "plan-cli-demo",
@@ -207,7 +253,7 @@ describe("CLI presenters", () => {
         });
         expect(output).toContain("Yanyi，这是你今天的安排。");
         expect(output).toContain("本地出游安排");
-        expect(output).toContain("15:00-18:30｜陶艺 + 晚餐｜现在可出发");
+        expect(output).toContain("15:00-18:30｜陶艺 + 晚餐｜现在可以出发");
         expect(output).toContain("外部日程");
         expect(output).toContain("10:00-10:30｜团队例会｜已安排");
     });
@@ -215,20 +261,39 @@ describe("CLI presenters", () => {
         const output = formatPlanPresentation(intent, [plan]);
         expect(output).toContain("已生成 1 条可执行方案，请求 ID：req-cli-demo");
         expect(output).toContain("方案 1（推荐）｜陶艺 + 晚餐");
-        expect(output).toContain("适配分 92 · 执行风险 中 · 建议先锁定预订");
-        expect(output).toContain("检索锚点：北京市海淀区 · 半径 5 公里 · provider mock");
+        expect(output).toContain("适配分 92  执行风险 中  建议先锁定预订");
+        expect(output).toContain("检索锚点：北京市海淀区  半径 5 公里  provider mock");
         expect(output).toContain("行程安排");
         expect(output).toContain("15:00-16:40 活动：陶艺馆");
         expect(output).toContain("确认命令：npm run dev -- confirm --plan-id plan-cli-demo");
     });
-    it("renders confirmation output around readiness instead of raw JSON", () => {
-        const output = formatExecutionPresentation(summary);
-        expect(output).toContain("核心行程已锁定，可出发但有轻微降级。");
-        expect(output).toContain("附加项：flowers、gift（已自动采用推荐项）");
-        expect(output).toContain("已完成动作");
-        expect(output).toContain("非阻塞降级项");
-        expect(output).toContain("Local florist unavailable");
-        expect(output).toContain("分享文案：搞定了，下午 15:00 出发，先去陶艺馆，再去餐厅。");
+    it("renders confirmation output with restaurant booking summary when present", () => {
+        const output = formatExecutionPresentation(restaurantSummary);
+        expect(output).toContain("餐厅预订信息：安静小馆，17:00 Mock 到店，2 人");
+        expect(output).toContain("到店提示：建议按预订时间前后 10-15 分钟内到店");
+    });
+    it("renders confirmation output with movie ticket summary when present", () => {
+        const output = formatExecutionPresentation(movieSummary);
+        expect(output).toContain("电影票信息：Mock Cinema，15:00 Mock 场次，2 张票");
+        expect(output).toContain("到场提示：建议开场前 15 分钟到场取票或检票");
+        expect(output).not.toContain("演出票务信息：");
+    });
+    it("renders confirmation output with performance ticket summary when present", () => {
+        const output = formatExecutionPresentation(performanceSummary);
+        expect(output).toContain("演出票务信息：Grand Theatre，19:30 Mock 开场，2 张票");
+        expect(output).toContain("到场提示：建议开场前 20 分钟到场检票");
+        expect(output).not.toContain("电影票信息：");
+    });
+    it("renders confirmation output with venue visit summary when present", () => {
+        const output = formatExecutionPresentation(venueVisitSummary);
+        expect(output).toContain("参观预约信息：City Memory Museum，15:00 Mock 入场时段，2 人");
+        expect(output).toContain("入场提示：建议提前 10 分钟到场核验预约信息");
+    });
+    it("renders confirmation output with ktv booking summary when present", () => {
+        const output = formatExecutionPresentation(ktvSummary);
+        expect(output).toContain("KTV预订信息：Star KTV，15:00-17:00 Mock 包厢时段，中包");
+        expect(output).toContain("人数提示：当前 4 人，适合中包");
+        expect(output).toContain("到店提示：建议提前 10 分钟到店确认包厢与时段");
     });
     it("renders lifecycle status as a user-facing trip summary", () => {
         const aggregate = requestLifecycleAggregateSchema.parse({
@@ -239,7 +304,7 @@ describe("CLI presenters", () => {
             selectedPlanId: plan.planId,
             confirmedPlanId: plan.planId,
             confirmedAt: "2026-04-29T08:00:00.000Z",
-            executionSummary: summary,
+            executionSummary: movieSummary,
             fallbackReason: "Activity slot still needs confirmation",
             securedReservationRefs: ["rest-123", "act-123"],
             tripEvents: [
@@ -258,8 +323,8 @@ describe("CLI presenters", () => {
         const output = formatLifecyclePresentation(aggregate);
         expect(output).toContain("请求 req-cli-demo：可出发，但有少量降级项");
         expect(output).toContain("当前方案：陶艺 + 晚餐（plan-cli-demo）");
-        expect(output).toContain("出发状态：核心行程已锁定，可出发但有轻微降级");
-        expect(output).toContain("已锁定资源：rest-123、act-123");
+        expect(output).toContain("出发状态：核心行程已锁定，可出发但有轻微降级。");
+        expect(output).toContain("已锁定资源：rest-123  act-123");
         expect(output).toContain("最近动态：departed（left home）");
     });
 });

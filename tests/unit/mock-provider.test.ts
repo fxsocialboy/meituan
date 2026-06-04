@@ -26,7 +26,10 @@ describe("MockOutingProvider", () => {
       keywords: ["约会"],
     });
 
-    expect(activities.map((activity) => activity.activityId)).toEqual(["activity_couple_art_cafe"]);
+    expect(activities.map((activity) => activity.activityId)).toEqual([
+      "activity_couple_art_cafe",
+      "activity_couple_movie_cinema",
+    ]);
     expect(activities[0]?.distanceKm).toBeLessThanOrEqual(5);
   });
 

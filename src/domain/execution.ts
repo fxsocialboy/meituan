@@ -28,6 +28,42 @@ export const executionActionSchema = z.object({
   outcomeCode: executionOutcomeCodeSchema.default("confirmed"),
 });
 
+export const movieTicketSummarySchema = z.object({
+  venueName: z.string(),
+  mockShowTime: z.string(),
+  ticketCount: z.number().int().min(1),
+  arrivalHint: z.string(),
+});
+
+export const performanceTicketSummarySchema = z.object({
+  venueName: z.string(),
+  mockShowTime: z.string(),
+  ticketCount: z.number().int().min(1),
+  arrivalHint: z.string(),
+});
+
+export const venueVisitSummarySchema = z.object({
+  venueName: z.string(),
+  mockEntryWindow: z.string(),
+  visitorCount: z.number().int().min(1),
+  entryHint: z.string(),
+});
+
+export const ktvBookingSummarySchema = z.object({
+  venueName: z.string(),
+  mockRoomWindow: z.string(),
+  roomType: z.string(),
+  partySizeHint: z.string(),
+  arrivalHint: z.string(),
+});
+
+export const restaurantBookingSummarySchema = z.object({
+  venueName: z.string(),
+  mockArrivalTime: z.string(),
+  partySize: z.number().int().min(1),
+  arrivalHint: z.string(),
+});
+
 export const executionSummarySchema = z.object({
   planId: z.string(),
   actions: z.array(executionActionSchema),
@@ -42,7 +78,17 @@ export const executionSummarySchema = z.object({
   receiptSummary: z.array(z.string()).default([]),
   outcomeMessage: z.string().default(""),
   nextSteps: z.array(z.string()).default([]),
+  movieTicketSummary: movieTicketSummarySchema.optional(),
+  performanceTicketSummary: performanceTicketSummarySchema.optional(),
+  venueVisitSummary: venueVisitSummarySchema.optional(),
+  ktvBookingSummary: ktvBookingSummarySchema.optional(),
+  restaurantBookingSummary: restaurantBookingSummarySchema.optional(),
 });
 
 export type ExecutionAction = z.infer<typeof executionActionSchema>;
 export type ExecutionSummary = z.infer<typeof executionSummarySchema>;
+export type MovieTicketSummary = z.infer<typeof movieTicketSummarySchema>;
+export type PerformanceTicketSummary = z.infer<typeof performanceTicketSummarySchema>;
+export type VenueVisitSummary = z.infer<typeof venueVisitSummarySchema>;
+export type KtvBookingSummary = z.infer<typeof ktvBookingSummarySchema>;
+export type RestaurantBookingSummary = z.infer<typeof restaurantBookingSummarySchema>;
