@@ -7,6 +7,7 @@ import { getCurrentConversation, savePlans } from "../../src/agent/plan-store.js
 import { getEventLogPath } from "../../src/agent/logger.js";
 import { parsedIntentSchema } from "../../src/domain/intent.js";
 import { planCandidateSchema } from "../../src/domain/itinerary.js";
+import { persistPlanningReview } from "../helpers/planning-review.js";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "..", "..");
 const tsxCliPath = resolve(repoRoot, "node_modules", "tsx", "dist", "cli.mjs");
@@ -22,6 +23,16 @@ function runCli(args) {
             VITEST_WORKER_ID: process.env.VITEST_WORKER_ID,
         },
     });
+}
+function runCliExpectError(args) {
+    try {
+        runCli(args);
+    }
+    catch (error) {
+        const result = error;
+        return result.stderr ?? "";
+    }
+    throw new Error("Expected CLI command to fail.");
 }
 const intent = parsedIntentSchema.parse({
     request: {
@@ -119,6 +130,11 @@ beforeEach(() => {
 describe("cli cross-process confirm flow", () => {
     it("persists the active plan so a later process can confirm, inspect status, and inspect logs", () => {
         savePlans(intent, [plan]);
+        persistPlanningReview({
+            requestId: intent.request.requestId,
+            approvedPlanId: plan.planId,
+            candidatePlanIds: [plan.planId],
+        });
         expect(getCurrentConversation()).toMatchObject({
             requestId: intent.request.requestId,
         });
@@ -137,11 +153,25 @@ describe("cli cross-process confirm flow", () => {
         expect(statusJson.confirmedPlanId).toBe(plan.planId);
         expect(statusJson.executionSummary?.planId).toBe(plan.planId);
         expect(["ready_to_go", "attention_needed", "failed"]).toContain(statusJson.lifecycleState);
+        expect(statusJson.executionSummary?.actions.find((action) => action.actionType === "reserve_restaurant")?.failureReason)
+            .not.toBe("Reservation configuration or restaurant availability was missing.");
+        expect(statusJson.executionSummary?.actions.find((action) => action.actionType === "book_activity")?.failureReason)
+            .not.toBe("Activity booking configuration or availability was missing.");
         const logsOutput = runCli(["logs", "--plan-id", plan.planId, "--limit", "50"]);
         const logsJson = JSON.parse(logsOutput);
         expect(logsJson.requests[0]?.requestId).toBe(intent.request.requestId);
         expect(logsJson.requests[0]?.planIds).toContain(plan.planId);
         expect(logsJson.requests[0]?.eventTypes).toContain("execution.summary");
         expect(logsJson.requests[0]?.eventTypes).toContain("lifecycle.transition");
+    });
+    it("blocks a later cross-process confirm when the stored plan never passed review", () => {
+        savePlans(intent, [plan]);
+        persistPlanningReview({
+            requestId: intent.request.requestId,
+            candidatePlanIds: [plan.planId],
+            cycleStatus: "failed_after_max_rounds",
+        });
+        const stderr = runCliExpectError(["confirm", "--plan-id", plan.planId]);
+        expect(stderr).toContain("best-effort");
     });
 });

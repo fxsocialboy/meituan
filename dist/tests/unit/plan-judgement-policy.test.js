@@ -1,0 +1,145 @@
+import { describe, expect, it } from "vitest";
+import { applyJudgementPolicy, deriveScoreBand, getDefaultJudgementPolicy, } from "../../src/agent/plan-judgement-policy.js";
+import { planJudgementSchema } from "../../src/domain/plan-judgement.js";
+import { planningCycleRecordSchema } from "../../src/domain/planning-cycle.js";
+function makeDimensionScores(overrides = {}) {
+    return [
+        { key: "constraint_satisfaction", label: "Constraint Satisfaction", score: overrides.constraint_satisfaction ?? 88, weightedScore: 22, weight: 0.25, reasons: [], blocking: false },
+        { key: "executability", label: "Executability", score: overrides.executability ?? 86, weightedScore: 17.2, weight: 0.2, reasons: [], blocking: false },
+        { key: "personalization", label: "Personalization", score: overrides.personalization ?? 84, weightedScore: 12.6, weight: 0.15, reasons: [], blocking: false },
+        { key: "time_pacing", label: "Time Pacing", score: overrides.time_pacing ?? 82, weightedScore: 8.2, weight: 0.1, reasons: [], blocking: false },
+        { key: "distance_efficiency", label: "Distance Efficiency", score: overrides.distance_efficiency ?? 80, weightedScore: 8, weight: 0.1, reasons: [], blocking: false },
+        { key: "plan_integrity", label: "Plan Integrity", score: overrides.plan_integrity ?? 85, weightedScore: 8.5, weight: 0.1, reasons: [], blocking: false },
+        { key: "robustness", label: "Robustness", score: overrides.robustness ?? 78, weightedScore: 3.9, weight: 0.05, reasons: [], blocking: false },
+        { key: "communication_quality", label: "Communication Quality", score: overrides.communication_quality ?? 81, weightedScore: 4.05, weight: 0.05, reasons: [], blocking: false },
+    ];
+}
+describe("plan judgement schemas", () => {
+    it("parses a valid plan judgement", () => {
+        const judgement = planJudgementSchema.parse({
+            planId: "plan-1",
+            decision: "pass",
+            totalScore: 84,
+            scoreBand: "good",
+            confidence: 0.91,
+            dimensionScores: makeDimensionScores(),
+            blockingIssues: [],
+            warnings: [],
+            strengths: ["compact route"],
+            plannerFeedback: {
+                summary: "Keep the structure.",
+                instructions: ["Preserve the current activity-meal order."],
+                keep: ["activity slot"],
+                change: [],
+                avoid: ["long queue venues"],
+            },
+            shouldRetryPlanning: false,
+        });
+        expect(judgement.planId).toBe("plan-1");
+        expect(judgement.dimensionScores).toHaveLength(8);
+    });
+    it("rejects an invalid judgement shape", () => {
+        expect(() => planJudgementSchema.parse({
+            planId: "plan-1",
+            decision: "approve",
+            totalScore: 84,
+            scoreBand: "good",
+            confidence: 0.91,
+            dimensionScores: makeDimensionScores(),
+            plannerFeedback: { summary: "x" },
+            shouldRetryPlanning: false,
+        })).toThrow();
+    });
+    it("parses a valid planning cycle record", () => {
+        const cycle = planningCycleRecordSchema.parse({
+            cycleId: "cycle-1",
+            requestId: "req-1",
+            round: 1,
+            status: "draft_generated",
+            candidatePlanIds: ["plan-1", "plan-2"],
+            createdAt: "2026-06-04T10:00:00.000Z",
+            updatedAt: "2026-06-04T10:00:00.000Z",
+        });
+        expect(cycle.round).toBe(1);
+        expect(cycle.status).toBe("draft_generated");
+    });
+});
+describe("plan judgement policy", () => {
+    it("provides a complete default policy", () => {
+        const policy = getDefaultJudgementPolicy();
+        expect(Object.values(policy.weights).reduce((sum, value) => sum + value, 0)).toBeCloseTo(1, 6);
+        expect(policy.scoreThresholds.pass).toBe(80);
+        expect(policy.scoreThresholds.revise).toBe(60);
+    });
+    it("returns pass for a high-quality judgement", () => {
+        const result = applyJudgementPolicy({
+            totalScore: 85,
+            dimensionScores: makeDimensionScores(),
+            blockingIssues: [],
+            warnings: [],
+        });
+        expect(result.decision).toBe("pass");
+        expect(result.shouldRetryPlanning).toBe(false);
+    });
+    it("returns revise for a borderline judgement", () => {
+        const result = applyJudgementPolicy({
+            totalScore: 72,
+            dimensionScores: makeDimensionScores({
+                constraint_satisfaction: 76,
+                executability: 74,
+            }),
+            blockingIssues: [],
+            warnings: [],
+        });
+        expect(result.decision).toBe("revise");
+        expect(result.shouldRetryPlanning).toBe(true);
+    });
+    it("returns reject for a low score", () => {
+        const result = applyJudgementPolicy({
+            totalScore: 52,
+            dimensionScores: makeDimensionScores({
+                constraint_satisfaction: 75,
+                executability: 72,
+            }),
+            blockingIssues: [],
+            warnings: [],
+        });
+        expect(result.decision).toBe("reject");
+        expect(result.shouldRetryPlanning).toBe(true);
+    });
+    it("returns reject when blocking issues are present", () => {
+        const result = applyJudgementPolicy({
+            totalScore: 92,
+            dimensionScores: makeDimensionScores(),
+            blockingIssues: [
+                {
+                    code: "missing_meal_step",
+                    severity: "blocking",
+                    message: "Missing meal step.",
+                },
+            ],
+            warnings: [],
+        });
+        expect(result.decision).toBe("reject");
+        expect(result.reasons).toContain("Blocking issue present.");
+    });
+    it("returns reject when a critical dimension falls below threshold", () => {
+        const result = applyJudgementPolicy({
+            totalScore: 88,
+            dimensionScores: makeDimensionScores({
+                constraint_satisfaction: 62,
+            }),
+            blockingIssues: [],
+            warnings: [],
+        });
+        expect(result.decision).toBe("reject");
+        expect(result.reasons.some((reason) => reason.includes("constraint_satisfaction"))).toBe(true);
+    });
+    it("derives score bands consistently", () => {
+        expect(deriveScoreBand(95)).toBe("excellent");
+        expect(deriveScoreBand(83)).toBe("good");
+        expect(deriveScoreBand(68)).toBe("borderline");
+        expect(deriveScoreBand(45)).toBe("weak");
+        expect(deriveScoreBand(20)).toBe("failed");
+    });
+});

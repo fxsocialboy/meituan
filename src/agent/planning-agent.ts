@@ -11,6 +11,7 @@ import {
 } from "./llm-client.js";
 import { type ParsedIntent } from "../domain/intent.js";
 import { type PreferenceSummary } from "../domain/lifecycle.js";
+import { type PlannerFeedback } from "../domain/plan-judgement.js";
 import { planningAgentResultSchema, type PlanningAgentResult } from "../domain/planning-agent.js";
 import { getOutingProvider } from "../providers/index.js";
 import { checkActivityAvailability, checkRestaurantAvailability } from "../tools/check-availability.js";
@@ -149,6 +150,23 @@ function buildPlanningUserPrompt(intent: ParsedIntent, preferenceSummary?: Prefe
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+function buildReplanPromptBlock(feedback?: PlannerFeedback, currentRound?: number): string | undefined {
+  if (!feedback) {
+    return currentRound && currentRound > 1 ? `Planning round: ${currentRound}` : undefined;
+  }
+
+  return [
+    `Planning round: ${currentRound ?? 1}`,
+    "This is a replanning pass. Preserve strong parts and repair the failed parts.",
+    "Judge feedback summary:",
+    feedback.summary,
+    `Keep: ${feedback.keep.join("; ") || "none"}`,
+    `Change: ${feedback.change.join("; ") || "none"}`,
+    `Avoid: ${feedback.avoid.join("; ") || "none"}`,
+    `Instructions: ${feedback.instructions.join("; ") || "none"}`,
+  ].join("\n");
 }
 
 function buildRepairMessage(intent: ParsedIntent, rawText: string, errorMessage: string): string {
@@ -303,11 +321,19 @@ async function repairPlanningResult(intent: ParsedIntent, rawText: string, error
   return planningAgentResultSchema.parse(extractJson(response.text));
 }
 
-export async function runPlanningAgent(intent: ParsedIntent, preferenceSummary?: PreferenceSummary): Promise<PlanningAgentResult> {
+export async function runPlanningAgent(
+  intent: ParsedIntent,
+  preferenceSummary?: PreferenceSummary,
+  options?: {
+    feedback?: PlannerFeedback;
+    currentRound?: number;
+  },
+): Promise<PlanningAgentResult> {
+  const replanBlock = buildReplanPromptBlock(options?.feedback, options?.currentRound);
   const messages: LlmMessage[] = [
     {
       role: "user",
-      content: buildPlanningUserPrompt(intent, preferenceSummary),
+      content: [buildPlanningUserPrompt(intent, preferenceSummary), replanBlock].filter(Boolean).join("\n\n"),
     },
   ];
 

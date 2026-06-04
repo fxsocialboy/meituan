@@ -767,4 +767,14 @@ describe("parseIntent", () => {
     expect(intent.clarification?.missingFields).toContain("location");
   });
 
+  it("recognizes ktv as a structured activity category", async () => {
+    mockedCallLlm.mockRejectedValueOnce(new Error("401 quota exceeded"));
+
+    const intent = await parseIntent("今天下午两点，3个朋友，在阜新市解放广场附近玩4小时，我想去ktv再吃烧烤");
+
+    expect(intent.needsReview).toBe(false);
+    expect(intent.request.activityCategories).toContain("ktv");
+    expect(intent.request.hardConstraints).toContain("activity_category:ktv");
+  });
+
 });

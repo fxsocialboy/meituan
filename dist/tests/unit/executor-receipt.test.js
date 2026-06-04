@@ -8,6 +8,7 @@ import { savePlans } from "../../src/agent/plan-store.js";
 import { generatePlans } from "../../src/agent/planner.js";
 import { parsedIntentSchema } from "../../src/domain/intent.js";
 import { planCandidateSchema } from "../../src/domain/itinerary.js";
+import { persistPlanningReview } from "../helpers/planning-review.js";
 const mockedCallLlm = vi.mocked(callLlm);
 const coupleIntent = parsedIntentSchema.parse({
     request: {
@@ -123,6 +124,11 @@ describe("confirmPlan enriched receipt", () => {
             content: [],
         });
         const [plan] = await generatePlans(coupleIntent);
+        persistPlanningReview({
+            requestId: coupleIntent.request.requestId,
+            approvedPlanId: plan.planId,
+            candidatePlanIds: [plan.planId],
+        });
         const summary = await confirmPlan(plan.planId);
         expect(summary.selectedAddOns).toEqual(expect.arrayContaining(["flowers", "gift"]));
         expect(summary.usedRecommendedAddOns).toBe(true);
@@ -170,6 +176,11 @@ describe("confirmPlan enriched receipt", () => {
             content: [],
         });
         const [plan] = await generatePlans(friendIntent);
+        persistPlanningReview({
+            requestId: friendIntent.request.requestId,
+            approvedPlanId: plan.planId,
+            candidatePlanIds: [plan.planId],
+        });
         const summary = await confirmPlan(plan.planId);
         expect(summary.executionStatus).toBe("needs_attention");
         expect(summary.readyToGo).toBe(false);
@@ -211,6 +222,11 @@ describe("confirmPlan enriched receipt", () => {
             content: [],
         });
         const [plan] = await generatePlans(coupleIntent);
+        persistPlanningReview({
+            requestId: coupleIntent.request.requestId,
+            approvedPlanId: plan.planId,
+            candidatePlanIds: [plan.planId],
+        });
         const summary = await confirmPlan(plan.planId);
         expect(summary.movieTicketSummary).toEqual({
             venueName: "Moonbeam Cinema",
@@ -266,6 +282,11 @@ describe("confirmPlan enriched receipt", () => {
             ],
         });
         savePlans(coupleIntent, [plan]);
+        persistPlanningReview({
+            requestId: coupleIntent.request.requestId,
+            approvedPlanId: plan.planId,
+            candidatePlanIds: [plan.planId],
+        });
         const summary = await confirmPlan(plan.planId);
         expect(summary.performanceTicketSummary).toEqual({
             venueName: "Grand Theatre",
@@ -306,6 +327,11 @@ describe("confirmPlan enriched receipt", () => {
             content: [],
         });
         const [plan] = await generatePlans(friendIntent);
+        persistPlanningReview({
+            requestId: friendIntent.request.requestId,
+            approvedPlanId: plan.planId,
+            candidatePlanIds: [plan.planId],
+        });
         const summary = await confirmPlan(plan.planId);
         expect(summary.venueVisitSummary).toEqual({
             venueName: "West Bund Photo Gallery",

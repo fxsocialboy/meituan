@@ -10,6 +10,7 @@ import { savePlans } from "../../src/agent/plan-store.js";
 import { generatePlans } from "../../src/agent/planner.js";
 import { parsedIntentSchema } from "../../src/domain/intent.js";
 import { planCandidateSchema } from "../../src/domain/itinerary.js";
+import { persistPlanningReview } from "../helpers/planning-review.js";
 
 const mockedCallLlm = vi.mocked(callLlm);
 
@@ -130,6 +131,11 @@ describe("confirmPlan enriched receipt", () => {
     });
 
     const [plan] = await generatePlans(coupleIntent);
+    persistPlanningReview({
+      requestId: coupleIntent.request.requestId,
+      approvedPlanId: plan.planId,
+      candidatePlanIds: [plan.planId],
+    });
     const summary = await confirmPlan(plan.planId);
 
     expect(summary.selectedAddOns).toEqual(expect.arrayContaining(["flowers", "gift"]));
@@ -180,6 +186,11 @@ describe("confirmPlan enriched receipt", () => {
     });
 
     const [plan] = await generatePlans(friendIntent);
+    persistPlanningReview({
+      requestId: friendIntent.request.requestId,
+      approvedPlanId: plan.planId,
+      candidatePlanIds: [plan.planId],
+    });
     const summary = await confirmPlan(plan.planId);
 
     expect(summary.executionStatus).toBe("needs_attention");
@@ -224,6 +235,11 @@ describe("confirmPlan enriched receipt", () => {
     });
 
     const [plan] = await generatePlans(coupleIntent);
+    persistPlanningReview({
+      requestId: coupleIntent.request.requestId,
+      approvedPlanId: plan.planId,
+      candidatePlanIds: [plan.planId],
+    });
     const summary = await confirmPlan(plan.planId);
 
     expect(summary.movieTicketSummary).toEqual({
@@ -282,6 +298,11 @@ describe("confirmPlan enriched receipt", () => {
     });
 
     savePlans(coupleIntent, [plan]);
+    persistPlanningReview({
+      requestId: coupleIntent.request.requestId,
+      approvedPlanId: plan.planId,
+      candidatePlanIds: [plan.planId],
+    });
     const summary = await confirmPlan(plan.planId);
 
     expect(summary.performanceTicketSummary).toEqual({
@@ -325,6 +346,11 @@ describe("confirmPlan enriched receipt", () => {
     });
 
     const [plan] = await generatePlans(friendIntent);
+    persistPlanningReview({
+      requestId: friendIntent.request.requestId,
+      approvedPlanId: plan.planId,
+      candidatePlanIds: [plan.planId],
+    });
     const summary = await confirmPlan(plan.planId);
 
     expect(summary.venueVisitSummary).toEqual({

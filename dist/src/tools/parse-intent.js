@@ -22,7 +22,7 @@ const parseIntentSystemPrompt = [
     "Infer celebrationType as none, birthday, or anniversary.",
     "Use mobilityNeeds only from: stroller-friendly, elder-friendly, accessible.",
     "Use only these mealCategories values: bbq, hotpot, coffee, tea, dessert, snack, night_market, western, chinese, japanese, korean, vegetarian, seafood, buffet, drink, unspecified.",
-    "Use only these activityCategories values: walk, citywalk, shopping, mall, park, playground, museum, exhibition, movie, sports, indoor_play, outdoor_sightseeing, arcade, performance, tea_house, unspecified.",
+    "Use only these activityCategories values: walk, citywalk, shopping, mall, park, playground, museum, exhibition, movie, sports, indoor_play, outdoor_sightseeing, arcade, ktv, performance, tea_house, unspecified.",
     "Use only these planStructurePreference values: activity_then_meal, meal_then_activity, meal_only, activity_only, either.",
     "When the user explicitly names a food type, meal style, or activity style, capture it in mealCategories or activityCategories.",
     "Put must-have constraints into hardConstraints and nice-to-have preferences into softPreferences.",
@@ -162,6 +162,10 @@ function detectStructuredPreferences(rawText) {
     }
     if (/游戏厅|arcade/u.test(rawText)) {
         activityCategories.add("arcade");
+    }
+    if (/ktv|唱歌|歌城|量贩/u.test(rawText)) {
+        activityCategories.add("ktv");
+        addHard("activity_category:ktv");
     }
     if (/演出|脱口秀|剧场|performance/u.test(rawText)) {
         activityCategories.add("performance");

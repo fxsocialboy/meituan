@@ -1,12 +1,14 @@
 import { getTodayAgenda } from "../agent/agenda-service.js";
 import { routeConversationIntent } from "../agent/conversation-intent-router.js";
+import { ExecutionGateError } from "../agent/execution-gate.js";
 import { confirmPlan } from "../agent/executor.js";
 import { getLifecycleStatusByRequestId, recordFeedback, selectPlan, trackTripEvent, } from "../agent/lifecycle-service.js";
 import { analyzePlanningInput } from "../agent/input-gateway.js";
 import { getCurrentConversation, getLatestLifecycleAggregate } from "../agent/plan-store.js";
 import { formatAgendaPresentation, formatChatHelp, formatClarificationQuestion, formatExecutionPresentation, formatLifecyclePresentation, formatNoActiveConversation, formatPlanPresentation, formatSelectionAcknowledgement, } from "../cli/presenters.js";
+import { formatPlanningReviewSummary } from "../cli/review-summary.js";
 import { getAuthorizedCoarseLocation } from "../agent/ip-geolocation-service.js";
-import { generatePlans } from "../agent/planner.js";
+import { runPlanningCycle } from "../agent/planning-orchestrator.js";
 import { clearPendingClarification, markEditingPlan, markConfirmed, markInTrip, resetChatSession, setActivePlan, setLatestPlanningContext, setPendingClarification, setPresentedPlansWithContext, } from "./session.js";
 function normalizeText(input) {
     return input.trim();
@@ -403,9 +405,17 @@ async function replyWithPlanningInputResult(result, session) {
     clearPendingClarification(session);
     try {
         setLatestPlanningContext(session, result.intent.request.rawText, result.intent);
-        const plans = await generatePlans(result.intent);
+        const planningCycle = await runPlanningCycle({
+            rawUserInput: result.intent.request.rawText,
+            normalizedUserInputs: [result.intent.request.rawText],
+            intent: result.intent,
+        });
+        const plans = planningCycle.candidatePlans;
         setPresentedPlansWithContext(session, result.intent.request.requestId, plans.map((plan) => plan.planId), result.intent, result.intent.request.rawText);
-        return { text: formatPlanPresentation(result.intent, plans) };
+        const reviewPrefix = planningCycle.status === "approved"
+            ? `已完成 ${planningCycle.round} 轮规划评审，以下是已审通过方案：`
+            : `已完成 ${planningCycle.round} 轮规划评审，但还没有生成通过评审的方案。以下是最后一轮 best-effort 结果：`;
+        return { text: `${reviewPrefix}\n\n${formatPlanPresentation(result.intent, plans)}` };
     }
     catch (error) {
         setLatestPlanningContext(session, result.intent.request.rawText, result.intent);
@@ -532,7 +542,7 @@ export async function handleChatTurn(input, session) {
             return { text: formatNoActiveConversation() };
         }
         const aggregate = hydrateSessionFromAggregate(session, requestId);
-        return { text: formatLifecyclePresentation(aggregate) };
+        return { text: [formatPlanningReviewSummary(aggregate), formatLifecyclePresentation(aggregate)].filter(Boolean).join("\n") };
     }
     if (isAgendaCommand(trimmed)) {
         const agenda = await getTodayAgenda();
@@ -584,9 +594,17 @@ export async function handleChatTurn(input, session) {
         if (!session.activePlanId) {
             setActivePlan(session, planId);
         }
-        const summary = await confirmPlan(planId, parseChatAddOns(trimmed));
-        markConfirmed(session);
-        return { text: formatExecutionPresentation(summary) };
+        try {
+            const summary = await confirmPlan(planId, parseChatAddOns(trimmed));
+            markConfirmed(session);
+            return { text: formatExecutionPresentation(summary) };
+        }
+        catch (error) {
+            if (error instanceof ExecutionGateError) {
+                return { text: `当前不能确认这个方案。\n原因：${error.message}` };
+            }
+            throw error;
+        }
     }
     const eventType = parseTripEvent(trimmed);
     if (eventType) {

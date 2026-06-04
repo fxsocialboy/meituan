@@ -8,6 +8,7 @@ import type {
   RestaurantOption,
 } from "../domain/itinerary.js";
 import { getVenueProviderConfig } from "../config/env.js";
+import { listLifecycleAggregates } from "../agent/plan-store.js";
 import { fetchJson } from "../lib/http.js";
 import { formatLngLat, haversineDistanceKm, roundDistanceKm } from "../lib/geo.js";
 import type { ActivityQuery, AddOnMerchant, AddOnMerchantQuery, LocationResolutionQuery, OutingProvider, RestaurantQuery } from "./types.js";
@@ -191,6 +192,11 @@ function scoreRestaurant(query: RestaurantQuery, restaurant: RestaurantOption): 
   return score;
 }
 
+function storeContainsTarget(targetId: string, stepType: "activity" | "meal"): boolean {
+  return listLifecycleAggregates().some((aggregate) =>
+    aggregate.plans.some((plan) => plan.steps.some((step) => step.stepType === stepType && step.targetId === targetId)));
+}
+
 async function fetchAmap(baseUrl: string, query: Record<string, string | number | undefined>): Promise<unknown> {
   const config = getVenueProviderConfig();
   if (!config.amapApiKey) {
@@ -270,6 +276,9 @@ export class AmapOutingProvider implements OutingProvider {
 
   async listActivities(query: ActivityQuery): Promise<ActivityOption[]> {
     const keywords = ["博物馆", "美术馆", "公园", "乐园", "剧场", "影院"];
+    if (query.keywords.some((keyword) => /ktv|唱歌|歌城|量贩/i.test(keyword))) {
+      keywords.unshift("KTV", "量贩KTV", "歌城");
+    }
     if (query.groupType === "family") {
       keywords.unshift("亲子乐园", "海洋馆");
     }
@@ -436,15 +445,19 @@ export class AmapOutingProvider implements OutingProvider {
   }
 
   async getActivityAvailability(activityId: string): Promise<ActivityAvailability | undefined> {
-    return this.activityCache.has(activityId)
-      ? { available: true, queueMinutes: 0, slots: 8, holdSupported: true, holdExpiresInMinutes: 20 }
-      : undefined;
+    if (this.activityCache.has(activityId) || storeContainsTarget(activityId, "activity")) {
+      return { available: true, queueMinutes: 0, slots: 8, holdSupported: true, holdExpiresInMinutes: 20 };
+    }
+
+    return undefined;
   }
 
   async getRestaurantAvailability(restaurantId: string): Promise<RestaurantAvailability | undefined> {
-    return this.restaurantCache.has(restaurantId)
-      ? { available: true, queueRequired: false, referenceId: `amap-${restaurantId}`, queueVolatility: "low", arrivalGraceMinutes: 15 }
-      : undefined;
+    if (this.restaurantCache.has(restaurantId) || storeContainsTarget(restaurantId, "meal")) {
+      return { available: true, queueRequired: false, referenceId: `amap-${restaurantId}`, queueVolatility: "low", arrivalGraceMinutes: 15 };
+    }
+
+    return undefined;
   }
 
   async getExecutionConfig(actionKey: string): Promise<ExecutionConfig | undefined> {

@@ -1,0 +1,580 @@
+import { z } from "zod";
+
+import { applyJudgementPolicy } from "./plan-judgement-policy.js";
+import { callLlm, type LlmMessage } from "./llm-client.js";
+import { logEvent } from "./logger.js";
+import { type ParsedIntent } from "../domain/intent.js";
+import { type PlanCandidate } from "../domain/itinerary.js";
+import { planJudgementSchema, type PlanJudgement, type PlannerFeedback } from "../domain/plan-judgement.js";
+import { preJudgeEvidenceSchema, type PreJudgeEvidence } from "../domain/plan-prejudge.js";
+
+const dimensionOrder = [
+  "constraint_satisfaction",
+  "executability",
+  "personalization",
+  "time_pacing",
+  "distance_efficiency",
+  "plan_integrity",
+  "robustness",
+  "communication_quality",
+] as const;
+
+const finalDecisionSchema = z.enum(["approved", "replan", "failed"]);
+
+const externalJudgeContextSchema = z.object({
+  weather: z.unknown().optional(),
+  mood: z.unknown().optional(),
+  agenda: z.unknown().optional(),
+  extraSignals: z.record(z.unknown()).optional(),
+});
+
+const judgeInputSchema = z.object({
+  rawUserInput: z.string().min(1),
+  normalizedUserInputs: z.array(z.string()).default([]),
+  intent: z.unknown(),
+  plans: z.array(z.unknown()).min(1),
+  planningEvidence: z.array(preJudgeEvidenceSchema).min(1),
+  externalContext: externalJudgeContextSchema.optional(),
+  currentRound: z.number().int().min(1).default(1),
+  maxRounds: z.number().int().min(1).default(1),
+});
+
+const judgeOutputSchema = z.object({
+  planJudgements: z.array(planJudgementSchema).min(1),
+  finalDecision: finalDecisionSchema,
+  approvedPlanId: z.string().optional(),
+  bestPlanId: z.string().optional(),
+  feedbackForPlanner: z
+    .object({
+      summary: z.string().min(1),
+      instructions: z.array(z.string()).default([]),
+      keep: z.array(z.string()).default([]),
+      change: z.array(z.string()).default([]),
+      avoid: z.array(z.string()).default([]),
+    })
+    .optional(),
+});
+
+export type ExternalJudgeContext = z.infer<typeof externalJudgeContextSchema>;
+export type JudgeInput = {
+  rawUserInput: string;
+  normalizedUserInputs: string[];
+  intent: ParsedIntent;
+  plans: PlanCandidate[];
+  planningEvidence: PreJudgeEvidence[];
+  externalContext?: ExternalJudgeContext;
+  currentRound?: number;
+  maxRounds?: number;
+};
+export type JudgeFinalDecision = z.infer<typeof finalDecisionSchema>;
+export type JudgeOutput = z.infer<typeof judgeOutputSchema>;
+
+const judgeSystemPrompt = [
+  "You are a plan review agent.",
+  "You review candidate outing plans. You do not rewrite plans and you do not execute plans.",
+  "Use the request context, parsed intent, plan content, planner rationale, notes, fallback signals, and structured pre-judge evidence.",
+  "Score exactly these 8 dimensions: constraint_satisfaction, executability, personalization, time_pacing, distance_efficiency, plan_integrity, robustness, communication_quality.",
+  "Do not omit dimensions and do not invent extra dimensions.",
+  "If information is missing or uncertain, be conservative and reflect uncertainty in reasons, warnings, or confidence.",
+  "Return JSON only.",
+  "Return a single object matching this shape:",
+  JSON.stringify({
+    planId: "string",
+    decision: "pass",
+    totalScore: 85,
+    scoreBand: "good",
+    confidence: 0.82,
+    dimensionScores: dimensionOrder.map((key) => ({
+      key,
+      label: "string",
+      score: 80,
+      weightedScore: 12,
+      weight: 0.1,
+      reasons: ["string"],
+      blocking: false,
+    })),
+    blockingIssues: [{ code: "string", severity: "blocking", message: "string", dimensionKey: "constraint_satisfaction", fixHint: "string" }],
+    warnings: [{ code: "string", severity: "warning", message: "string", dimensionKey: "executability", fixHint: "string" }],
+    strengths: ["string"],
+    plannerFeedback: {
+      summary: "string",
+      instructions: ["string"],
+      keep: ["string"],
+      change: ["string"],
+      avoid: ["string"],
+    },
+    shouldRetryPlanning: true,
+  }),
+].join(" ");
+
+const judgeRepairPrompt = [
+  "Return corrected JSON only.",
+  "Do not explain the output.",
+  "Do not wrap the JSON in markdown fences.",
+  "Keep the original review intent and only repair the structured output format.",
+  "The JSON must match this shape:",
+  JSON.stringify({
+    planId: "string",
+    decision: "pass",
+    totalScore: 85,
+    scoreBand: "good",
+    confidence: 0.82,
+    dimensionScores: dimensionOrder.map((key) => ({
+      key,
+      label: "string",
+      score: 80,
+      weightedScore: 12,
+      weight: 0.1,
+      reasons: ["string"],
+      blocking: false,
+    })),
+    blockingIssues: [{ code: "string", severity: "blocking", message: "string", dimensionKey: "constraint_satisfaction", fixHint: "string" }],
+    warnings: [{ code: "string", severity: "warning", message: "string", dimensionKey: "executability", fixHint: "string" }],
+    strengths: ["string"],
+    plannerFeedback: {
+      summary: "string",
+      instructions: ["string"],
+      keep: ["string"],
+      change: ["string"],
+      avoid: ["string"],
+    },
+    shouldRetryPlanning: true,
+  }),
+].join(" ");
+
+function extractJson(text: string): unknown {
+  const trimmed = text.trim();
+
+  if (!trimmed) {
+    throw new Error("Judge returned an empty response.");
+  }
+
+  if (trimmed.startsWith("```") && trimmed.endsWith("```")) {
+    const withoutFence = trimmed.replace(/^```(?:json)?\s*/u, "").replace(/\s*```$/u, "");
+    return JSON.parse(withoutFence);
+  }
+
+  return JSON.parse(trimmed);
+}
+
+function normalizeScoreBand(value: unknown): unknown {
+  if (typeof value !== "string") {
+    return value;
+  }
+
+  switch (value.trim().toLowerCase()) {
+    case "great":
+    case "strong":
+      return "excellent";
+    case "fair":
+    case "average":
+      return "borderline";
+    case "poor":
+      return "weak";
+    case "bad":
+      return "failed";
+    default:
+      return value;
+  }
+}
+
+function normalizeDecision(value: unknown): unknown {
+  if (typeof value !== "string") {
+    return value;
+  }
+
+  switch (value.trim().toLowerCase()) {
+    case "approve":
+    case "approved":
+      return "pass";
+    case "rework":
+      return "revise";
+    case "fail":
+    case "failed":
+      return "reject";
+    default:
+      return value;
+  }
+}
+
+function coerceRawJudgement(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return raw;
+  }
+
+  const candidate = { ...(raw as Record<string, unknown>) };
+  candidate.scoreBand = normalizeScoreBand(candidate.scoreBand);
+  candidate.decision = normalizeDecision(candidate.decision);
+  return candidate;
+}
+
+function ensurePlanEvidenceAlignment(plans: PlanCandidate[], evidences: PreJudgeEvidence[]): void {
+  if (plans.length !== evidences.length) {
+    throw new Error(`Judge input mismatch: received ${plans.length} plans but ${evidences.length} evidence items.`);
+  }
+
+  for (const plan of plans) {
+    if (!evidences.some((evidence) => evidence.planId === plan.planId)) {
+      throw new Error(`Judge input mismatch: missing evidence for plan ${plan.planId}.`);
+    }
+  }
+}
+
+function ensureCompleteDimensions(judgement: PlanJudgement): PlanJudgement {
+  const keys = judgement.dimensionScores.map((item) => item.key);
+  const missing = dimensionOrder.filter((key) => !keys.includes(key));
+  if (missing.length) {
+    throw new Error(`Judge output missing dimensions: ${missing.join(", ")}.`);
+  }
+
+  const duplicates = keys.filter((key, index) => keys.indexOf(key) !== index);
+  if (duplicates.length) {
+    throw new Error(`Judge output contains duplicate dimensions: ${Array.from(new Set(duplicates)).join(", ")}.`);
+  }
+
+  return judgement;
+}
+
+function buildJudgePrompt(input: {
+  rawUserInput: string;
+  normalizedUserInputs: string[];
+  intent: ParsedIntent;
+  plan: PlanCandidate;
+  evidence: PreJudgeEvidence;
+  externalContext?: ExternalJudgeContext;
+  currentRound: number;
+  maxRounds: number;
+}): string {
+  return [
+    "Review this plan candidate and return structured JSON only.",
+    `Current round: ${input.currentRound}`,
+    `Max rounds: ${input.maxRounds}`,
+    "Raw user input:",
+    input.rawUserInput,
+    "Normalized user inputs:",
+    JSON.stringify(input.normalizedUserInputs, null, 2),
+    "Parsed intent:",
+    JSON.stringify(input.intent, null, 2),
+    "Plan candidate:",
+    JSON.stringify(input.plan, null, 2),
+    "Pre-judge evidence:",
+    JSON.stringify(input.evidence, null, 2),
+    "External context:",
+    JSON.stringify(input.externalContext ?? {}, null, 2),
+    "Review focus:",
+    "1. Judge quality and feasibility, not rewriting.",
+    "2. Use evidence and plan details together.",
+    "3. If plan violates hard constraints or has severe availability risk, reflect that in issues and scores.",
+    "4. plannerFeedback.keep should preserve strong parts.",
+    "5. plannerFeedback.change should point to priority fixes.",
+    "6. plannerFeedback.avoid should capture errors that must not repeat.",
+  ].join("\n");
+}
+
+function normalizeJudgement(rawJudgement: PlanJudgement): PlanJudgement {
+  const policy = applyJudgementPolicy(rawJudgement);
+
+  return {
+    ...rawJudgement,
+    decision: policy.decision,
+    scoreBand: policy.scoreBand,
+    shouldRetryPlanning: policy.shouldRetryPlanning,
+  };
+}
+
+function buildJudgeRepairMessage(input: {
+  rawUserInput: string;
+  normalizedUserInputs: string[];
+  intent: ParsedIntent;
+  plan: PlanCandidate;
+  evidence: PreJudgeEvidence;
+  externalContext?: ExternalJudgeContext;
+  currentRound: number;
+  maxRounds: number;
+}, rawText: string, errorMessage: string): string {
+  return [
+    "The previous judge response was invalid.",
+    `Validation error: ${errorMessage}`,
+    "Repair the response into valid JSON without changing the review objective.",
+    "Raw user input:",
+    input.rawUserInput,
+    "Normalized user inputs:",
+    JSON.stringify(input.normalizedUserInputs, null, 2),
+    "Parsed intent:",
+    JSON.stringify(input.intent, null, 2),
+    "Plan candidate:",
+    JSON.stringify(input.plan, null, 2),
+    "Pre-judge evidence:",
+    JSON.stringify(input.evidence, null, 2),
+    "External context:",
+    JSON.stringify(input.externalContext ?? {}, null, 2),
+    `Current round: ${input.currentRound}`,
+    `Max rounds: ${input.maxRounds}`,
+    "Previous response:",
+    rawText,
+  ].join("\n");
+}
+
+async function repairJudgeResult(input: {
+  rawUserInput: string;
+  normalizedUserInputs: string[];
+  intent: ParsedIntent;
+  plan: PlanCandidate;
+  evidence: PreJudgeEvidence;
+  externalContext?: ExternalJudgeContext;
+  currentRound: number;
+  maxRounds: number;
+}, rawText: string, errorMessage: string): Promise<PlanJudgement> {
+  logEvent({
+    component: "plan-judge",
+    eventType: "llm.repair_attempt",
+    requestId: input.intent.request.requestId,
+    planId: input.plan.planId,
+    payload: {
+      rawText,
+      errorMessage,
+    },
+  });
+
+  const response = await callLlm({
+    system: judgeRepairPrompt,
+    messages: [{ role: "user", content: buildJudgeRepairMessage(input, rawText, errorMessage) }],
+    maxTokens: 2200,
+  });
+
+  const parsed = planJudgementSchema.parse(coerceRawJudgement(extractJson(response.text)));
+  return ensureCompleteDimensions(parsed);
+}
+
+function sortJudgements(planJudgements: PlanJudgement[]): PlanJudgement[] {
+  return [...planJudgements].sort((left, right) => {
+    if (right.totalScore !== left.totalScore) {
+      return right.totalScore - left.totalScore;
+    }
+
+    if (right.confidence !== left.confidence) {
+      return right.confidence - left.confidence;
+    }
+
+    return left.planId.localeCompare(right.planId);
+  });
+}
+
+function pickPlannerFeedback(planJudgements: PlanJudgement[], approvedPlanId?: string): PlannerFeedback | undefined {
+  if (!planJudgements.length) {
+    return undefined;
+  }
+
+  if (approvedPlanId) {
+    return undefined;
+  }
+
+  return sortJudgements(planJudgements)[0]?.plannerFeedback;
+}
+
+function resolveFinalDecision(planJudgements: PlanJudgement[], currentRound: number, maxRounds: number): {
+  finalDecision: JudgeFinalDecision;
+  approvedPlanId?: string;
+  bestPlanId?: string;
+} {
+  const sorted = sortJudgements(planJudgements);
+  const passed = sorted.filter((item) => item.decision === "pass");
+  const approvedPlanId = passed[0]?.planId;
+  const bestPlanId = sorted[0]?.planId;
+
+  if (approvedPlanId) {
+    return {
+      finalDecision: "approved",
+      approvedPlanId,
+      bestPlanId,
+    };
+  }
+
+  const canRetry = currentRound < maxRounds && sorted.some((item) => item.shouldRetryPlanning);
+
+  return {
+    finalDecision: canRetry ? "replan" : "failed",
+    bestPlanId,
+  };
+}
+
+export async function judgeSinglePlan(input: {
+  rawUserInput: string;
+  normalizedUserInputs: string[];
+  intent: ParsedIntent;
+  plan: PlanCandidate;
+  evidence: PreJudgeEvidence;
+  externalContext?: ExternalJudgeContext;
+  currentRound?: number;
+  maxRounds?: number;
+}): Promise<PlanJudgement> {
+  const currentRound = input.currentRound ?? 1;
+  const maxRounds = input.maxRounds ?? 1;
+  const messages: LlmMessage[] = [
+    {
+      role: "user",
+      content: buildJudgePrompt({
+        ...input,
+        currentRound,
+        maxRounds,
+      }),
+    },
+  ];
+
+  logEvent({
+    component: "plan-judge",
+    eventType: "judge.request",
+    requestId: input.intent.request.requestId,
+    planId: input.plan.planId,
+    payload: {
+      currentRound,
+      maxRounds,
+      normalizedUserInputs: input.normalizedUserInputs,
+      evidenceSummary: {
+        hardConstraintViolations: input.evidence.hardConstraintViolations,
+        missingCoreSteps: input.evidence.missingCoreSteps,
+        activityAvailable: input.evidence.activityAvailable,
+        restaurantAvailable: input.evidence.restaurantAvailable,
+        queueRiskLevel: input.evidence.queueRiskLevel,
+        transferRiskLevel: input.evidence.transferRiskLevel,
+        durationFit: input.evidence.durationFit,
+        distanceFit: input.evidence.distanceFit,
+        fallbackCoverage: input.evidence.fallbackCoverage,
+      },
+    },
+  });
+
+  const response = await callLlm({
+    system: judgeSystemPrompt,
+    messages,
+    maxTokens: 2200,
+  });
+
+  let complete: PlanJudgement;
+  try {
+    const parsed = planJudgementSchema.parse(coerceRawJudgement(extractJson(response.text)));
+    complete = ensureCompleteDimensions(parsed);
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "Judge output did not match the schema.";
+    logEvent({
+      component: "plan-judge",
+      eventType: "llm.validation_error",
+      requestId: input.intent.request.requestId,
+      planId: input.plan.planId,
+      traceId: response.traceId,
+      payload: {
+        responseText: response.text,
+        errorMessage,
+      },
+    });
+
+    try {
+      complete = await repairJudgeResult({
+        ...input,
+        currentRound,
+        maxRounds,
+      }, response.text, errorMessage);
+    } catch {
+      throw new Error("Judge returned invalid structured output after repair.");
+    }
+  }
+
+  if (complete.planId !== input.plan.planId) {
+    throw new Error(`Judge output planId mismatch: expected ${input.plan.planId}, received ${complete.planId}.`);
+  }
+
+  const normalized = normalizeJudgement(complete);
+
+  logEvent({
+    component: "plan-judge",
+    eventType: "judge.response",
+    requestId: input.intent.request.requestId,
+    planId: input.plan.planId,
+    traceId: response.traceId,
+    payload: {
+      currentRound,
+      maxRounds,
+      rawDecision: complete.decision,
+      rawScoreBand: complete.scoreBand,
+      totalScore: complete.totalScore,
+      confidence: complete.confidence,
+      blockingIssueCount: complete.blockingIssues.length,
+      warningCount: complete.warnings.length,
+    },
+  });
+
+  logEvent({
+    component: "plan-judge",
+    eventType: "judge.policy_applied",
+    requestId: input.intent.request.requestId,
+    planId: input.plan.planId,
+    payload: {
+      currentRound,
+      maxRounds,
+      rawDecision: complete.decision,
+      normalizedDecision: normalized.decision,
+      rawScoreBand: complete.scoreBand,
+      normalizedScoreBand: normalized.scoreBand,
+      shouldRetryPlanning: normalized.shouldRetryPlanning,
+      totalScore: normalized.totalScore,
+    },
+  });
+
+  return normalized;
+}
+
+export async function judgePlans(input: JudgeInput): Promise<JudgeOutput> {
+  const normalizedInput = judgeInputSchema.parse({
+    ...input,
+    intent: input.intent,
+    plans: input.plans,
+  });
+  const currentRound = normalizedInput.currentRound;
+  const maxRounds = normalizedInput.maxRounds;
+
+  ensurePlanEvidenceAlignment(input.plans, input.planningEvidence);
+  const evidenceByPlanId = new Map(input.planningEvidence.map((evidence) => [evidence.planId, evidence]));
+
+  const planJudgements = await Promise.all(
+    input.plans.map(async (plan) => {
+      const evidence = evidenceByPlanId.get(plan.planId);
+      if (!evidence) {
+        throw new Error(`Missing evidence for plan ${plan.planId}.`);
+      }
+
+      return judgeSinglePlan({
+        rawUserInput: input.rawUserInput,
+        normalizedUserInputs: input.normalizedUserInputs,
+        intent: input.intent,
+        plan,
+        evidence,
+        externalContext: input.externalContext,
+        currentRound,
+        maxRounds,
+      });
+    }),
+  );
+
+  const decision = resolveFinalDecision(planJudgements, currentRound, maxRounds);
+  const output = {
+    planJudgements,
+    finalDecision: decision.finalDecision,
+    approvedPlanId: decision.approvedPlanId,
+    bestPlanId: decision.bestPlanId,
+    feedbackForPlanner: pickPlannerFeedback(planJudgements, decision.approvedPlanId),
+  };
+
+  return judgeOutputSchema.parse(output);
+}
+
+export const __planJudgeInternals = {
+  buildJudgeRepairMessage,
+  buildJudgePrompt,
+  ensureCompleteDimensions,
+  ensurePlanEvidenceAlignment,
+  extractJson,
+  normalizeJudgement,
+  pickPlannerFeedback,
+  resolveFinalDecision,
+  sortJudgements,
+};

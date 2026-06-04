@@ -3,14 +3,19 @@ import { stdin as input, stdout as output } from "node:process";
 import { Command } from "commander";
 import { getCurrentConversation } from "../agent/plan-store.js";
 import { analyzePlanningInput } from "../agent/input-gateway.js";
+import { ExecutionGateError } from "../agent/execution-gate.js";
 import { confirmPlan } from "../agent/executor.js";
+import { judgePlans } from "../agent/plan-judge.js";
 import { getLifecycleStatusByPlanId, getLifecycleStatusByRequestId, recordFeedback, selectPlan, trackTripEvent, } from "../agent/lifecycle-service.js";
 import { buildLogReport } from "../agent/log-viewer.js";
 import { logEvent } from "../agent/logger.js";
+import { runPlanningCycle } from "../agent/planning-orchestrator.js";
+import { buildPreJudgeEvidenceBatch } from "../agent/plan-prejudge.js";
 import { generatePlans } from "../agent/planner.js";
 import { handleChatTurn } from "../chat/router.js";
 import { createChatSessionState } from "../chat/session.js";
 import { formatChatWelcome, formatExecutionPresentation, formatLifecyclePresentation, formatPlanPresentation, } from "./presenters.js";
+import { formatPlanningReviewSummary } from "./review-summary.js";
 const program = new Command();
 function parseCsvList(values) {
     return (values ?? []).flatMap((value) => value.split(",")).map((value) => value.trim()).filter(Boolean);
@@ -99,9 +104,21 @@ program
             return;
         }
         const intent = inputResult.intent;
-        const plans = await generatePlans(intent);
+        const planningCycle = await runPlanningCycle({
+            rawUserInput: options.request,
+            normalizedUserInputs: [intent.request.rawText],
+            intent,
+        });
+        const plans = planningCycle.candidatePlans;
         const output = {
             requestId: intent.request.requestId,
+            reviewStatus: planningCycle.status,
+            reviewRound: planningCycle.round,
+            approvedPlanId: planningCycle.approvedPlanId,
+            bestPlanId: planningCycle.bestPlanId,
+            judgeSummary: planningCycle.judgeSummary,
+            planJudgements: planningCycle.planJudgements,
+            planningCycle: planningCycle.planningCycle,
             intentSummary: {
                 outingMode: intent.outingMode,
                 budgetLevel: intent.request.budgetLevel,
@@ -133,10 +150,85 @@ program
             printJson(output);
             return;
         }
-        printText(formatPlanPresentation(intent, plans));
+        const reviewPrefix = planningCycle.status === "approved"
+            ? `已完成 ${planningCycle.round} 轮规划评审，以下为已审通过方案：`
+            : `已完成 ${planningCycle.round} 轮规划评审，但仍未生成通过评审的方案。以下为最后一轮 best-effort 结果：`;
+        printText(`${reviewPrefix}\n\n${formatPlanPresentation(intent, plans)}`);
     }
     catch (error) {
         console.error(error instanceof Error ? error.message : "Planning failed.");
+        process.exitCode = 1;
+    }
+});
+program
+    .command("judge")
+    .requiredOption("-r, --request <text>", "Natural-language outing request")
+    .option("--current-round <number>", "Current planning round", "1")
+    .option("--max-rounds <number>", "Maximum planning rounds", "1")
+    .option("--json", "Print machine-readable JSON")
+    .action(async (options) => {
+    try {
+        logEvent({
+            component: "cli",
+            eventType: "cli.command",
+            payload: {
+                command: "judge",
+                request: options.request,
+                currentRound: parseOptionalNumber(options.currentRound),
+                maxRounds: parseOptionalNumber(options.maxRounds),
+            },
+        });
+        const inputResult = await analyzePlanningInput(options.request);
+        if (inputResult.status !== "ready") {
+            const output = inputResult.status === "out_of_scope"
+                ? {
+                    status: inputResult.status,
+                    message: inputResult.message,
+                    suggestions: inputResult.suggestions,
+                }
+                : {
+                    status: inputResult.status,
+                    question: inputResult.question,
+                    missingFields: inputResult.missingFields,
+                    reason: inputResult.reason,
+                };
+            if (options.json) {
+                printJson(output);
+                return;
+            }
+            printText(inputResult.status === "out_of_scope"
+                ? [inputResult.message, ...inputResult.suggestions.map((item) => `- ${item}`)].join("\n")
+                : inputResult.question);
+            return;
+        }
+        const intent = inputResult.intent;
+        const plans = await generatePlans(intent);
+        const planningEvidence = await buildPreJudgeEvidenceBatch(intent, plans);
+        const judgeResult = await judgePlans({
+            rawUserInput: options.request,
+            normalizedUserInputs: [intent.request.rawText],
+            intent,
+            plans,
+            planningEvidence,
+            currentRound: parseOptionalNumber(options.currentRound) ?? 1,
+            maxRounds: parseOptionalNumber(options.maxRounds) ?? 1,
+        });
+        const output = {
+            requestId: intent.request.requestId,
+            finalDecision: judgeResult.finalDecision,
+            approvedPlanId: judgeResult.approvedPlanId,
+            bestPlanId: judgeResult.bestPlanId,
+            feedbackForPlanner: judgeResult.feedbackForPlanner,
+            planJudgements: judgeResult.planJudgements,
+        };
+        if (options.json) {
+            printJson(output);
+            return;
+        }
+        printText(JSON.stringify(output, null, 2));
+    }
+    catch (error) {
+        console.error(error instanceof Error ? error.message : "Judge execution failed.");
         process.exitCode = 1;
     }
 });
@@ -146,21 +238,31 @@ program
     .option("-a, --addon <addon...>", "Optional add-ons such as cake or flowers")
     .option("--json", "Print machine-readable JSON")
     .action(async (options) => {
-    logEvent({
-        component: "cli",
-        eventType: "cli.command",
-        planId: options.planId,
-        payload: {
-            command: "confirm",
-            addon: options.addon ?? [],
-        },
-    });
-    const summary = await confirmPlan(options.planId, options.addon ?? []);
-    if (options.json) {
-        printJson(summary);
-        return;
+    try {
+        logEvent({
+            component: "cli",
+            eventType: "cli.command",
+            planId: options.planId,
+            payload: {
+                command: "confirm",
+                addon: options.addon ?? [],
+            },
+        });
+        const summary = await confirmPlan(options.planId, options.addon ?? []);
+        if (options.json) {
+            printJson(summary);
+            return;
+        }
+        printText(formatExecutionPresentation(summary));
     }
-    printText(formatExecutionPresentation(summary));
+    catch (error) {
+        if (error instanceof ExecutionGateError) {
+            console.error(error.message);
+            process.exitCode = 1;
+            return;
+        }
+        throw error;
+    }
 });
 program
     .command("select")
@@ -197,7 +299,8 @@ program
             printJson(aggregate);
             return;
         }
-        printText(formatLifecyclePresentation(aggregate));
+        const reviewSummary = formatPlanningReviewSummary(aggregate);
+        printText([reviewSummary, formatLifecyclePresentation(aggregate)].filter(Boolean).join("\n"));
         return;
     }
     if (options.planId) {
@@ -206,7 +309,8 @@ program
             printJson(aggregate);
             return;
         }
-        printText(formatLifecyclePresentation(aggregate));
+        const reviewSummary = formatPlanningReviewSummary(aggregate);
+        printText([reviewSummary, formatLifecyclePresentation(aggregate)].filter(Boolean).join("\n"));
         return;
     }
     throw new Error("Please provide either --request-id or --plan-id.");

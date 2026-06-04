@@ -8,6 +8,7 @@ import {
   type RestaurantBookingSummary,
   type VenueVisitSummary,
 } from "../domain/execution.js";
+import { ensurePlanApprovedForExecution, ExecutionGateError, logExecutionGateBlocked } from "./execution-gate.js";
 import { finalizeExecution, markBookingInProgress, markPlanConfirmed, selectPlan } from "./lifecycle-service.js";
 import { logEvent } from "./logger.js";
 import { getLifecycleAggregateByPlanId, getStoredPlan, saveExecution } from "./plan-store.js";
@@ -400,6 +401,15 @@ export async function confirmPlan(planId: string, selectedAddOns: string[] = [])
       selectedAddOns,
     },
   });
+
+  try {
+    ensurePlanApprovedForExecution(planId);
+  } catch (error) {
+    if (error instanceof ExecutionGateError) {
+      logExecutionGateBlocked(error);
+    }
+    throw error;
+  }
 
   selectPlan(planId);
   markPlanConfirmed(planId);

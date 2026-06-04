@@ -4,6 +4,7 @@ import { savePlans, savePreferenceSnapshot } from "./plan-store.js";
 import { applyPreferenceDefaults, buildPreferenceSummary } from "./preference-engine.js";
 import { buildShareMessage } from "./share-message.js";
 import { runPlanningAgent } from "./planning-agent.js";
+import { type PlannerFeedback } from "../domain/plan-judgement.js";
 import { type ClarificationField, type ParsedIntent } from "../domain/intent.js";
 import {
   planCandidateSchema,
@@ -780,7 +781,13 @@ function hasBlockingClarification(intent: ParsedIntent): boolean {
   });
 }
 
-export async function generatePlans(intent: ParsedIntent): Promise<PlanCandidate[]> {
+export async function generatePlans(
+  intent: ParsedIntent,
+  options?: {
+    feedback?: PlannerFeedback;
+    currentRound?: number;
+  },
+): Promise<PlanCandidate[]> {
   if (hasBlockingClarification(intent)) {
     throw new Error(intent.clarification?.question ?? "This request still needs clarification before planning.");
   }
@@ -797,7 +804,7 @@ export async function generatePlans(intent: ParsedIntent): Promise<PlanCandidate
     searchRestaurants(effectiveIntent),
   ]);
   const candidateCatalog = buildCandidateCatalog(activityCandidates, restaurantCandidates);
-  const result = await runPlanningAgent(effectiveIntent, preferenceSummary);
+  const result = await runPlanningAgent(effectiveIntent, preferenceSummary, options);
   const validatedPlans = (
     await Promise.all(result.plans.slice(0, 2).map(async (plan) => {
       const validation = await validateDraftPlanCandidates(plan, candidateCatalog);

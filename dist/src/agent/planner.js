@@ -568,7 +568,7 @@ function hasBlockingClarification(intent) {
         return false;
     });
 }
-export async function generatePlans(intent) {
+export async function generatePlans(intent, options) {
     if (hasBlockingClarification(intent)) {
         throw new Error(intent.clarification?.question ?? "This request still needs clarification before planning.");
     }
@@ -583,7 +583,7 @@ export async function generatePlans(intent) {
         searchRestaurants(effectiveIntent),
     ]);
     const candidateCatalog = buildCandidateCatalog(activityCandidates, restaurantCandidates);
-    const result = await runPlanningAgent(effectiveIntent, preferenceSummary);
+    const result = await runPlanningAgent(effectiveIntent, preferenceSummary, options);
     const validatedPlans = (await Promise.all(result.plans.slice(0, 2).map(async (plan) => {
         const validation = await validateDraftPlanCandidates(plan, candidateCatalog);
         return {

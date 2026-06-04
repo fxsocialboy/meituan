@@ -40,6 +40,7 @@ export const activityCategorySchema = z.enum([
     "indoor_play",
     "outdoor_sightseeing",
     "arcade",
+    "ktv",
     "performance",
     "tea_house",
     "unspecified",

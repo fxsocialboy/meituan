@@ -93,4 +93,22 @@ describe("MockOutingProvider", () => {
     expect(cakeShop?.addon).toBe("cake");
     expect(cakeShop?.name).toBeTruthy();
   });
+
+  it("keeps activity retrieval compatible when ktv intent is present in keywords", async () => {
+    const provider = getMockOutingProvider();
+    const anchor = await provider.resolveLocation({ queryText: "海淀黄庄" });
+
+    const activities = await provider.listActivities({
+      anchor: anchor!,
+      groupType: "friends",
+      outingMode: "friends",
+      maxDistanceKm: 5,
+      budgetLevel: "medium",
+      weatherPreference: "indoor",
+      mobilityNeeds: [],
+      keywords: ["ktv", "唱歌"],
+    });
+
+    expect(Array.isArray(activities)).toBe(true);
+  });
 });

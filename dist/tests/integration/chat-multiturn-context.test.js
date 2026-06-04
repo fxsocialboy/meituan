@@ -23,19 +23,19 @@ vi.mock("../../src/agent/plan-store.js", () => ({
 vi.mock("../../src/agent/input-gateway.js", () => ({
     analyzePlanningInput: vi.fn(),
 }));
-vi.mock("../../src/agent/planner.js", () => ({
-    generatePlans: vi.fn(),
+vi.mock("../../src/agent/planning-orchestrator.js", () => ({
+    runPlanningCycle: vi.fn(),
 }));
 import { confirmPlan } from "../../src/agent/executor.js";
 import { analyzePlanningInput } from "../../src/agent/input-gateway.js";
-import { generatePlans } from "../../src/agent/planner.js";
+import { runPlanningCycle } from "../../src/agent/planning-orchestrator.js";
 import { handleChatTurn } from "../../src/chat/router.js";
 import { createChatSessionState } from "../../src/chat/session.js";
 import { parsedIntentSchema } from "../../src/domain/intent.js";
 import { planCandidateSchema } from "../../src/domain/itinerary.js";
 const mockedAnalyzePlanningInput = vi.mocked(analyzePlanningInput);
 const mockedConfirmPlan = vi.mocked(confirmPlan);
-const mockedGeneratePlans = vi.mocked(generatePlans);
+const mockedRunPlanningCycle = vi.mocked(runPlanningCycle);
 function makeIntent(overrides) {
     const base = {
         request: {
@@ -129,10 +129,33 @@ function makePlan(planId, title, mealName) {
         ],
     });
 }
+function makePlanningCycle(plan = makePlan("plan-1", "默认方案", "餐厅"), overrides) {
+    return {
+        status: "approved",
+        round: 1,
+        candidatePlans: [plan],
+        planJudgements: [],
+        approvedPlanId: plan.planId,
+        bestPlanId: plan.planId,
+        judgeSummary: `approved ${plan.planId}`,
+        planningCycle: {
+            cycleId: "cycle-integration-1",
+            requestId: "req-base",
+            round: 1,
+            status: "approved",
+            candidatePlanIds: [plan.planId],
+            approvedPlanId: plan.planId,
+            judgeSummary: `approved ${plan.planId}`,
+            createdAt: "2026-06-04T00:00:00.000Z",
+            updatedAt: "2026-06-04T00:00:00.000Z",
+        },
+        ...overrides,
+    };
+}
 describe("chat multi-turn context integration", () => {
     it("accumulates clarification fields across turns and reaches plan generation", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
             status: "needs_clarification",
@@ -167,7 +190,7 @@ describe("chat multi-turn context integration", () => {
                 },
             }),
         });
-        mockedGeneratePlans.mockResolvedValueOnce([makePlan("plan-clarify-1", "散步 + 烧烤", "烧烤店")]);
+        mockedRunPlanningCycle.mockResolvedValueOnce(makePlanningCycle(makePlan("plan-clarify-1", "散步 + 烧烤", "烧烤店")));
         const session = createChatSessionState();
         const reply1 = await handleChatTurn("今天想去阜新市实验中学附近玩", session);
         const reply2 = await handleChatTurn("我自己一个人", session);
@@ -182,7 +205,7 @@ describe("chat multi-turn context integration", () => {
     });
     it("does not generate plans when location is still missing after clarification", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
             status: "needs_clarification",
@@ -205,11 +228,11 @@ describe("chat multi-turn context integration", () => {
         expect(reply2.text).toContain("地点");
         expect(session.mode).toBe("clarifying");
         expect(session.pendingClarification?.missingFields).toEqual(["location"]);
-        expect(mockedGeneratePlans).not.toHaveBeenCalled();
+        expect(mockedRunPlanningCycle).not.toHaveBeenCalled();
     });
     it("accepts a manual location reply after IP consent is offered", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
             status: "needs_clarification",
@@ -228,7 +251,7 @@ describe("chat multi-turn context integration", () => {
                 },
             }),
         });
-        mockedGeneratePlans.mockResolvedValueOnce([makePlan("plan-manual-location", "南京东路散步 + 晚饭", "商圈餐厅")]);
+        mockedRunPlanningCycle.mockResolvedValueOnce(makePlanningCycle(makePlan("plan-manual-location", "南京东路散步 + 晚饭", "商圈餐厅")));
         const session = createChatSessionState();
         const firstReply = await handleChatTurn("今天想在附近玩一玩", session);
         const secondReply = await handleChatTurn("上海市南京东路", session);
@@ -238,7 +261,7 @@ describe("chat multi-turn context integration", () => {
     });
     it("accepts an English manual location reply after IP consent is offered", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
             status: "needs_clarification",
@@ -257,7 +280,7 @@ describe("chat multi-turn context integration", () => {
                 },
             }),
         });
-        mockedGeneratePlans.mockResolvedValueOnce([makePlan("plan-manual-location-en", "Nanjing East Road walk + dinner", "Mall Restaurant")]);
+        mockedRunPlanningCycle.mockResolvedValueOnce(makePlanningCycle(makePlan("plan-manual-location-en", "Nanjing East Road walk + dinner", "Mall Restaurant")));
         const session = createChatSessionState();
         await handleChatTurn("I want to hang out nearby this afternoon", session);
         const secondReply = await handleChatTurn("Nanjing East Road, Shanghai", session);
@@ -266,7 +289,7 @@ describe("chat multi-turn context integration", () => {
     });
     it("continues revising within the same conversation after confirmation", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedConfirmPlan.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
@@ -287,9 +310,9 @@ describe("chat multi-turn context integration", () => {
                 keywords: ["散步", "烧烤", "夜宵"],
             }),
         });
-        mockedGeneratePlans
-            .mockResolvedValueOnce([makePlan("plan-original", "散步 + 夜宵", "校园夜宵店")])
-            .mockResolvedValue([makePlan("plan-bbq", "散步 + 烧烤夜宵", "烧烤店")]);
+        mockedRunPlanningCycle
+            .mockResolvedValueOnce(makePlanningCycle(makePlan("plan-original", "散步 + 夜宵", "校园夜宵店")))
+            .mockResolvedValue(makePlanningCycle(makePlan("plan-bbq", "散步 + 烧烤夜宵", "烧烤店")));
         mockedConfirmPlan.mockResolvedValueOnce({
             planId: "plan-original",
             actions: [],
@@ -316,7 +339,7 @@ describe("chat multi-turn context integration", () => {
     });
     it("inherits prior time and group fields when the user changes only the location", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
             status: "ready",
@@ -364,9 +387,9 @@ describe("chat multi-turn context integration", () => {
                 },
             }),
         });
-        mockedGeneratePlans
-            .mockResolvedValueOnce([makePlan("plan-fuxin-1", "唱歌 + 烧烤", "烧烤店")])
-            .mockResolvedValueOnce([makePlan("plan-fuxin-2", "逛街 + 晚饭", "商圈餐厅")]);
+        mockedRunPlanningCycle
+            .mockResolvedValueOnce(makePlanningCycle(makePlan("plan-fuxin-1", "唱歌 + 烧烤", "烧烤店")))
+            .mockResolvedValueOnce(makePlanningCycle(makePlan("plan-fuxin-2", "逛街 + 晚饭", "商圈餐厅")));
         const session = createChatSessionState();
         await handleChatTurn("今天下午想和朋友在阜新市解放广场附近玩4小时，下午两点开始，四个人，先唱歌再吃烧烤", session);
         const reply = await handleChatTurn("我改主意了，现在想去阜新市万达广场附近逛街和吃饭，时间、人数和之前一样", session);
@@ -382,7 +405,7 @@ describe("chat multi-turn context integration", () => {
     });
     it("keeps the latest context across two consecutive revisions", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
             status: "ready",
@@ -447,10 +470,10 @@ describe("chat multi-turn context integration", () => {
                 },
             }),
         });
-        mockedGeneratePlans
-            .mockResolvedValueOnce([makePlan("plan-chain-1", "解放广场散步 + 吃饭", "餐厅")])
-            .mockResolvedValueOnce([makePlan("plan-chain-2", "万达广场轻松玩 + 晚饭", "商圈餐厅")])
-            .mockResolvedValueOnce([makePlan("plan-chain-3", "KTV + 烧烤", "烧烤店")]);
+        mockedRunPlanningCycle
+            .mockResolvedValueOnce(makePlanningCycle(makePlan("plan-chain-1", "解放广场散步 + 吃饭", "餐厅")))
+            .mockResolvedValueOnce(makePlanningCycle(makePlan("plan-chain-2", "万达广场轻松玩 + 晚饭", "商圈餐厅")))
+            .mockResolvedValueOnce(makePlanningCycle(makePlan("plan-chain-3", "KTV + 烧烤", "烧烤店")));
         const session = createChatSessionState();
         await handleChatTurn("今天下午两点到六点想和两个朋友去阜新市解放广场附近散步和吃饭", session);
         await handleChatTurn("我改主意了，现在想去阜新市万达广场附近玩，时间人数不变", session);
@@ -470,7 +493,7 @@ describe("chat multi-turn context integration", () => {
     });
     it("treats a generic fresh outing opener as a new request even after plans were shown", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
             status: "ready",
@@ -487,7 +510,7 @@ describe("chat multi-turn context integration", () => {
             question: "这次是谁一起去、几个人？",
             missingFields: ["outing_mode", "group_size", "location", "start_time", "duration"],
         });
-        mockedGeneratePlans.mockResolvedValueOnce([makePlan("plan-old", "老方案", "老餐厅")]);
+        mockedRunPlanningCycle.mockResolvedValueOnce(makePlanningCycle(makePlan("plan-old", "老方案", "老餐厅")));
         const session = createChatSessionState();
         await handleChatTurn("今天下午两点到六点想和两个朋友去阜新市解放广场附近散步和吃饭", session);
         const reply = await handleChatTurn("我今天要出去玩", session);

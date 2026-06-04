@@ -1,4 +1,5 @@
 import { getVenueProviderConfig } from "../config/env.js";
+import { listLifecycleAggregates } from "../agent/plan-store.js";
 import { fetchJson } from "../lib/http.js";
 import { formatLngLat, haversineDistanceKm, roundDistanceKm } from "../lib/geo.js";
 function parseLocation(value) {
@@ -137,6 +138,9 @@ function scoreRestaurant(query, restaurant) {
     }
     return score;
 }
+function storeContainsTarget(targetId, stepType) {
+    return listLifecycleAggregates().some((aggregate) => aggregate.plans.some((plan) => plan.steps.some((step) => step.stepType === stepType && step.targetId === targetId)));
+}
 async function fetchAmap(baseUrl, query) {
     const config = getVenueProviderConfig();
     if (!config.amapApiKey) {
@@ -207,6 +211,9 @@ export class AmapOutingProvider {
     }
     async listActivities(query) {
         const keywords = ["博物馆", "美术馆", "公园", "乐园", "剧场", "影院"];
+        if (query.keywords.some((keyword) => /ktv|唱歌|歌城|量贩/i.test(keyword))) {
+            keywords.unshift("KTV", "量贩KTV", "歌城");
+        }
         if (query.groupType === "family") {
             keywords.unshift("亲子乐园", "海洋馆");
         }
@@ -351,14 +358,16 @@ export class AmapOutingProvider {
         };
     }
     async getActivityAvailability(activityId) {
-        return this.activityCache.has(activityId)
-            ? { available: true, queueMinutes: 0, slots: 8, holdSupported: true, holdExpiresInMinutes: 20 }
-            : undefined;
+        if (this.activityCache.has(activityId) || storeContainsTarget(activityId, "activity")) {
+            return { available: true, queueMinutes: 0, slots: 8, holdSupported: true, holdExpiresInMinutes: 20 };
+        }
+        return undefined;
     }
     async getRestaurantAvailability(restaurantId) {
-        return this.restaurantCache.has(restaurantId)
-            ? { available: true, queueRequired: false, referenceId: `amap-${restaurantId}`, queueVolatility: "low", arrivalGraceMinutes: 15 }
-            : undefined;
+        if (this.restaurantCache.has(restaurantId) || storeContainsTarget(restaurantId, "meal")) {
+            return { available: true, queueRequired: false, referenceId: `amap-${restaurantId}`, queueVolatility: "low", arrivalGraceMinutes: 15 };
+        }
+        return undefined;
     }
     async getExecutionConfig(actionKey) {
         const config = {

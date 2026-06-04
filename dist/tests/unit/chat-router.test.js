@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../src/agent/executor.js", () => ({
     confirmPlan: vi.fn(),
 }));
-vi.mock("../../src/agent/planner.js", () => ({
-    generatePlans: vi.fn(),
+vi.mock("../../src/agent/planning-orchestrator.js", () => ({
+    runPlanningCycle: vi.fn(),
 }));
 vi.mock("../../src/agent/agenda-service.js", () => ({
     getTodayAgenda: vi.fn(),
@@ -27,11 +27,12 @@ vi.mock("../../src/agent/input-gateway.js", () => ({
     analyzePlanningInput: vi.fn(),
 }));
 import { getTodayAgenda } from "../../src/agent/agenda-service.js";
+import { ExecutionGateError } from "../../src/agent/execution-gate.js";
 import { confirmPlan } from "../../src/agent/executor.js";
 import { analyzePlanningInput } from "../../src/agent/input-gateway.js";
 import { getAuthorizedCoarseLocation } from "../../src/agent/ip-geolocation-service.js";
 import { selectPlan } from "../../src/agent/lifecycle-service.js";
-import { generatePlans } from "../../src/agent/planner.js";
+import { runPlanningCycle } from "../../src/agent/planning-orchestrator.js";
 import { handleChatTurn } from "../../src/chat/router.js";
 import { createChatSessionState } from "../../src/chat/session.js";
 import { parsedIntentSchema } from "../../src/domain/intent.js";
@@ -40,7 +41,7 @@ const mockedGetTodayAgenda = vi.mocked(getTodayAgenda);
 const mockedConfirmPlan = vi.mocked(confirmPlan);
 const mockedAnalyzePlanningInput = vi.mocked(analyzePlanningInput);
 const mockedGetAuthorizedCoarseLocation = vi.mocked(getAuthorizedCoarseLocation);
-const mockedGeneratePlans = vi.mocked(generatePlans);
+const mockedRunPlanningCycle = vi.mocked(runPlanningCycle);
 const mockedSelectPlan = vi.mocked(selectPlan);
 function makeReadyIntent() {
     return parsedIntentSchema.parse({
@@ -131,11 +132,34 @@ function makePlan() {
         ],
     });
 }
+function makePlanningCycle(plan = makePlan(), overrides) {
+    return {
+        status: "approved",
+        round: 1,
+        candidatePlans: [plan],
+        planJudgements: [],
+        approvedPlanId: plan.planId,
+        bestPlanId: plan.planId,
+        judgeSummary: `approved ${plan.planId}`,
+        planningCycle: {
+            cycleId: "cycle-1",
+            requestId: "req-ready",
+            round: 1,
+            status: "approved",
+            candidatePlanIds: [plan.planId],
+            approvedPlanId: plan.planId,
+            judgeSummary: `approved ${plan.planId}`,
+            createdAt: "2026-06-04T00:00:00.000Z",
+            updatedAt: "2026-06-04T00:00:00.000Z",
+        },
+        ...overrides,
+    };
+}
 describe("chat router", () => {
     it("routes agenda-style queries to the agenda service", async () => {
         mockedGetTodayAgenda.mockReset();
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedGetTodayAgenda.mockResolvedValueOnce({
             generatedAt: "2026-05-17T08:00:00.000Z",
             localItems: [],
@@ -151,11 +175,11 @@ describe("chat router", () => {
         await handleChatTurn("我今天有什么安排", session);
         expect(mockedGetTodayAgenda).toHaveBeenCalledTimes(1);
         expect(mockedAnalyzePlanningInput).not.toHaveBeenCalled();
-        expect(mockedGeneratePlans).not.toHaveBeenCalled();
+        expect(mockedRunPlanningCycle).not.toHaveBeenCalled();
     });
     it("asks for coarse location consent before manual location for nearby intent", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedGetAuthorizedCoarseLocation.mockReset();
         mockedAnalyzePlanningInput.mockResolvedValueOnce({
             status: "needs_clarification",
@@ -169,11 +193,11 @@ describe("chat router", () => {
         expect(reply.text).toContain("IP");
         expect(session.pendingClarification?.kind).toBe("location_consent");
         expect(mockedGetAuthorizedCoarseLocation).not.toHaveBeenCalled();
-        expect(mockedGeneratePlans).not.toHaveBeenCalled();
+        expect(mockedRunPlanningCycle).not.toHaveBeenCalled();
     });
     it("continues planning after the user grants coarse location consent", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedGetAuthorizedCoarseLocation.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
@@ -200,7 +224,7 @@ describe("chat router", () => {
             searchRadiusKm: 8,
             source: "device",
         });
-        mockedGeneratePlans.mockResolvedValueOnce([makePlan()]);
+        mockedRunPlanningCycle.mockResolvedValueOnce(makePlanningCycle());
         const session = createChatSessionState();
         await handleChatTurn("今天想在附近玩一玩", session);
         const reply = await handleChatTurn("允许", session);
@@ -224,7 +248,7 @@ describe("chat router", () => {
     });
     it("accepts a direct location reply instead of repeating IP consent", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedGetAuthorizedCoarseLocation.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
@@ -246,7 +270,7 @@ describe("chat router", () => {
                 },
             }),
         });
-        mockedGeneratePlans.mockResolvedValueOnce([makePlan()]);
+        mockedRunPlanningCycle.mockResolvedValueOnce(makePlanningCycle());
         const session = createChatSessionState();
         await handleChatTurn("今天想在附近玩一玩", session);
         const reply = await handleChatTurn("上海市南京东路", session);
@@ -257,7 +281,7 @@ describe("chat router", () => {
     });
     it("accepts an English location reply while waiting for coarse location consent", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedGetAuthorizedCoarseLocation.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
@@ -279,7 +303,7 @@ describe("chat router", () => {
                 },
             }),
         });
-        mockedGeneratePlans.mockResolvedValueOnce([makePlan()]);
+        mockedRunPlanningCycle.mockResolvedValueOnce(makePlanningCycle());
         const session = createChatSessionState();
         await handleChatTurn("I want to hang out nearby this afternoon", session);
         const reply = await handleChatTurn("Nanjing East Road, Shanghai", session);
@@ -289,7 +313,7 @@ describe("chat router", () => {
     });
     it("asks a clarification question instead of planning immediately", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput.mockResolvedValueOnce({
             status: "needs_clarification",
             reason: "missing_info",
@@ -302,11 +326,11 @@ describe("chat router", () => {
         expect(reply.text).toContain("和谁去");
         expect(session.mode).toBe("clarifying");
         expect(session.pendingClarification?.missingFields).toEqual(["outing_mode", "group_size", "preferences"]);
-        expect(mockedGeneratePlans).not.toHaveBeenCalled();
+        expect(mockedRunPlanningCycle).not.toHaveBeenCalled();
     });
     it("accumulates clarification input structurally instead of appending opaque free text", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
             status: "needs_clarification",
@@ -342,7 +366,7 @@ describe("chat router", () => {
                 },
             }),
         });
-        mockedGeneratePlans.mockResolvedValueOnce([makePlan()]);
+        mockedRunPlanningCycle.mockResolvedValueOnce(makePlanningCycle());
         const session = createChatSessionState();
         await handleChatTurn("今天想去阜新市实验中学附近玩", session);
         await handleChatTurn("我自己一个人", session);
@@ -356,7 +380,7 @@ describe("chat router", () => {
     });
     it("keeps asking for location when one clarification turn only fills time and group fields", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
             status: "needs_clarification",
@@ -384,11 +408,11 @@ describe("chat router", () => {
         expect(secondCall?.[1]).toEqual({ authorizedDeviceLocation: undefined });
         expect(reply.text).toContain("地点");
         expect(session.mode).toBe("clarifying");
-        expect(mockedGeneratePlans).not.toHaveBeenCalled();
+        expect(mockedRunPlanningCycle).not.toHaveBeenCalled();
     });
     it("guides the user back when the input is out of scope", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput.mockResolvedValueOnce({
             status: "out_of_scope",
             message: "这是一个周末短时出游规划智能体。",
@@ -399,11 +423,11 @@ describe("chat router", () => {
         expect(reply.text).toContain("周末短时出游规划智能体");
         expect(reply.text).toContain("静安寺附近");
         expect(session.pendingClarification).toBeUndefined();
-        expect(mockedGeneratePlans).not.toHaveBeenCalled();
+        expect(mockedRunPlanningCycle).not.toHaveBeenCalled();
     });
     it("replans within the same conversation when the user revises the current plan", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
             status: "ready",
@@ -420,15 +444,13 @@ describe("chat router", () => {
                 },
             }),
         });
-        mockedGeneratePlans
-            .mockResolvedValueOnce([makePlan()])
-            .mockResolvedValueOnce([
-            planCandidateSchema.parse({
-                ...makePlan(),
-                planId: "plan-2",
-                title: "室内乐园 + 清淡晚餐",
-            }),
-        ]);
+        mockedRunPlanningCycle
+            .mockResolvedValueOnce(makePlanningCycle())
+            .mockResolvedValueOnce(makePlanningCycle(planCandidateSchema.parse({
+            ...makePlan(),
+            planId: "plan-2",
+            title: "室内乐园 + 清淡晚餐",
+        })));
         const session = createChatSessionState();
         await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
         const reply = await handleChatTurn("不要这个餐厅，换清淡一点的", session);
@@ -439,7 +461,7 @@ describe("chat router", () => {
     });
     it("starts a new request when the user explicitly asks for a new plan", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
             status: "ready",
@@ -452,7 +474,7 @@ describe("chat router", () => {
             question: "和几个朋友一起？预算和室内外偏好是什么？",
             missingFields: ["group_size", "preferences"],
         });
-        mockedGeneratePlans.mockResolvedValueOnce([makePlan()]);
+        mockedRunPlanningCycle.mockResolvedValueOnce(makePlanningCycle());
         const session = createChatSessionState();
         await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
         const reply = await handleChatTurn("重新来一个明天下午和朋友在朝阳玩的", session);
@@ -462,12 +484,12 @@ describe("chat router", () => {
     });
     it("degrades gracefully when replanning fails inside chat", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput.mockResolvedValueOnce({
             status: "ready",
             intent: makeReadyIntent(),
         });
-        mockedGeneratePlans.mockRejectedValueOnce(new Error("Planner selected an unknown activity: beijing-planetarium"));
+        mockedRunPlanningCycle.mockRejectedValueOnce(new Error("Planner selected an unknown activity: beijing-planetarium"));
         const session = createChatSessionState();
         const reply = await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
         expect(reply.text).toContain("这轮方案生成没有稳定完成");
@@ -475,7 +497,7 @@ describe("chat router", () => {
     });
     it("converts a planner location failure back into a clarification prompt", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput.mockResolvedValueOnce({
             status: "ready",
             intent: parsedIntentSchema.parse({
@@ -499,7 +521,7 @@ describe("chat router", () => {
                 needsReview: false,
             }),
         });
-        mockedGeneratePlans.mockRejectedValueOnce(new Error("A resolved location is required before generating nearby plans."));
+        mockedRunPlanningCycle.mockRejectedValueOnce(new Error("A resolved location is required before generating nearby plans."));
         const session = createChatSessionState();
         const reply = await handleChatTurn("今天下午和朋友两个人去玩，预算低", session);
         expect(reply.text).toContain("地点");
@@ -648,9 +670,28 @@ describe("chat router", () => {
         expect(mockedConfirmPlan).toHaveBeenCalledWith("plan-1", ["cake", "flowers"]);
         expect(session.mode).toBe("confirmed");
     });
+    it("returns a clear chat message when execution gate blocks confirmation", async () => {
+        mockedConfirmPlan.mockReset();
+        mockedConfirmPlan.mockRejectedValueOnce(new ExecutionGateError({
+            allowed: false,
+            planId: "plan-1",
+            blockedReason: "planning_failed_after_max_rounds",
+            cycleStatus: "failed_after_max_rounds",
+            message: "This result is best-effort only and cannot be confirmed because review never approved a plan.",
+        }));
+        const session = createChatSessionState();
+        session.activeRequestId = "req-ready";
+        session.activePlanId = "plan-1";
+        session.lastPresentedPlanIds = ["plan-1"];
+        session.mode = "selected";
+        const reply = await handleChatTurn("确认", session);
+        expect(reply.text).toContain("当前不能确认这个方案");
+        expect(reply.text).toContain("best-effort");
+        expect(session.mode).toBe("selected");
+    });
     it("keeps merged revision context after a replanning failure", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
             status: "ready",
@@ -678,10 +719,10 @@ describe("chat router", () => {
                 },
             }),
         });
-        mockedGeneratePlans
-            .mockResolvedValueOnce([makePlan()])
+        mockedRunPlanningCycle
+            .mockResolvedValueOnce(makePlanningCycle())
             .mockRejectedValueOnce(new Error("No feasible nearby plan was available after tool-backed planning."))
-            .mockResolvedValueOnce([makePlan()]);
+            .mockResolvedValueOnce(makePlanningCycle());
         const session = createChatSessionState();
         await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
         await handleChatTurn("我想吃烧烤", session);
@@ -695,7 +736,7 @@ describe("chat router", () => {
     });
     it("keeps context after confirmation and replans from follow-up preference changes", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedConfirmPlan.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
@@ -713,15 +754,13 @@ describe("chat router", () => {
                 },
             }),
         });
-        mockedGeneratePlans
-            .mockResolvedValueOnce([makePlan()])
-            .mockResolvedValue([
-            planCandidateSchema.parse({
-                ...makePlan(),
-                planId: "plan-bbq",
-                title: "室内乐园 + 烧烤晚餐",
-            }),
-        ]);
+        mockedRunPlanningCycle
+            .mockResolvedValueOnce(makePlanningCycle())
+            .mockResolvedValue(makePlanningCycle(planCandidateSchema.parse({
+            ...makePlan(),
+            planId: "plan-bbq",
+            title: "室内乐园 + 烧烤晚餐",
+        })));
         mockedConfirmPlan.mockResolvedValueOnce({
             planId: "plan-1",
             actions: [],
@@ -747,7 +786,7 @@ describe("chat router", () => {
     });
     it("keeps context after a location revision and then a weak preference-only revision", async () => {
         mockedAnalyzePlanningInput.mockReset();
-        mockedGeneratePlans.mockReset();
+        mockedRunPlanningCycle.mockReset();
         mockedAnalyzePlanningInput
             .mockResolvedValueOnce({
             status: "ready",
@@ -818,10 +857,10 @@ describe("chat router", () => {
                 },
             }),
         });
-        mockedGeneratePlans
-            .mockResolvedValueOnce([makePlan()])
-            .mockResolvedValueOnce([makePlan()])
-            .mockResolvedValueOnce([makePlan()]);
+        mockedRunPlanningCycle
+            .mockResolvedValueOnce(makePlanningCycle())
+            .mockResolvedValueOnce(makePlanningCycle())
+            .mockResolvedValueOnce(makePlanningCycle());
         const session = createChatSessionState();
         await handleChatTurn("今天下午两点到六点想和两个朋友去阜新市解放广场附近散步和吃饭", session);
         await handleChatTurn("我改主意了，现在想去阜新市万达广场附近玩，时间人数不变", session);

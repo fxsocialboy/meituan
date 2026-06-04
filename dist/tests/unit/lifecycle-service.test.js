@@ -9,6 +9,7 @@ import { getLifecycleStatusByRequestId, recordFeedback, selectPlan, trackTripEve
 import { callLlm } from "../../src/agent/llm-client.js";
 import { generatePlans } from "../../src/agent/planner.js";
 import { parsedIntentSchema } from "../../src/domain/intent.js";
+import { persistPlanningReview } from "../helpers/planning-review.js";
 const mockedCallLlm = vi.mocked(callLlm);
 const storeSuffix = process.env.VITEST_WORKER_ID ? `-${process.env.VITEST_WORKER_ID}` : "";
 const storePath = resolve(process.cwd(), ".claude", "tmp", `outing-plan-store${storeSuffix}.json`);
@@ -93,6 +94,11 @@ describe("lifecycle flywheel", () => {
     it("persists status transitions, trip events, and feedback snapshot", async () => {
         mockCouplePlan();
         const [plan] = await generatePlans(coupleIntent);
+        persistPlanningReview({
+            requestId: coupleIntent.request.requestId,
+            approvedPlanId: plan.planId,
+            candidatePlanIds: [plan.planId],
+        });
         expect(getLifecycleStatusByRequestId(coupleIntent.request.requestId).lifecycleState).toBe("planned");
         selectPlan(plan.planId);
         expect(getLifecycleStatusByRequestId(coupleIntent.request.requestId).selectedPlanId).toBe(plan.planId);
@@ -144,8 +150,18 @@ describe("lifecycle flywheel", () => {
         });
         mockCouplePlan();
         const [planA] = await generatePlans(intentA);
+        persistPlanningReview({
+            requestId: intentA.request.requestId,
+            approvedPlanId: planA.planId,
+            candidatePlanIds: [planA.planId],
+        });
         mockCouplePlan();
         const [planB] = await generatePlans(intentB);
+        persistPlanningReview({
+            requestId: intentB.request.requestId,
+            approvedPlanId: planB.planId,
+            candidatePlanIds: [planB.planId],
+        });
         expect(planA.planId).not.toBe(planB.planId);
         selectPlan(planB.planId);
         const aggregateAAfterSelect = getLifecycleStatusByRequestId(intentA.request.requestId);

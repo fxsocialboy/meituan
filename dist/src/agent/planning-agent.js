@@ -129,6 +129,21 @@ function buildPlanningUserPrompt(intent, preferenceSummary) {
         .filter(Boolean)
         .join("\n");
 }
+function buildReplanPromptBlock(feedback, currentRound) {
+    if (!feedback) {
+        return currentRound && currentRound > 1 ? `Planning round: ${currentRound}` : undefined;
+    }
+    return [
+        `Planning round: ${currentRound ?? 1}`,
+        "This is a replanning pass. Preserve strong parts and repair the failed parts.",
+        "Judge feedback summary:",
+        feedback.summary,
+        `Keep: ${feedback.keep.join("; ") || "none"}`,
+        `Change: ${feedback.change.join("; ") || "none"}`,
+        `Avoid: ${feedback.avoid.join("; ") || "none"}`,
+        `Instructions: ${feedback.instructions.join("; ") || "none"}`,
+    ].join("\n");
+}
 function buildRepairMessage(intent, rawText, errorMessage) {
     return [
         "The previous planner response was invalid.",
@@ -246,11 +261,12 @@ async function repairPlanningResult(intent, rawText, errorMessage) {
     });
     return planningAgentResultSchema.parse(extractJson(response.text));
 }
-export async function runPlanningAgent(intent, preferenceSummary) {
+export async function runPlanningAgent(intent, preferenceSummary, options) {
+    const replanBlock = buildReplanPromptBlock(options?.feedback, options?.currentRound);
     const messages = [
         {
             role: "user",
-            content: buildPlanningUserPrompt(intent, preferenceSummary),
+            content: [buildPlanningUserPrompt(intent, preferenceSummary), replanBlock].filter(Boolean).join("\n\n"),
         },
     ];
     for (let turn = 0; turn < MAX_TURNS; turn += 1) {
