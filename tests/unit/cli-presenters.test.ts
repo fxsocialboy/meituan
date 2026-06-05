@@ -218,6 +218,32 @@ const venueVisitSummary = executionSummarySchema.parse({
   },
 });
 
+const blockingFailureSummary = executionSummarySchema.parse({
+  ...baseSummary,
+  executionStatus: "needs_attention",
+  readyToGo: false,
+  blockingIssues: ["餐厅预订失败：安静小馆"],
+  outcomeMessage: "还有关键动作需要处理，当前不能直接出发：餐厅预订失败：安静小馆",
+  nextSteps: [
+    "餐厅环节有异常，建议优先切换到 fallback 方案或提前电话确认。",
+    "你也可以直接改时间、地点、人数或偏好，我会基于当前会话重新规划。",
+  ],
+  actions: [
+    {
+      actionId: "bf-1",
+      actionType: "reserve_restaurant",
+      planId: plan.planId,
+      status: "failed",
+      message: "餐厅预订失败：安静小馆",
+      failureReason: "餐厅预订失败：安静小馆",
+      blocking: true,
+      degraded: false,
+      retryable: true,
+      outcomeCode: "rejected",
+    },
+  ],
+});
+
 const ktvSummary = executionSummarySchema.parse({
   ...baseSummary,
   ktvBookingSummary: {
@@ -396,6 +422,15 @@ describe("CLI presenters", () => {
     expect(output).toContain("KTV预订信息：Star KTV，15:00-17:00 Mock 包厢时段，中包");
     expect(output).toContain("人数提示：当前 4 人，适合中包");
     expect(output).toContain("到店提示：建议提前 10 分钟到店确认包厢与时段");
+  });
+
+  it("renders recovery guidance when blocking execution steps fail", () => {
+    const output = formatExecutionPresentation(blockingFailureSummary);
+
+    expect(output).toContain("恢复建议");
+    expect(output).toContain("当前方案还有未完成的关键步骤");
+    expect(output).toContain("重新生成新方案");
+    expect(output).toContain("当前不能直接出发");
   });
 
   it("renders lifecycle status as a user-facing trip summary", () => {

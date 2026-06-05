@@ -56,45 +56,27 @@ const baseIntent = parsedIntentSchema.parse({
   needsReview: false,
 });
 
-const basePlan = planCandidateSchema.parse({
-  planId: "plan-cali",
-  title: "Mall walk + fast meal",
-  suitabilityScore: 70,
-  fallbackLevel: "primary",
-  reservationNeeded: false,
-  shareMessage: "share",
-  rationale: "rationale",
-  fitSummary: [],
-  recommendedAddOns: [],
-  executionPreview: [],
-  executionReminders: [],
-  operationalRiskLevel: "low",
-  fallbackStrategySummary: [],
-  readyToGoChecklist: [],
-  executionPolicySummary: [],
-  notes: [],
-  steps: [
-    {
-      stepId: "a1",
-      stepType: "activity",
-      targetId: "activity_walk",
-      targetName: "Outdoor Park Walk",
-      startTime: "14:00",
-      endTime: "15:00",
-      durationMinutes: 60,
-      notes: ["outdoor walk"],
-    },
-    {
-      stepId: "m1",
-      stepType: "meal",
-      targetId: "restaurant_snack",
-      targetName: "Coffee Snack Bar",
-      startTime: "15:20",
-      endTime: "16:50",
-      durationMinutes: 90,
-      notes: ["snack coffee"],
-    },
-  ],
+const friendIntent = parsedIntentSchema.parse({
+  ...baseIntent,
+  request: {
+    ...baseIntent.request,
+    requestId: "req-friends",
+    rawText: "今天下午两点到八点我和三个朋友去吴泾宝龙广场唱歌吃火锅",
+    durationHours: 6,
+    weatherPreference: "flexible",
+    activityCategories: ["ktv"],
+    mealCategories: ["hotpot"],
+  },
+  outingMode: "friends",
+  groupProfile: {
+    groupType: "friends",
+    adults: 4,
+    children: 0,
+    childAges: [],
+    dietaryNotes: [],
+    socialNotes: [],
+  },
+  keywords: ["ktv", "火锅"],
 });
 
 const baseEvidence = preJudgeEvidenceSchema.parse({
@@ -113,9 +95,9 @@ const baseEvidence = preJudgeEvidenceSchema.parse({
   fallbackCoverage: "none",
 });
 
-function makeJudgement() {
+function makeJudgement(planId = "plan-cali") {
   return {
-    planId: "plan-cali",
+    planId,
     decision: "pass" as const,
     totalScore: 82,
     scoreBand: "good" as const,
@@ -146,9 +128,50 @@ function makeJudgement() {
 
 describe("plan judgement calibration", () => {
   it("downgrades a plan that misses explicit activity and meal preferences", () => {
+    const plan = planCandidateSchema.parse({
+      planId: "plan-cali",
+      title: "Mall walk + snack",
+      suitabilityScore: 70,
+      fallbackLevel: "primary",
+      reservationNeeded: false,
+      shareMessage: "share",
+      rationale: "rationale",
+      fitSummary: [],
+      recommendedAddOns: [],
+      executionPreview: [],
+      executionReminders: [],
+      operationalRiskLevel: "low",
+      fallbackStrategySummary: [],
+      readyToGoChecklist: [],
+      executionPolicySummary: [],
+      notes: [],
+      steps: [
+        {
+          stepId: "a1",
+          stepType: "activity",
+          targetId: "activity_walk",
+          targetName: "Outdoor Park Walk",
+          startTime: "14:00",
+          endTime: "15:00",
+          durationMinutes: 60,
+          notes: ["outdoor walk"],
+        },
+        {
+          stepId: "m1",
+          stepType: "meal",
+          targetId: "restaurant_snack",
+          targetName: "Coffee Snack Bar",
+          startTime: "15:20",
+          endTime: "16:50",
+          durationMinutes: 90,
+          notes: ["snack coffee"],
+        },
+      ],
+    });
+
     const result = calibratePlanJudgement({
       intent: baseIntent,
-      plan: basePlan,
+      plan,
       evidence: baseEvidence,
       judgement: makeJudgement(),
       externalContext: {
@@ -168,9 +191,50 @@ describe("plan judgement calibration", () => {
   });
 
   it("adds blocking issues when explicit indoor preference is violated", () => {
+    const plan = planCandidateSchema.parse({
+      planId: "plan-cali",
+      title: "Outdoor walk + hotpot",
+      suitabilityScore: 70,
+      fallbackLevel: "primary",
+      reservationNeeded: false,
+      shareMessage: "share",
+      rationale: "rationale",
+      fitSummary: [],
+      recommendedAddOns: [],
+      executionPreview: [],
+      executionReminders: [],
+      operationalRiskLevel: "low",
+      fallbackStrategySummary: [],
+      readyToGoChecklist: [],
+      executionPolicySummary: [],
+      notes: [],
+      steps: [
+        {
+          stepId: "a1",
+          stepType: "activity",
+          targetId: "park_1",
+          targetName: "Outdoor Park Walk",
+          startTime: "14:00",
+          endTime: "15:30",
+          durationMinutes: 90,
+          notes: ["outdoor walk"],
+        },
+        {
+          stepId: "m1",
+          stepType: "meal",
+          targetId: "hotpot_1",
+          targetName: "Hotpot Restaurant",
+          startTime: "16:00",
+          endTime: "17:30",
+          durationMinutes: 90,
+          notes: ["hotpot"],
+        },
+      ],
+    });
+
     const result = calibratePlanJudgement({
       intent: baseIntent,
-      plan: basePlan,
+      plan,
       evidence: baseEvidence,
       judgement: makeJudgement(),
       externalContext: {
@@ -182,6 +246,389 @@ describe("plan judgement calibration", () => {
     });
 
     expect(result.blockingIssues.some((item) => item.code === "indoor_requirement_violated")).toBe(true);
+    expect(result.dimensionScores.find((item) => item.key === "constraint_satisfaction")?.blocking).toBe(true);
+  });
+
+  it("does not penalize a long-window plan when explicit preference is satisfied by a second main activity", () => {
+    const plan = planCandidateSchema.parse({
+      planId: "plan-cali",
+      title: "Shopping + KTV + hotpot",
+      suitabilityScore: 82,
+      fallbackLevel: "primary",
+      reservationNeeded: true,
+      shareMessage: "share",
+      rationale: "rationale",
+      fitSummary: [],
+      recommendedAddOns: [],
+      executionPreview: [],
+      executionReminders: [],
+      operationalRiskLevel: "low",
+      fallbackStrategySummary: [],
+      readyToGoChecklist: [],
+      executionPolicySummary: [],
+      notes: [],
+      steps: [
+        {
+          stepId: "a1",
+          stepType: "activity",
+          targetId: "mall_1",
+          targetName: "Shopping Mall",
+          startTime: "14:00",
+          endTime: "15:30",
+          durationMinutes: 90,
+          notes: ["shopping"],
+        },
+        {
+          stepId: "a2",
+          stepType: "activity",
+          targetId: "ktv_1",
+          targetName: "Party KTV",
+          startTime: "15:45",
+          endTime: "18:30",
+          durationMinutes: 165,
+          notes: ["ktv karaoke"],
+        },
+        {
+          stepId: "m1",
+          stepType: "meal",
+          targetId: "hotpot_1",
+          targetName: "Hotpot Restaurant",
+          startTime: "18:40",
+          endTime: "20:00",
+          durationMinutes: 80,
+          notes: ["hotpot"],
+        },
+      ],
+    });
+
+    const result = calibratePlanJudgement({
+      intent: friendIntent,
+      plan,
+      evidence: { ...baseEvidence, planId: "plan-cali" },
+      judgement: makeJudgement(),
+      externalContext: {
+        weather: {
+          weatherCondition: "cloudy",
+          effectiveWeatherPreference: "flexible",
+        },
+      },
+    });
+
+    expect(result.warnings.some((item) => item.code === "explicit_activity_preference_missed")).toBe(false);
+    expect(result.plannerFeedback.keep).toContain("Keep the main activity aligned with the user's explicit requested activity.");
+    expect(result.dimensionScores.find((item) => item.key === "personalization")?.score).toBeGreaterThan(82);
+  });
+
+  it("rewards optional follow-up steps instead of treating them like mainline failures", () => {
+    const plan = planCandidateSchema.parse({
+      planId: "plan-cali",
+      title: "Movie + dinner + tea",
+      suitabilityScore: 84,
+      fallbackLevel: "primary",
+      reservationNeeded: true,
+      shareMessage: "share",
+      rationale: "rationale",
+      fitSummary: [],
+      recommendedAddOns: [],
+      executionPreview: [],
+      executionReminders: [],
+      operationalRiskLevel: "low",
+      fallbackStrategySummary: [],
+      readyToGoChecklist: [],
+      executionPolicySummary: [],
+      notes: [],
+      steps: [
+        {
+          stepId: "a1",
+          stepType: "activity",
+          targetId: "movie_1",
+          targetName: "Cinema Movie",
+          startTime: "13:00",
+          endTime: "15:10",
+          durationMinutes: 130,
+          notes: ["movie cinema"],
+        },
+        {
+          stepId: "m1",
+          stepType: "meal",
+          targetId: "hotpot_1",
+          targetName: "Hotpot Restaurant",
+          startTime: "15:30",
+          endTime: "17:00",
+          durationMinutes: 90,
+          notes: ["hotpot"],
+        },
+        {
+          stepId: "o1",
+          stepType: "add_on",
+          targetId: "tea_1",
+          targetName: "Tea House",
+          startTime: "17:20",
+          endTime: "18:00",
+          durationMinutes: 40,
+          executionPolicy: "optional",
+          notes: ["optional follow-up", "tea"],
+        },
+      ],
+    });
+
+    const result = calibratePlanJudgement({
+      intent: {
+        ...baseIntent,
+        request: {
+          ...baseIntent.request,
+          durationHours: 5,
+        },
+      },
+      plan,
+      evidence: { ...baseEvidence, planId: "plan-cali" },
+      judgement: makeJudgement(),
+      externalContext: {
+        weather: {
+          weatherCondition: "cloudy",
+          effectiveWeatherPreference: "indoor",
+        },
+      },
+    });
+
+    expect(result.dimensionScores.find((item) => item.key === "plan_integrity")?.score).toBeGreaterThan(82);
+    expect(result.plannerFeedback.instructions).toContain("Keep optional or add-on steps clearly detachable from the main line.");
+    expect(result.plannerFeedback.keep).toContain("Keep optional follow-up steps clearly separated from the main line for longer outings.");
+  });
+
+  it("does not misclassify indoor mall cinema venues as outdoor just because the name contains plaza wording", () => {
+    const plan = planCandidateSchema.parse({
+      planId: "plan-cali",
+      title: "Cinema + hotpot",
+      suitabilityScore: 84,
+      fallbackLevel: "primary",
+      reservationNeeded: true,
+      shareMessage: "share",
+      rationale: "rationale",
+      fitSummary: [],
+      recommendedAddOns: [],
+      executionPreview: [],
+      executionReminders: [],
+      operationalRiskLevel: "low",
+      fallbackStrategySummary: [],
+      readyToGoChecklist: [],
+      executionPolicySummary: [],
+      notes: [],
+      steps: [
+        {
+          stepId: "a1",
+          stepType: "activity",
+          targetId: "movie_1",
+          targetName: "中影映画影院(闵行宝龙广场店)",
+          startTime: "14:00",
+          endTime: "16:00",
+          durationMinutes: 120,
+          notes: ["电影院", "室内"],
+        },
+        {
+          stepId: "m1",
+          stepType: "meal",
+          targetId: "hotpot_1",
+          targetName: "潮日鲜潮汕牛肉火锅(宝龙店)",
+          startTime: "16:20",
+          endTime: "17:50",
+          durationMinutes: 90,
+          notes: ["火锅"],
+        },
+      ],
+    });
+
+    const result = calibratePlanJudgement({
+      intent: baseIntent,
+      plan,
+      evidence: baseEvidence,
+      judgement: makeJudgement(),
+      externalContext: {
+        weather: {
+          weatherCondition: "cloudy",
+          effectiveWeatherPreference: "indoor",
+        },
+      },
+    });
+
+    expect(result.blockingIssues.some((item) => item.code === "indoor_requirement_violated")).toBe(false);
+    expect(result.plannerFeedback.change).not.toContain("Replace the main activity with an indoor option.");
+  });
+
+  it("adds only a warning for slight time-window drift", () => {
+    const plan = planCandidateSchema.parse({
+      planId: "plan-cali",
+      title: "Movie + hotpot slight drift",
+      suitabilityScore: 84,
+      fallbackLevel: "primary",
+      reservationNeeded: true,
+      shareMessage: "share",
+      rationale: "rationale",
+      fitSummary: [],
+      recommendedAddOns: [],
+      executionPreview: [],
+      executionReminders: [],
+      operationalRiskLevel: "low",
+      fallbackStrategySummary: [],
+      readyToGoChecklist: [],
+      executionPolicySummary: [],
+      notes: [],
+      steps: [
+        {
+          stepId: "a1",
+          stepType: "activity",
+          targetId: "movie_1",
+          targetName: "Cinema Movie",
+          startTime: "14:10",
+          endTime: "16:10",
+          durationMinutes: 120,
+          notes: ["movie cinema"],
+        },
+        {
+          stepId: "m1",
+          stepType: "meal",
+          targetId: "hotpot_1",
+          targetName: "Hotpot Restaurant",
+          startTime: "16:25",
+          endTime: "18:10",
+          durationMinutes: 105,
+          notes: ["hotpot"],
+        },
+      ],
+    });
+
+    const result = calibratePlanJudgement({
+      intent: baseIntent,
+      plan,
+      evidence: baseEvidence,
+      judgement: makeJudgement(),
+      externalContext: {
+        weather: {
+          weatherCondition: "cloudy",
+          effectiveWeatherPreference: "indoor",
+        },
+      },
+    });
+
+    expect(result.warnings.some((item) => item.code === "time_window_slight_overrun")).toBe(true);
+    expect(result.blockingIssues.some((item) => item.code === "time_window_severe_overrun")).toBe(false);
+  });
+
+  it("adds a replanning warning for moderate time-window drift", () => {
+    const plan = planCandidateSchema.parse({
+      planId: "plan-cali",
+      title: "Movie + hotpot moderate drift",
+      suitabilityScore: 84,
+      fallbackLevel: "primary",
+      reservationNeeded: true,
+      shareMessage: "share",
+      rationale: "rationale",
+      fitSummary: [],
+      recommendedAddOns: [],
+      executionPreview: [],
+      executionReminders: [],
+      operationalRiskLevel: "low",
+      fallbackStrategySummary: [],
+      readyToGoChecklist: [],
+      executionPolicySummary: [],
+      notes: [],
+      steps: [
+        {
+          stepId: "a1",
+          stepType: "activity",
+          targetId: "movie_1",
+          targetName: "Cinema Movie",
+          startTime: "14:20",
+          endTime: "16:20",
+          durationMinutes: 120,
+          notes: ["movie cinema"],
+        },
+        {
+          stepId: "m1",
+          stepType: "meal",
+          targetId: "hotpot_1",
+          targetName: "Hotpot Restaurant",
+          startTime: "16:35",
+          endTime: "18:25",
+          durationMinutes: 110,
+          notes: ["hotpot"],
+        },
+      ],
+    });
+
+    const result = calibratePlanJudgement({
+      intent: baseIntent,
+      plan,
+      evidence: baseEvidence,
+      judgement: makeJudgement(),
+      externalContext: {
+        weather: {
+          weatherCondition: "cloudy",
+          effectiveWeatherPreference: "indoor",
+        },
+      },
+    });
+
+    expect(result.warnings.some((item) => item.code === "time_window_moderate_overrun")).toBe(true);
+    expect(result.dimensionScores.find((item) => item.key === "time_pacing")?.score).toBeLessThan(78);
+  });
+
+  it("adds a blocking issue for severe time-window drift", () => {
+    const plan = planCandidateSchema.parse({
+      planId: "plan-cali",
+      title: "Movie + hotpot severe drift",
+      suitabilityScore: 84,
+      fallbackLevel: "primary",
+      reservationNeeded: true,
+      shareMessage: "share",
+      rationale: "rationale",
+      fitSummary: [],
+      recommendedAddOns: [],
+      executionPreview: [],
+      executionReminders: [],
+      operationalRiskLevel: "low",
+      fallbackStrategySummary: [],
+      readyToGoChecklist: [],
+      executionPolicySummary: [],
+      notes: [],
+      steps: [
+        {
+          stepId: "a1",
+          stepType: "activity",
+          targetId: "movie_1",
+          targetName: "Cinema Movie",
+          startTime: "14:30",
+          endTime: "16:30",
+          durationMinutes: 120,
+          notes: ["movie cinema"],
+        },
+        {
+          stepId: "m1",
+          stepType: "meal",
+          targetId: "hotpot_1",
+          targetName: "Hotpot Restaurant",
+          startTime: "16:50",
+          endTime: "18:50",
+          durationMinutes: 120,
+          notes: ["hotpot"],
+        },
+      ],
+    });
+
+    const result = calibratePlanJudgement({
+      intent: baseIntent,
+      plan,
+      evidence: baseEvidence,
+      judgement: makeJudgement(),
+      externalContext: {
+        weather: {
+          weatherCondition: "cloudy",
+          effectiveWeatherPreference: "indoor",
+        },
+      },
+    });
+
+    expect(result.blockingIssues.some((item) => item.code === "time_window_severe_overrun")).toBe(true);
     expect(result.dimensionScores.find((item) => item.key === "constraint_satisfaction")?.blocking).toBe(true);
   });
 });

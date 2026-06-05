@@ -88,12 +88,28 @@ async function runProviderAction(actionType, planId, referenceId, targetLabel, f
 function buildReceiptSummary(summary) {
     const succeeded = summary.actions.filter((action) => action.status === "succeeded");
     const failed = summary.actions.filter((action) => action.status === "failed");
+    const blockingFailed = failed.filter((action) => action.blocking);
+    const addonFailed = failed.filter((action) => action.actionType === "order_addon");
+    const activityFailed = failed.filter((action) => action.actionType === "book_activity" || action.actionType === "hold_activity_slot");
+    const mealFailed = failed.filter((action) => action.actionType === "reserve_restaurant" || action.actionType === "join_waitlist");
     const lines = [
         `已完成 ${succeeded.length} 个动作`,
         failed.length ? `${failed.length} 个动作失败` : "所有核心动作都已处理完成",
     ];
     if (summary.executionStatus === "ready_to_go") {
         lines.push("当前方案已达到可直接出发状态");
+    }
+    else if (blockingFailed.length > 0) {
+        lines.push("当前还有核心步骤未锁定，暂时不能按原计划直接出发");
+    }
+    if (mealFailed.length > 0) {
+        lines.push("餐厅环节存在失败，需要先处理用餐安排");
+    }
+    if (activityFailed.length > 0) {
+        lines.push("活动环节存在失败，需要先确认主活动名额或票务");
+    }
+    if (addonFailed.length > 0 && blockingFailed.length === 0) {
+        lines.push("失败主要集中在附加项，主计划仍可继续推进");
     }
     if (summary.blockingIssues.length) {
         lines.push(...summary.blockingIssues.slice(0, 3));
@@ -104,16 +120,22 @@ function buildReceiptSummary(summary) {
     return lines;
 }
 function buildOutcomeMessage(summary) {
+    const failed = summary.actions.filter((action) => action.status === "failed");
+    const blockingFailed = failed.filter((action) => action.blocking);
+    const addonOnlyFailure = failed.length > 0 && blockingFailed.length === 0 && failed.every((action) => action.actionType === "order_addon");
     switch (summary.executionStatus) {
         case "ready_to_go":
             return summary.degradedExperienceNotes.length
                 ? `核心动作已完成，可以出发；但仍有体验降级项：${summary.degradedExperienceNotes[0]}`
                 : "主要预订和分享动作都已提交完成，可以直接把行程发给同行人。";
         case "partially_ready":
+            if (addonOnlyFailure) {
+                return "主计划已经锁定完成，可以按原计划出发；当前失败只影响附加项。";
+            }
             return "大部分动作已完成，核心行程可执行，但有部分非阻塞项未达成。";
         case "needs_attention":
             return summary.blockingIssues.length
-                ? `还有关键动作需要处理：${summary.blockingIssues[0]}`
+                ? `还有关键动作需要处理，当前不能直接出发：${summary.blockingIssues[0]}`
                 : "还有关键动作需要处理后再出发。";
         case "failed":
             return "关键预订未完成，当前方案还不能直接出发。";
@@ -121,6 +143,7 @@ function buildOutcomeMessage(summary) {
 }
 function buildNextSteps(summary) {
     const failed = summary.actions.filter((action) => action.status === "failed");
+    const blockingFailed = failed.filter((action) => action.blocking);
     const nextSteps = [...summary.departureAdvice];
     if (failed.some((action) => action.actionType === "order_addon")) {
         nextSteps.push("如需附加服务，建议改用其他商家或去掉失败的 add-on 后重试。");
@@ -133,6 +156,13 @@ function buildNextSteps(summary) {
     }
     if (summary.executionStatus === "ready_to_go") {
         nextSteps.push("直接把分享文案发给同行人即可。");
+    }
+    else if (blockingFailed.length > 0) {
+        nextSteps.push("你也可以直接改时间、地点、人数或偏好，我会基于当前会话重新规划。");
+        nextSteps.push("如果只是想换一版方案，可以直接说换一个方案或改需求后重试。");
+    }
+    else if (failed.length > 0) {
+        nextSteps.push("如果不在意失败的附加项，可以直接按主计划出发。");
     }
     return Array.from(new Set(nextSteps));
 }
@@ -353,7 +383,7 @@ export async function confirmPlan(planId, selectedAddOns = []) {
         degradedExperienceNotes: finalState.degradedExperienceNotes,
         departureAdvice: finalState.departureAdvice,
         receiptSummary: buildReceiptSummary({ ...finalState, actions }),
-        outcomeMessage: buildOutcomeMessage(finalState),
+        outcomeMessage: buildOutcomeMessage({ ...finalState, actions }),
         nextSteps: buildNextSteps({ ...finalState, actions }),
         movieTicketSummary,
         performanceTicketSummary,

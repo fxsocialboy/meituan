@@ -337,6 +337,116 @@ describe("chat multi-turn context integration", () => {
         expect(session.mode).toBe("plans_shown");
         expect(session.latestPlanningInput).toContain("修改要求：我想吃烧烤");
     });
+    it("replans after a no-feasible planner failure when the user relaxes the request", async () => {
+        mockedAnalyzePlanningInput.mockReset();
+        mockedRunPlanningCycle.mockReset();
+        mockedAnalyzePlanningInput
+            .mockResolvedValueOnce({
+            status: "ready",
+            intent: makeIntent({
+                request: {
+                    requestId: "req-no-feasible-base",
+                    rawText: "今天下午两点到四点我想和女朋友去上海市吴泾宝龙广场附近看电影再吃正餐",
+                    locationText: "上海市吴泾宝龙广场附近",
+                    preferredStartTime: "14:00",
+                    durationHours: 2,
+                    mealCategories: ["unspecified"],
+                    activityCategories: ["movie"],
+                },
+                keywords: ["电影", "正餐"],
+            }),
+        })
+            .mockResolvedValueOnce({
+            status: "ready",
+            intent: makeIntent({
+                request: {
+                    requestId: "req-no-feasible-relaxed",
+                    rawText: "修改要求：那我延长到六点半\nlocation: 上海市吴泾宝龙广场附近\ngroup: 和对象一起，2个人\nstart_time: 14:00开始\nduration: 4.5小时",
+                    locationText: "上海市吴泾宝龙广场附近",
+                    preferredStartTime: "14:00",
+                    durationHours: 4.5,
+                    mealCategories: ["unspecified"],
+                    activityCategories: ["movie"],
+                },
+                keywords: ["电影", "正餐"],
+            }),
+        });
+        mockedRunPlanningCycle
+            .mockRejectedValueOnce(new Error("No feasible nearby plan was available after tool-backed planning."))
+            .mockResolvedValueOnce(makePlanningCycle(makePlan("plan-relaxed", "电影 + 晚餐", "湘菜小炒")));
+        const session = createChatSessionState();
+        const firstReply = await handleChatTurn("今天下午两点到四点我想和女朋友去上海市吴泾宝龙广场附近看电影再吃正餐", session);
+        const secondReply = await handleChatTurn("那我延长到六点半", session);
+        expect(firstReply.text).toContain("没有找到可稳定执行的附近方案");
+        expect(mockedAnalyzePlanningInput).toHaveBeenCalledTimes(2);
+        expect(mockedAnalyzePlanningInput.mock.calls[1]?.[0]).toContain("那我延长到六点半");
+        expect(secondReply.text).toContain("plan-relaxed");
+        expect(session.mode).toBe("plans_shown");
+    });
+    it("replans after a non-ready confirm result when the user changes the request", async () => {
+        mockedAnalyzePlanningInput.mockReset();
+        mockedRunPlanningCycle.mockReset();
+        mockedConfirmPlan.mockReset();
+        mockedAnalyzePlanningInput
+            .mockResolvedValueOnce({
+            status: "ready",
+            intent: makeIntent({
+                request: {
+                    requestId: "req-exec-failed-base",
+                },
+            }),
+        })
+            .mockResolvedValueOnce({
+            status: "ready",
+            intent: makeIntent({
+                request: {
+                    requestId: "req-exec-failed-revised",
+                    rawText: "修改要求：那就换个地点附近吃饭\nlocation: 上海交通大学闵行校区思源门附近\ngroup: 和对象一起，2个人\nstart_time: 19:00开始\nduration: 2小时",
+                },
+                keywords: ["吃饭"],
+            }),
+        });
+        mockedRunPlanningCycle
+            .mockResolvedValueOnce(makePlanningCycle(makePlan("plan-failed-exec", "散步 + 夜宵", "校园夜宵店")))
+            .mockResolvedValueOnce(makePlanningCycle(makePlan("plan-replanned", "附近吃饭", "新餐厅")));
+        mockedConfirmPlan.mockResolvedValueOnce({
+            planId: "plan-failed-exec",
+            actions: [
+                {
+                    actionId: "failed-reserve",
+                    actionType: "reserve_restaurant",
+                    planId: "plan-failed-exec",
+                    status: "failed",
+                    message: "餐厅预订失败：校园夜宵店",
+                    failureReason: "餐厅预订失败：校园夜宵店",
+                    blocking: true,
+                    degraded: false,
+                    retryable: true,
+                    outcomeCode: "rejected",
+                },
+            ],
+            shareMessage: "还没锁定成功",
+            selectedAddOns: [],
+            usedRecommendedAddOns: false,
+            executionStatus: "needs_attention",
+            readyToGo: false,
+            blockingIssues: ["餐厅预订失败：校园夜宵店"],
+            degradedExperienceNotes: [],
+            departureAdvice: ["先补齐失败的关键预订，再决定是否按原计划出发。"],
+            receiptSummary: ["已完成 0 个动作", "1 个动作失败"],
+            outcomeMessage: "还有关键动作需要处理，当前不能直接出发：餐厅预订失败：校园夜宵店",
+            nextSteps: ["你也可以直接改时间、地点、人数或偏好，我会基于当前会话重新规划。"],
+        });
+        const session = createChatSessionState();
+        await handleChatTurn("今天晚上想和女朋友在上海交通大学闵行校区思源门附近散步和吃夜宵，19:00开始，玩2小时", session);
+        const confirmReply = await handleChatTurn("确认", session);
+        const revisedReply = await handleChatTurn("那就换个地点附近吃饭", session);
+        expect(confirmReply.text).toContain("当前不能直接出发");
+        expect(revisedReply.text).toContain("plan-replanned");
+        expect(mockedAnalyzePlanningInput).toHaveBeenCalledTimes(2);
+        expect(mockedAnalyzePlanningInput.mock.calls[1]?.[0]).toContain("那就换个地点附近吃饭");
+        expect(session.mode).toBe("plans_shown");
+    });
     it("inherits prior time and group fields when the user changes only the location", async () => {
         mockedAnalyzePlanningInput.mockReset();
         mockedRunPlanningCycle.mockReset();

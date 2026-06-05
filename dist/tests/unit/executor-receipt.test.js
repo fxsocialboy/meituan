@@ -185,6 +185,8 @@ describe("confirmPlan enriched receipt", () => {
         expect(summary.executionStatus).toBe("needs_attention");
         expect(summary.readyToGo).toBe(false);
         expect(summary.blockingIssues.length).toBeGreaterThan(0);
+        expect(summary.receiptSummary.some((line) => line.includes("暂时不能按原计划直接出发"))).toBe(true);
+        expect(summary.nextSteps).toContain("你也可以直接改时间、地点、人数或偏好，我会基于当前会话重新规划。");
         expect(summary.restaurantBookingSummary).toMatchObject({
             partySize: 4,
             arrivalHint: "已加入队列，建议到店前再确认当前叫号进度",

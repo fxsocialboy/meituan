@@ -148,6 +148,7 @@ describe("planning orchestrator", () => {
       finalDecision: "approved",
       approvedPlanId: "plan-b",
       bestPlanId: "plan-b",
+      reviewStability: "stable",
       feedbackForPlanner: undefined,
       planJudgements: [
         {
@@ -222,6 +223,7 @@ describe("planning orchestrator", () => {
         finalDecision: "replan",
         approvedPlanId: undefined,
         bestPlanId: "plan-a",
+        reviewStability: "stable",
         feedbackForPlanner: feedback,
         planJudgements: [
           {
@@ -243,6 +245,7 @@ describe("planning orchestrator", () => {
         finalDecision: "approved",
         approvedPlanId: "plan-c",
         bestPlanId: "plan-c",
+        reviewStability: "stable",
         feedbackForPlanner: undefined,
         planJudgements: [
           {
@@ -304,6 +307,7 @@ describe("planning orchestrator", () => {
         finalDecision: "replan",
         approvedPlanId: undefined,
         bestPlanId: "plan-1",
+        reviewStability: "stable",
         feedbackForPlanner: feedback,
         planJudgements: [{
           planId: "plan-1",
@@ -323,6 +327,7 @@ describe("planning orchestrator", () => {
         finalDecision: "replan",
         approvedPlanId: undefined,
         bestPlanId: "plan-2",
+        reviewStability: "stable",
         feedbackForPlanner: feedback,
         planJudgements: [{
           planId: "plan-2",
@@ -342,6 +347,7 @@ describe("planning orchestrator", () => {
         finalDecision: "failed",
         approvedPlanId: undefined,
         bestPlanId: "plan-3",
+        reviewStability: "stable",
         feedbackForPlanner: feedback,
         planJudgements: [{
           planId: "plan-3",

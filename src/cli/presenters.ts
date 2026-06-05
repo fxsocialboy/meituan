@@ -289,6 +289,17 @@ export function formatExecutionPresentation(summary: ExecutionSummary): string {
     ...formatSection("仍需处理", failedBlocking.length ? failedBlocking : summary.blockingIssues),
     ...formatSection("非阻塞降级项", failedNonBlocking.length ? failedNonBlocking : summary.degradedExperienceNotes),
     ...formatSection("已跳过动作", skipped),
+    ...(!summary.readyToGo
+      ? formatSection("恢复建议", [
+          "当前方案还有未完成的关键步骤，建议先处理失败项后再决定是否按原计划出发。",
+          "你也可以直接改时间、地点、人数或偏好，重新生成新方案。",
+        ])
+      : failedNonBlocking.length > 0
+        ? formatSection("恢复建议", [
+            "主计划已经可以继续执行，失败项主要影响附加体验。",
+            "如果需要，也可以去掉失败的附加项后继续按主计划出发。",
+          ])
+        : []),
     ...(summary.restaurantBookingSummary
       ? [
           `餐厅预订信息：${summary.restaurantBookingSummary.venueName}，${summary.restaurantBookingSummary.mockArrivalTime} Mock 到店，${summary.restaurantBookingSummary.partySize} 人`,

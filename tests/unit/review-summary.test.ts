@@ -140,5 +140,123 @@ describe("review summary presenter", () => {
 
     expect(output).toContain("规划状态：已达到最大重规划轮次，仅有 best-effort 结果");
     expect(output).toContain(`当前方案 ${plan.planId}：best-effort，仅供参考，不可确认`);
+    expect(output).toContain("失败说明");
+    expect(output).toContain("建议");
+  });
+
+  it("shows degraded-review wording when judge summary indicates fallback review", () => {
+    const persisted = persistPlanningReview({
+      requestId: intent.request.requestId,
+      candidatePlanIds: [plan.planId],
+      cycleStatus: "failed_after_max_rounds",
+    });
+    const aggregate = requestLifecycleAggregateSchema.parse({
+      requestId: intent.request.requestId,
+      intent,
+      lifecycleState: "planned",
+      plans: [plan],
+      planJudgements: persisted.planJudgements,
+      planningCycle: {
+        ...persisted.planningCycle,
+        judgeSummary: "failed; no approved plan; best plan-approved; degraded review",
+      },
+      selectedPlanId: plan.planId,
+      securedReservationRefs: [],
+      tripEvents: [],
+      createdAt: "2026-06-04T00:00:00.000Z",
+      updatedAt: "2026-06-04T00:00:00.000Z",
+    });
+
+    const output = formatPlanningReviewSummary(aggregate);
+
+    expect(output).toContain("degraded review");
+    expect(output).toContain("结构化输出未稳定完成");
+    expect(output).toContain("可以直接重试一次");
+  });
+
+  it("explains time-window conflict more explicitly when review summary indicates timing overrun", () => {
+    const persisted = persistPlanningReview({
+      requestId: intent.request.requestId,
+      candidatePlanIds: [plan.planId],
+      cycleStatus: "failed_after_max_rounds",
+    });
+    const aggregate = requestLifecycleAggregateSchema.parse({
+      requestId: intent.request.requestId,
+      intent,
+      lifecycleState: "planned",
+      plans: [plan],
+      planJudgements: [{
+        ...persisted.planJudgements[0],
+        plannerFeedback: {
+          ...persisted.planJudgements[0].plannerFeedback,
+          summary: "Schedule is too tight for the requested movie and meal sequence.",
+          instructions: ["Reduce one stop or extend the available outing window."],
+        },
+        warnings: [{
+          code: "time_window_moderate_overrun",
+          severity: "warning",
+          message: "The plan slightly overruns the requested window.",
+          dimensionKey: "time_pacing",
+          fixHint: "Extend the time window or shorten the itinerary.",
+        }],
+      }],
+      planningCycle: {
+        ...persisted.planningCycle,
+        judgeSummary: "failed; no approved plan; best plan-approved; stable review; time window overrun",
+      },
+      selectedPlanId: plan.planId,
+      securedReservationRefs: [],
+      tripEvents: [],
+      createdAt: "2026-06-04T00:00:00.000Z",
+      updatedAt: "2026-06-04T00:00:00.000Z",
+    });
+
+    const output = formatPlanningReviewSummary(aggregate);
+
+    expect(output).toContain("时间窗口比较紧");
+    expect(output).toContain("延长可玩时长");
+  });
+
+  it("explains nearby supply shortage more explicitly when review summary indicates no feasible nearby plan", () => {
+    const persisted = persistPlanningReview({
+      requestId: intent.request.requestId,
+      candidatePlanIds: [plan.planId],
+      cycleStatus: "failed_after_max_rounds",
+    });
+    const aggregate = requestLifecycleAggregateSchema.parse({
+      requestId: intent.request.requestId,
+      intent,
+      lifecycleState: "planned",
+      plans: [plan],
+      planJudgements: [{
+        ...persisted.planJudgements[0],
+        plannerFeedback: {
+          ...persisted.planJudgements[0].plannerFeedback,
+          summary: "No feasible nearby plan was available after tool-backed planning.",
+          instructions: ["Try a broader radius or a different activity type."],
+        },
+        blockingIssues: [{
+          code: "nearby_supply_unavailable",
+          severity: "blocking",
+          message: "No nearby activity supply matched the request.",
+          dimensionKey: "executability",
+          fixHint: "Change location, widen radius, or switch activity type.",
+        }],
+      }],
+      planningCycle: {
+        ...persisted.planningCycle,
+        judgeSummary: "failed; no approved plan; best plan-approved; stable review; no feasible nearby plan",
+      },
+      selectedPlanId: plan.planId,
+      securedReservationRefs: [],
+      tripEvents: [],
+      createdAt: "2026-06-04T00:00:00.000Z",
+      updatedAt: "2026-06-04T00:00:00.000Z",
+    });
+
+    const output = formatPlanningReviewSummary(aggregate);
+
+    expect(output).toContain("可用供给不足");
+    expect(output).toContain("换一个地点附近重新搜");
   });
 });

@@ -43,6 +43,7 @@ export function getDefaultJudgementPolicy() {
         scoreThresholds: {
             pass: 72,
             revise: 60,
+            reject: 45,
         },
         criticalDimensionThresholds: {
             constraint_satisfaction: 75,
@@ -72,6 +73,7 @@ export function deriveScoreBand(totalScore) {
 export function applyJudgementPolicy(input, policy = getDefaultJudgementPolicy()) {
     const reasons = [];
     const totalScore = toPercentThreshold(input.totalScore);
+    const warningCodes = new Set(input.warnings.map((issue) => issue.code));
     const hasBlockingIssue = [...input.blockingIssues, ...input.warnings].some((issue) => policy.blockingIssueSeverities.includes(issue.severity));
     if (hasBlockingIssue) {
         reasons.push("Blocking issue present.");
@@ -90,17 +92,42 @@ export function applyJudgementPolicy(input, policy = getDefaultJudgementPolicy()
         reasons.push(`Critical dimensions below threshold: ${failedCriticalDimensions.join(", ")}.`);
     }
     const scoreBand = deriveScoreBand(totalScore);
-    if (hasBlockingIssue || failedCriticalDimensions.length) {
+    const hasSlightTimeWindowDrift = warningCodes.has("time_window_slight_overrun");
+    const hasModerateTimeWindowDrift = warningCodes.has("time_window_moderate_overrun");
+    const hasSevereTimeWindowDrift = input.blockingIssues.some((issue) => issue.code === "time_window_severe_overrun");
+    if (hasBlockingIssue || failedCriticalDimensions.length || hasSevereTimeWindowDrift) {
         return {
+            internalDecision: "reject",
             decision: "reject",
             scoreBand,
             shouldRetryPlanning: true,
             reasons,
         };
     }
+    if (hasModerateTimeWindowDrift) {
+        reasons.push("Time-window drift is moderate and should be revised before approval.");
+        return {
+            internalDecision: "retry_recommended",
+            decision: "revise",
+            scoreBand,
+            shouldRetryPlanning: true,
+            reasons,
+        };
+    }
     if (totalScore >= policy.scoreThresholds.pass) {
+        if (hasSlightTimeWindowDrift) {
+            reasons.push("Score meets pass threshold with minor timing warnings.");
+            return {
+                internalDecision: "pass_with_warnings",
+                decision: "pass",
+                scoreBand,
+                shouldRetryPlanning: false,
+                reasons,
+            };
+        }
         reasons.push("Score meets pass threshold.");
         return {
+            internalDecision: "pass",
             decision: "pass",
             scoreBand,
             shouldRetryPlanning: false,
@@ -110,6 +137,17 @@ export function applyJudgementPolicy(input, policy = getDefaultJudgementPolicy()
     if (totalScore >= policy.scoreThresholds.revise) {
         reasons.push("Score requires revision.");
         return {
+            internalDecision: "retry_recommended",
+            decision: "revise",
+            scoreBand,
+            shouldRetryPlanning: true,
+            reasons,
+        };
+    }
+    if (totalScore >= policy.scoreThresholds.reject) {
+        reasons.push("Score is below the revise threshold but still worth replanning.");
+        return {
+            internalDecision: "retry_recommended",
             decision: "revise",
             scoreBand,
             shouldRetryPlanning: true,
@@ -118,6 +156,7 @@ export function applyJudgementPolicy(input, policy = getDefaultJudgementPolicy()
     }
     reasons.push("Score below minimum threshold.");
     return {
+        internalDecision: "reject",
         decision: "reject",
         scoreBand,
         shouldRetryPlanning: true,

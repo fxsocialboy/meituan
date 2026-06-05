@@ -9,6 +9,7 @@ import { judgePlans } from "../agent/plan-judge.js";
 import { getLifecycleStatusByPlanId, getLifecycleStatusByRequestId, recordFeedback, selectPlan, trackTripEvent, } from "../agent/lifecycle-service.js";
 import { buildLogReport } from "../agent/log-viewer.js";
 import { logEvent } from "../agent/logger.js";
+import { formatNoFeasiblePlanGuidance, isNoFeasiblePlanError } from "../agent/planning-failure-guidance.js";
 import { runPlanningCycle } from "../agent/planning-orchestrator.js";
 import { buildPreJudgeEvidenceBatch } from "../agent/plan-prejudge.js";
 import { generatePlans } from "../agent/planner.js";
@@ -152,11 +153,30 @@ program
         }
         const reviewPrefix = planningCycle.status === "approved"
             ? `已完成 ${planningCycle.round} 轮规划评审，以下为已审通过方案：`
-            : `已完成 ${planningCycle.round} 轮规划评审，但仍未生成通过评审的方案。以下为最后一轮 best-effort 结果：`;
-        printText(`${reviewPrefix}\n\n${formatPlanPresentation(intent, plans)}`);
+            : `已完成 ${planningCycle.round} 轮规划评审，但仍未生成通过评审的方案。以下为最后一轮 best-effort 结果，当前不可确认；你可以根据失败原因继续调整需求。`;
+        const reviewSummary = formatPlanningReviewSummary({
+            requestId: intent.request.requestId,
+            intent,
+            lifecycleState: "planned",
+            plans,
+            planJudgements: planningCycle.planJudgements,
+            planningCycle: planningCycle.planningCycle,
+            selectedPlanId: undefined,
+            securedReservationRefs: [],
+            tripEvents: [],
+            createdAt: planningCycle.planningCycle.createdAt,
+            updatedAt: planningCycle.planningCycle.updatedAt,
+        });
+        printText([reviewPrefix, reviewSummary, formatPlanPresentation(intent, plans)].filter(Boolean).join("\n\n"));
     }
     catch (error) {
-        console.error(error instanceof Error ? error.message : "Planning failed.");
+        const message = error instanceof Error ? error.message : "Planning failed.";
+        if (isNoFeasiblePlanError(message)) {
+            console.error(formatNoFeasiblePlanGuidance().join("\n"));
+        }
+        else {
+            console.error(message);
+        }
         process.exitCode = 1;
     }
 });

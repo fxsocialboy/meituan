@@ -1,5 +1,5 @@
 const explicitRestartPattern = /(重新来一个|重新来一版|重新规划|重新开始|重新来过|新开一个|new plan|start over|from scratch)/iu;
-const explicitRevisionPattern = /(我改主意了|改主意|修改计划|调整一下|换个地方|换地方|换去|地点改成|位置改成|改到|不要这个|不想去这个|现在想去|预算改成|时间改成|人数改成)/iu;
+const explicitRevisionPattern = /(我改主意了|改主意|修改计划|调整一下|换个地方|换地方|换去|地点改成|位置改成|改到|不要这个|不想去这个|现在想去|预算改成|时间改成|人数改成|改成\d+\s*个?人|改成[一二两三四五六七八九十]+\s*个?人|改成下午|改成晚上|改成中午|改成明天|改成今天|晚一点出发|早点出发|晚点出发|提前一点|延后一点|还是改成|那就改成|换成)/iu;
 const sameAsBeforePattern = /(和之前一样|和刚才一样|和上一个一样|其他不变|其余不变|剩下不变|时间人数不变|时间地点人数不变)/iu;
 const weakRevisionPreferencePattern = /(改成室内|改成室外|预算低一点|预算高一点|清淡一点|热闹一点|安静一点|近一点|别太远|换个吃饭的地方|换个餐厅|换个活动|去ktv|看电影|吃烧烤|吃火锅|散步|逛街|想吃烧烤|想吃火锅|想去ktv|想看电影)/iu;
 const genericFreshRequestPattern = /(今天|今晚|明天|周末|下午|晚上|想|要)?[^。\n]{0,24}(出去玩|出游|出去逛逛|安排一下|想玩一玩|想出去玩)/iu;
@@ -235,6 +235,9 @@ function buildInheritedFields(input, latestIntent) {
     return inherited;
 }
 function buildRevisionSummary(input) {
+    if (/(改成\d+\s*个?人|改成[一二两三四五六七八九十]+\s*个?人|几个人|个人|朋友|情侣|家人|孩子|同学)/iu.test(input)) {
+        return "已调整同行人信息";
+    }
     if (/(地点改成|位置改成|换个地方|换地方|换去|现在想去|改到)/iu.test(input)) {
         return "已按你的新地点调整方案";
     }
@@ -247,11 +250,8 @@ function buildRevisionSummary(input) {
     if (/(散步|逛街|看展|电影|ktv|活动|玩什么)/iu.test(input)) {
         return "已调整活动偏好";
     }
-    if (/(下午|晚上|中午|开始|出发|小时|玩到)/iu.test(input)) {
+    if (/(下午|晚上|中午|开始|出发|小时|玩到|晚一点|早点|提前|延后|明天|今天)/iu.test(input)) {
         return "已调整时间安排";
-    }
-    if (/(几个人|个人|朋友|情侣|家人|孩子|同学)/iu.test(input)) {
-        return "已调整同行人信息";
     }
     return "已根据你的新要求更新方案";
 }

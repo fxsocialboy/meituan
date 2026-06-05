@@ -95,6 +95,12 @@ function normalizeOpenAiBaseUrl(baseUrl?: string): string {
   return trimmed.endsWith("/v1") ? trimmed : `${trimmed}/v1`;
 }
 
+function getLlmRequestTimeoutMs(): number {
+  const raw = process.env.LLM_TIMEOUT_MS?.trim();
+  const parsed = raw ? Number(raw) : Number.NaN;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 25000;
+}
+
 function toAnthropicTool(tool: LlmTool): AnthropicTool {
   return {
     name: tool.name,
@@ -281,20 +287,29 @@ async function callOpenAiLlm(params: {
 }): Promise<LlmResponse> {
   const config = getLlmConfig();
   const endpoint = `${normalizeOpenAiBaseUrl(config.baseUrl)}/chat/completions`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${config.apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: config.model,
-      messages: toOpenAiMessages(params.system, params.messages),
-      tools: toOpenAiTools(params.tools),
-      tool_choice: params.tools?.length ? "auto" : undefined,
-      max_tokens: params.maxTokens ?? 1200,
-    }),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(new Error(`LLM request timeout after ${getLlmRequestTimeoutMs()}ms`)), getLlmRequestTimeoutMs());
+  let response: Response;
+
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${config.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: config.model,
+        messages: toOpenAiMessages(params.system, params.messages),
+        tools: toOpenAiTools(params.tools),
+        tool_choice: params.tools?.length ? "auto" : undefined,
+        max_tokens: params.maxTokens ?? 1200,
+      }),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
 
   if (!response.ok) {
     const errorText = await response.text();

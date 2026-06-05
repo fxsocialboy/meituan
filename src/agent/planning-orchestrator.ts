@@ -37,7 +37,8 @@ function nowIso(): string {
 function buildJudgeSummary(judgeResult: JudgeOutput): string {
   const approved = judgeResult.approvedPlanId ? `approved ${judgeResult.approvedPlanId}` : "no approved plan";
   const best = judgeResult.bestPlanId ? `best ${judgeResult.bestPlanId}` : "no best plan";
-  return `${judgeResult.finalDecision}; ${approved}; ${best}`;
+  const stability = judgeResult.reviewStability === "degraded" ? "degraded review" : "stable review";
+  return `${judgeResult.finalDecision}; ${approved}; ${best}; ${stability}`;
 }
 
 function rankPlanIds(planJudgements: PlanJudgement[], preferredPlanId?: string): string[] {

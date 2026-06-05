@@ -23,6 +23,7 @@ import {
 import { formatPlanningReviewSummary } from "../cli/review-summary.js";
 import { type TripEventType } from "../domain/lifecycle.js";
 import { getAuthorizedCoarseLocation } from "../agent/ip-geolocation-service.js";
+import { formatNoFeasiblePlanGuidance, isNoFeasiblePlanError } from "../agent/planning-failure-guidance.js";
 import { runPlanningCycle } from "../agent/planning-orchestrator.js";
 import {
   clearPendingClarification,
@@ -549,11 +550,27 @@ async function replyWithPlanningInputResult(result: PlanningInputResult, session
       result.intent,
       result.intent.request.rawText,
     );
+    const aggregateLike = {
+      requestId: result.intent.request.requestId,
+      intent: result.intent,
+      lifecycleState: "planned",
+      plans,
+      planJudgements: planningCycle.planJudgements,
+      planningCycle: planningCycle.planningCycle,
+      selectedPlanId: undefined,
+      securedReservationRefs: [] as string[],
+      tripEvents: [] as Array<{ eventId: string; requestId: string; eventType: TripEventType; createdAt: string; note: string; stepId?: string; planId?: string }>,
+      createdAt: planningCycle.planningCycle.createdAt,
+      updatedAt: planningCycle.planningCycle.updatedAt,
+    } as const;
+    const reviewSummary = formatPlanningReviewSummary(aggregateLike);
     const reviewPrefix =
       planningCycle.status === "approved"
         ? `已完成 ${planningCycle.round} 轮规划评审，以下是已审通过方案：`
-        : `已完成 ${planningCycle.round} 轮规划评审，但还没有生成通过评审的方案。以下是最后一轮 best-effort 结果：`;
-    return { text: `${reviewPrefix}\n\n${formatPlanPresentation(result.intent, plans)}` };
+        : `已完成 ${planningCycle.round} 轮规划评审，但还没有生成通过评审的方案。以下是最后一轮 best-effort 结果，当前不可直接确认。你可以继续改时间、地点、人数或偏好后重试：`;
+    return {
+      text: [reviewPrefix, reviewSummary, formatPlanPresentation(result.intent, plans)].filter(Boolean).join("\n\n"),
+    };
   } catch (error) {
     setLatestPlanningContext(session, result.intent.request.rawText, result.intent);
     const message = error instanceof Error ? error.message : "Planning failed.";
@@ -569,6 +586,11 @@ async function replyWithPlanningInputResult(result: PlanningInputResult, session
         draft: session.pendingClarification?.draft ?? createClarificationDraft(result.intent.request.rawText),
       });
       return { text: formatClarificationQuestion(question, ["location"]) };
+    }
+    if (isNoFeasiblePlanError(message)) {
+      return {
+        text: formatNoFeasiblePlanGuidance().join("\n"),
+      };
     }
     return {
       text: [
@@ -769,7 +791,12 @@ export async function handleChatTurn(input: string, session: ChatSessionState): 
     try {
       const summary = await confirmPlan(planId, parseChatAddOns(trimmed));
       markConfirmed(session);
-      return { text: formatExecutionPresentation(summary) };
+      const recoveryHint = summary.readyToGo
+        ? undefined
+        : "你可以继续直接说换方案、改时间、改地点、改人数，或去掉失败的附加项，我会基于当前会话继续处理。";
+      return {
+        text: [formatExecutionPresentation(summary), recoveryHint].filter(Boolean).join("\n"),
+      };
     } catch (error) {
       if (error instanceof ExecutionGateError) {
         return { text: `当前不能确认这个方案。\n原因：${error.message}` };

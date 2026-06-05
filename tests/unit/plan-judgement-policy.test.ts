@@ -84,6 +84,7 @@ describe("plan judgement policy", () => {
     expect(Object.values(policy.weights).reduce((sum, value) => sum + value, 0)).toBeCloseTo(1, 6);
     expect(policy.scoreThresholds.pass).toBe(72);
     expect(policy.scoreThresholds.revise).toBe(60);
+    expect(policy.scoreThresholds.reject).toBe(45);
   });
 
   it("returns pass for a high-quality judgement", () => {
@@ -95,6 +96,26 @@ describe("plan judgement policy", () => {
     });
 
     expect(result.decision).toBe("pass");
+    expect(result.internalDecision).toBe("pass");
+    expect(result.shouldRetryPlanning).toBe(false);
+  });
+
+  it("returns pass_with_warnings internally for a passable plan with slight time-window drift", () => {
+    const result = applyJudgementPolicy({
+      totalScore: 82,
+      dimensionScores: makeDimensionScores(),
+      blockingIssues: [],
+      warnings: [
+        {
+          code: "time_window_slight_overrun",
+          severity: "warning",
+          message: "minor drift",
+        },
+      ],
+    });
+
+    expect(result.decision).toBe("pass");
+    expect(result.internalDecision).toBe("pass_with_warnings");
     expect(result.shouldRetryPlanning).toBe(false);
   });
 
@@ -112,10 +133,30 @@ describe("plan judgement policy", () => {
     });
 
     expect(result.decision).toBe("revise");
+    expect(result.internalDecision).toBe("retry_recommended");
     expect(result.shouldRetryPlanning).toBe(true);
   });
 
-  it("returns reject for a low score", () => {
+  it("returns revise when moderate time-window drift suggests replanning", () => {
+    const result = applyJudgementPolicy({
+      totalScore: 79,
+      dimensionScores: makeDimensionScores(),
+      blockingIssues: [],
+      warnings: [
+        {
+          code: "time_window_moderate_overrun",
+          severity: "warning",
+          message: "moderate drift",
+        },
+      ],
+    });
+
+    expect(result.decision).toBe("revise");
+    expect(result.internalDecision).toBe("retry_recommended");
+    expect(result.shouldRetryPlanning).toBe(true);
+  });
+
+  it("returns revise for a low but still salvageable score when there are no blocking issues", () => {
     const result = applyJudgementPolicy({
       totalScore: 52,
       dimensionScores: makeDimensionScores({
@@ -126,7 +167,25 @@ describe("plan judgement policy", () => {
       warnings: [],
     });
 
+    expect(result.decision).toBe("revise");
+    expect(result.internalDecision).toBe("retry_recommended");
+    expect(result.shouldRetryPlanning).toBe(true);
+    expect(result.reasons).toContain("Score is below the revise threshold but still worth replanning.");
+  });
+
+  it("returns reject for a very low score even without explicit blocking issues", () => {
+    const result = applyJudgementPolicy({
+      totalScore: 38,
+      dimensionScores: makeDimensionScores({
+        constraint_satisfaction: 76,
+        executability: 73,
+      }),
+      blockingIssues: [],
+      warnings: [],
+    });
+
     expect(result.decision).toBe("reject");
+    expect(result.internalDecision).toBe("reject");
     expect(result.shouldRetryPlanning).toBe(true);
   });
 
@@ -145,7 +204,26 @@ describe("plan judgement policy", () => {
     });
 
     expect(result.decision).toBe("reject");
+    expect(result.internalDecision).toBe("reject");
     expect(result.reasons).toContain("Blocking issue present.");
+  });
+
+  it("returns reject when severe time-window drift is marked as blocking", () => {
+    const result = applyJudgementPolicy({
+      totalScore: 86,
+      dimensionScores: makeDimensionScores(),
+      blockingIssues: [
+        {
+          code: "time_window_severe_overrun",
+          severity: "blocking",
+          message: "severe drift",
+        },
+      ],
+      warnings: [],
+    });
+
+    expect(result.decision).toBe("reject");
+    expect(result.internalDecision).toBe("reject");
   });
 
   it("returns reject when a critical dimension falls below threshold", () => {

@@ -439,6 +439,21 @@ describe("chat router", () => {
         expect(reply.text).toContain("LLM upstream temporarily unavailable");
         expect(reply.text).not.toContain("fetch failed");
     });
+    it("shows readable guidance when planner finds no feasible nearby plan", async () => {
+        mockedAnalyzePlanningInput.mockReset();
+        mockedRunPlanningCycle.mockReset();
+        mockedAnalyzePlanningInput.mockResolvedValueOnce({
+            status: "ready",
+            intent: makeReadyIntent(),
+        });
+        mockedRunPlanningCycle.mockRejectedValueOnce(new Error("No feasible nearby plan was available after tool-backed planning."));
+        const session = createChatSessionState();
+        const reply = await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
+        expect(reply.text).toContain("没有找到可稳定执行的附近方案");
+        expect(reply.text).toContain("时间窗口太紧");
+        expect(reply.text).toContain("换地点");
+        expect(reply.text).not.toContain("No feasible nearby plan was available after tool-backed planning.");
+    });
     it("replans within the same conversation when the user revises the current plan", async () => {
         mockedAnalyzePlanningInput.mockReset();
         mockedRunPlanningCycle.mockReset();
@@ -471,6 +486,72 @@ describe("chat router", () => {
         expect(mockedAnalyzePlanningInput).toHaveBeenLastCalledWith(expect.stringContaining("修改要求：不要这个餐厅，换清淡一点的"), { authorizedDeviceLocation: undefined });
         expect(reply.text).toContain("更新后的方案");
         expect(reply.text).toContain("已调整用餐偏好");
+        expect(session.mode).toBe("plans_shown");
+    });
+    it("replans within the same conversation when the user revises the group size after plans are shown", async () => {
+        mockedAnalyzePlanningInput.mockReset();
+        mockedRunPlanningCycle.mockReset();
+        mockedAnalyzePlanningInput
+            .mockResolvedValueOnce({
+            status: "ready",
+            intent: makeReadyIntent(),
+        })
+            .mockResolvedValueOnce({
+            status: "ready",
+            intent: parsedIntentSchema.parse({
+                ...makeReadyIntent(),
+                request: {
+                    ...makeReadyIntent().request,
+                    requestId: "req-group-revised",
+                    rawText: "今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁\n修改要求：改成三个人",
+                },
+                groupProfile: {
+                    ...makeReadyIntent().groupProfile,
+                    adults: 3,
+                },
+            }),
+        });
+        mockedRunPlanningCycle
+            .mockResolvedValueOnce(makePlanningCycle())
+            .mockResolvedValueOnce(makePlanningCycle());
+        const session = createChatSessionState();
+        await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
+        const reply = await handleChatTurn("改成三个人", session);
+        expect(mockedAnalyzePlanningInput).toHaveBeenLastCalledWith(expect.stringContaining("修改要求：改成三个人"), { authorizedDeviceLocation: undefined });
+        expect(reply.text).toContain("更新后的方案");
+        expect(reply.text).toContain("已调整同行人信息");
+        expect(session.mode).toBe("plans_shown");
+    });
+    it("replans within the same conversation when the user revises the time window after plans are shown", async () => {
+        mockedAnalyzePlanningInput.mockReset();
+        mockedRunPlanningCycle.mockReset();
+        mockedAnalyzePlanningInput
+            .mockResolvedValueOnce({
+            status: "ready",
+            intent: makeReadyIntent(),
+        })
+            .mockResolvedValueOnce({
+            status: "ready",
+            intent: parsedIntentSchema.parse({
+                ...makeReadyIntent(),
+                request: {
+                    ...makeReadyIntent().request,
+                    requestId: "req-time-revised",
+                    rawText: "今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁\n修改要求：改成下午三点到六点",
+                    preferredStartTime: "15:00",
+                    durationHours: 3,
+                },
+            }),
+        });
+        mockedRunPlanningCycle
+            .mockResolvedValueOnce(makePlanningCycle())
+            .mockResolvedValueOnce(makePlanningCycle());
+        const session = createChatSessionState();
+        await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
+        const reply = await handleChatTurn("改成下午三点到六点", session);
+        expect(mockedAnalyzePlanningInput).toHaveBeenLastCalledWith(expect.stringContaining("修改要求：改成下午三点到六点"), { authorizedDeviceLocation: undefined });
+        expect(reply.text).toContain("更新后的方案");
+        expect(reply.text).toContain("已调整时间安排");
         expect(session.mode).toBe("plans_shown");
     });
     it("starts a new request when the user explicitly asks for a new plan", async () => {
@@ -703,6 +784,179 @@ describe("chat router", () => {
         expect(reply.text).toContain("best-effort");
         expect(session.mode).toBe("selected");
     });
+    it("adds recovery guidance after confirm returns a non-ready execution summary", async () => {
+        mockedConfirmPlan.mockReset();
+        mockedConfirmPlan.mockResolvedValueOnce({
+            planId: "plan-1",
+            actions: [
+                {
+                    actionId: "failed-1",
+                    actionType: "reserve_restaurant",
+                    planId: "plan-1",
+                    status: "failed",
+                    message: "餐厅预订失败：安静小馆",
+                    failureReason: "餐厅预订失败：安静小馆",
+                    blocking: true,
+                    degraded: false,
+                    retryable: true,
+                    outcomeCode: "rejected",
+                },
+            ],
+            shareMessage: "还没完全搞定",
+            selectedAddOns: [],
+            usedRecommendedAddOns: false,
+            executionStatus: "needs_attention",
+            readyToGo: false,
+            blockingIssues: ["餐厅预订失败：安静小馆"],
+            degradedExperienceNotes: [],
+            departureAdvice: ["先补齐失败的关键预订，再决定是否按原计划出发。"],
+            receiptSummary: ["已完成 0 个动作", "1 个动作失败"],
+            outcomeMessage: "还有关键动作需要处理，当前不能直接出发：餐厅预订失败：安静小馆",
+            nextSteps: ["你也可以直接改时间、地点、人数或偏好，我会基于当前会话重新规划。"],
+        });
+        const session = createChatSessionState();
+        session.activeRequestId = "req-ready";
+        session.activePlanId = "plan-1";
+        session.lastPresentedPlanIds = ["plan-1"];
+        session.mode = "selected";
+        const reply = await handleChatTurn("确认", session);
+        expect(reply.text).toContain("当前不能直接出发");
+        expect(reply.text).toContain("你可以继续直接说换方案、改时间、改地点、改人数");
+        expect(session.mode).toBe("confirmed");
+    });
+    it("explains best-effort retry guidance when planning ends without an approved plan", async () => {
+        mockedAnalyzePlanningInput.mockReset();
+        mockedRunPlanningCycle.mockReset();
+        mockedAnalyzePlanningInput.mockResolvedValueOnce({
+            status: "ready",
+            intent: makeReadyIntent(),
+        });
+        mockedRunPlanningCycle.mockResolvedValueOnce(makePlanningCycle(makePlan(), {
+            status: "failed_after_max_rounds",
+            approvedPlanId: undefined,
+            judgeSummary: "failed; no approved plan; best plan-1; degraded review",
+            planningCycle: {
+                cycleId: "cycle-1",
+                requestId: "req-ready",
+                round: 3,
+                status: "failed_after_max_rounds",
+                candidatePlanIds: ["plan-1"],
+                judgeSummary: "failed; no approved plan; best plan-1; degraded review",
+                createdAt: "2026-06-04T00:00:00.000Z",
+                updatedAt: "2026-06-04T00:00:00.000Z",
+            },
+        }));
+        const session = createChatSessionState();
+        const reply = await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
+        expect(reply.text).toContain("best-effort");
+        expect(reply.text).toContain("当前不可直接确认");
+        expect(reply.text).toContain("继续改时间、地点、人数或偏好");
+        expect(reply.text).toContain("失败说明");
+    });
+    it("adds explicit time-conflict guidance when best-effort is caused by a tight schedule", async () => {
+        mockedAnalyzePlanningInput.mockReset();
+        mockedRunPlanningCycle.mockReset();
+        mockedAnalyzePlanningInput.mockResolvedValueOnce({
+            status: "ready",
+            intent: makeReadyIntent(),
+        });
+        mockedRunPlanningCycle.mockResolvedValueOnce(makePlanningCycle(makePlan(), {
+            status: "failed_after_max_rounds",
+            approvedPlanId: undefined,
+            planJudgements: [{
+                    planId: "plan-1",
+                    decision: "reject",
+                    totalScore: 55,
+                    scoreBand: "weak",
+                    confidence: 0.82,
+                    dimensionScores: [],
+                    blockingIssues: [],
+                    warnings: [{
+                            code: "time_window_moderate_overrun",
+                            severity: "warning",
+                            message: "The plan slightly overruns the requested window.",
+                            dimensionKey: "time_pacing",
+                            fixHint: "Extend the time window or shorten the itinerary.",
+                        }],
+                    strengths: [],
+                    plannerFeedback: {
+                        summary: "Schedule is too tight for the requested movie and meal sequence.",
+                        instructions: ["Reduce one stop or extend the available outing window."],
+                        keep: [],
+                        change: ["time window"],
+                        avoid: [],
+                    },
+                    shouldRetryPlanning: true,
+                }],
+            judgeSummary: "failed; no approved plan; best plan-1; stable review; time window overrun",
+            planningCycle: {
+                cycleId: "cycle-time-conflict",
+                requestId: "req-ready",
+                round: 3,
+                status: "failed_after_max_rounds",
+                candidatePlanIds: ["plan-1"],
+                judgeSummary: "failed; no approved plan; best plan-1; stable review; time window overrun",
+                createdAt: "2026-06-04T00:00:00.000Z",
+                updatedAt: "2026-06-04T00:00:00.000Z",
+            },
+        }));
+        const session = createChatSessionState();
+        const reply = await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
+        expect(reply.text).toContain("时间窗口比较紧");
+        expect(reply.text).toContain("延长可玩时长");
+    });
+    it("adds explicit supply guidance when best-effort is caused by nearby availability shortage", async () => {
+        mockedAnalyzePlanningInput.mockReset();
+        mockedRunPlanningCycle.mockReset();
+        mockedAnalyzePlanningInput.mockResolvedValueOnce({
+            status: "ready",
+            intent: makeReadyIntent(),
+        });
+        mockedRunPlanningCycle.mockResolvedValueOnce(makePlanningCycle(makePlan(), {
+            status: "failed_after_max_rounds",
+            approvedPlanId: undefined,
+            planJudgements: [{
+                    planId: "plan-1",
+                    decision: "reject",
+                    totalScore: 52,
+                    scoreBand: "weak",
+                    confidence: 0.84,
+                    dimensionScores: [],
+                    blockingIssues: [{
+                            code: "nearby_supply_unavailable",
+                            severity: "blocking",
+                            message: "No nearby activity supply matched the request.",
+                            dimensionKey: "executability",
+                            fixHint: "Change location, widen radius, or switch activity type.",
+                        }],
+                    warnings: [],
+                    strengths: [],
+                    plannerFeedback: {
+                        summary: "No feasible nearby plan was available after tool-backed planning.",
+                        instructions: ["Try a broader radius or a different activity type."],
+                        keep: [],
+                        change: ["location or activity type"],
+                        avoid: [],
+                    },
+                    shouldRetryPlanning: true,
+                }],
+            judgeSummary: "failed; no approved plan; best plan-1; stable review; no feasible nearby plan",
+            planningCycle: {
+                cycleId: "cycle-supply-conflict",
+                requestId: "req-ready",
+                round: 3,
+                status: "failed_after_max_rounds",
+                candidatePlanIds: ["plan-1"],
+                judgeSummary: "failed; no approved plan; best plan-1; stable review; no feasible nearby plan",
+                createdAt: "2026-06-04T00:00:00.000Z",
+                updatedAt: "2026-06-04T00:00:00.000Z",
+            },
+        }));
+        const session = createChatSessionState();
+        const reply = await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
+        expect(reply.text).toContain("可用供给不足");
+        expect(reply.text).toContain("换一个地点附近重新搜");
+    });
     it("keeps merged revision context after a replanning failure", async () => {
         mockedAnalyzePlanningInput.mockReset();
         mockedRunPlanningCycle.mockReset();
@@ -796,6 +1050,49 @@ describe("chat router", () => {
         const reply = await handleChatTurn("我想吃烧烤", session);
         expect(mockedAnalyzePlanningInput).toHaveBeenLastCalledWith(expect.stringContaining("修改要求：我想吃烧烤"), { authorizedDeviceLocation: undefined });
         expect(reply.text).toContain("更新后的方案");
+        expect(session.mode).toBe("plans_shown");
+    });
+    it("replans after selection when the user changes preference before confirmation", async () => {
+        mockedAnalyzePlanningInput.mockReset();
+        mockedRunPlanningCycle.mockReset();
+        mockedSelectPlan.mockReset();
+        const primaryPlan = makePlan();
+        const fallbackPlan = planCandidateSchema.parse({
+            ...makePlan(),
+            planId: "plan-2",
+            title: "备选方案",
+            fallbackLevel: "fallback",
+        });
+        mockedAnalyzePlanningInput
+            .mockResolvedValueOnce({
+            status: "ready",
+            intent: makeReadyIntent(),
+        })
+            .mockResolvedValueOnce({
+            status: "ready",
+            intent: parsedIntentSchema.parse({
+                ...makeReadyIntent(),
+                request: {
+                    ...makeReadyIntent().request,
+                    requestId: "req-selected-revised",
+                    rawText: "今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁\n修改要求：我想吃火锅",
+                },
+            }),
+        });
+        mockedRunPlanningCycle
+            .mockResolvedValueOnce(makePlanningCycle(primaryPlan))
+            .mockResolvedValueOnce(makePlanningCycle(primaryPlan));
+        mockedSelectPlan.mockReturnValue({
+            requestId: "req-ready",
+            plans: [primaryPlan, fallbackPlan],
+        });
+        const session = createChatSessionState();
+        await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
+        await handleChatTurn("选方案一", session);
+        const reply = await handleChatTurn("我想吃火锅", session);
+        expect(mockedAnalyzePlanningInput).toHaveBeenLastCalledWith(expect.stringContaining("修改要求：我想吃火锅"), { authorizedDeviceLocation: undefined });
+        expect(reply.text).toContain("更新后的方案");
+        expect(reply.text).toContain("已调整用餐偏好");
         expect(session.mode).toBe("plans_shown");
     });
     it("keeps context after a location revision and then a weak preference-only revision", async () => {

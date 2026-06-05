@@ -76,6 +76,26 @@ describe("routeConversationIntent", () => {
             expect(result.mergedRequest).toContain("start_time: 14:00开始");
         }
     });
+    it("treats a short group-size change as plan revision", () => {
+        const result = routeConversationIntent("改成三个人", makeIntent(), makeIntent().request.rawText);
+        expect(result.kind).toBe("plan_revision");
+        if (result.kind === "plan_revision") {
+            expect(result.mergedRequest).toContain("修改要求：改成三个人");
+            expect(result.mergedRequest).toContain("location: 阜新市解放广场附近");
+            expect(result.mergedRequest).toContain("start_time: 14:00开始");
+            expect(result.revisionSummary).toContain("同行人信息");
+        }
+    });
+    it("treats a short time-window change as plan revision", () => {
+        const result = routeConversationIntent("改成下午三点到六点", makeIntent(), makeIntent().request.rawText);
+        expect(result.kind).toBe("plan_revision");
+        if (result.kind === "plan_revision") {
+            expect(result.mergedRequest).toContain("修改要求：改成下午三点到六点");
+            expect(result.mergedRequest).toContain("location: 阜新市解放广场附近");
+            expect(result.mergedRequest).toContain("group: 和朋友一起，4个人");
+            expect(result.revisionSummary).toContain("时间安排");
+        }
+    });
     it("treats a generic outing opener as a new request instead of inheriting the old plan", () => {
         const result = routeConversationIntent("我今天要出去玩", makeIntent(), makeIntent().request.rawText);
         expect(result.kind).toBe("new_request");

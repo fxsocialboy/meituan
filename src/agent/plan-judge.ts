@@ -21,6 +21,7 @@ const dimensionOrder = [
 ] as const;
 
 const finalDecisionSchema = z.enum(["approved", "replan", "failed"]);
+const reviewStabilitySchema = z.enum(["stable", "degraded"]);
 
 const externalJudgeContextSchema = z.object({
   weather: z.unknown().optional(),
@@ -45,6 +46,7 @@ const judgeOutputSchema = z.object({
   finalDecision: finalDecisionSchema,
   approvedPlanId: z.string().optional(),
   bestPlanId: z.string().optional(),
+  reviewStability: reviewStabilitySchema.default("stable"),
   feedbackForPlanner: z
     .object({
       summary: z.string().min(1),
@@ -68,7 +70,9 @@ export type JudgeInput = {
   maxRounds?: number;
 };
 export type JudgeFinalDecision = z.infer<typeof finalDecisionSchema>;
+export type ReviewStability = z.infer<typeof reviewStabilitySchema>;
 export type JudgeOutput = z.infer<typeof judgeOutputSchema>;
+
 type CalibrationExternalContext = {
   weather?: {
     weatherCondition?: string;
@@ -86,6 +90,9 @@ const judgeSystemPrompt = [
   "Constraint satisfaction must explicitly evaluate time-window fit, explicit indoor/outdoor requirements, explicit activity preference hit, and explicit meal preference hit.",
   "Personalization must explicitly evaluate relationship-type fit, explicit activity preference hit, explicit meal preference hit, budget fit, and weather fit.",
   "Time pacing must explicitly evaluate whether activity duration fits the activity type, whether meal duration fits the meal type, whether the structure is too thin for long time windows, and whether the flow is too packed for short windows.",
+  "Treat optional or add-on steps as lower severity than mainline failures. Do not fail the whole plan just because an optional step is weak.",
+  "Evaluate the actual activity semantics instead of generic place labels. For example, movie means cinema-like content and ktv means karaoke-like content.",
+  "Use plannerFeedback to preserve what already works, point to the highest-priority mismatch, and explicitly tell the planner what to avoid repeating.",
   "Robustness must distinguish between vague fallback language and concrete fallback paths.",
   "Do not omit dimensions and do not invent extra dimensions.",
   "If information is missing or uncertain, be conservative and reflect uncertainty in reasons, warnings, or confidence.",
@@ -295,7 +302,135 @@ function normalizeJudgement(rawJudgement: PlanJudgement): PlanJudgement {
     decision: policy.decision,
     scoreBand: policy.scoreBand,
     shouldRetryPlanning: policy.shouldRetryPlanning,
+    plannerFeedback: {
+      ...rawJudgement.plannerFeedback,
+      summary:
+        policy.internalDecision === "pass_with_warnings"
+          ? `${rawJudgement.plannerFeedback.summary} Timing is acceptable but carries minor schedule drift.`
+          : rawJudgement.plannerFeedback.summary,
+    },
   };
+}
+
+function makeSyntheticDimensionScores(baseScore: number): PlanJudgement["dimensionScores"] {
+  const weights = [0.22, 0.16, 0.18, 0.14, 0.08, 0.1, 0.07, 0.05];
+  return dimensionOrder.map((key, index) => ({
+    key,
+    label: key,
+    score: baseScore,
+    weightedScore: Number((baseScore * weights[index]!).toFixed(2)),
+    weight: weights[index]!,
+    reasons: ["Judge structured output was unstable, so this plan used a local fallback review."],
+    blocking: false,
+  }));
+}
+
+function buildDegradedJudgement(input: {
+  plan: PlanCandidate;
+  evidence: PreJudgeEvidence;
+}): PlanJudgement {
+  const hardFailure =
+    input.evidence.hardConstraintViolations.length > 0
+    || input.evidence.missingCoreSteps
+    || !input.evidence.activityAvailable
+    || !input.evidence.restaurantAvailable;
+  const totalScore = hardFailure ? 42 : Math.max(48, Math.min(59, Math.round(input.plan.suitabilityScore * 0.75)));
+  const decision: PlanJudgement["decision"] = hardFailure ? "reject" : "revise";
+  const scoreBand: PlanJudgement["scoreBand"] = totalScore >= 60 ? "borderline" : totalScore >= 40 ? "weak" : "failed";
+
+  return planJudgementSchema.parse({
+    planId: input.plan.planId,
+    decision,
+    totalScore,
+    scoreBand,
+    confidence: 0.35,
+    dimensionScores: makeSyntheticDimensionScores(totalScore),
+    blockingIssues: hardFailure
+      ? [
+          {
+            code: "judge_output_unstable_with_hard_constraints",
+            severity: "blocking",
+            message: "Judge output was unstable, and local pre-judge evidence also indicates this plan is unsafe to approve.",
+            dimensionKey: "constraint_satisfaction",
+            fixHint: "Rebuild the plan around cleaner hard-constraint fit and stronger availability.",
+          },
+        ]
+      : [],
+    warnings: [
+      {
+        code: "judge_output_unstable",
+        severity: "warning",
+        message: "The review model did not finish a stable structured judgement, so a local fallback review was used.",
+        dimensionKey: "communication_quality",
+        fixHint: "Treat this result as best-effort and retry if you want a cleaner reviewed plan.",
+      },
+    ],
+    strengths: hardFailure ? [] : ["A fallback local review kept the plan deliverable instead of surfacing a raw internal error."],
+    plannerFeedback: {
+      summary: hardFailure
+        ? "Judge output was unstable, and local evidence suggests this plan still misses core feasibility checks."
+        : "Judge output was unstable, so this plan was kept as a best-effort reviewed fallback.",
+      instructions: ["Prefer a slightly simpler and tighter plan if the same request keeps producing unstable reviews."],
+      keep: hardFailure ? [] : ["Keep the best-effort candidate available to the user as a non-confirmable fallback."],
+      change: [
+        hardFailure
+          ? "Rebuild the plan so hard constraints and availability checks are cleaner before review."
+          : "Retry with a more explicit and slightly tighter plan so judge can return a stable structured result.",
+      ],
+      avoid: ["Do not expose raw structured-output failures directly to the user."],
+    },
+    shouldRetryPlanning: true,
+  });
+}
+
+function logAndBuildDegradedJudgement(input: {
+  intent: ParsedIntent;
+  plan: PlanCandidate;
+  evidence: PreJudgeEvidence;
+  currentRound: number;
+  maxRounds: number;
+  reason: string;
+  traceId?: string;
+  responseText?: string;
+  validationError?: string;
+  repairError?: string;
+}): PlanJudgement {
+  if (input.validationError || input.repairError) {
+    logEvent({
+      component: "plan-judge",
+      eventType: "judge.repair_failed",
+      requestId: input.intent.request.requestId,
+      planId: input.plan.planId,
+      traceId: input.traceId,
+      payload: {
+        validationError: input.validationError ?? input.reason,
+        repairError: input.repairError ?? input.reason,
+        responseText: input.responseText ?? "",
+      },
+    });
+  }
+
+  const degraded = buildDegradedJudgement({
+    plan: input.plan,
+    evidence: input.evidence,
+  });
+
+  logEvent({
+    component: "plan-judge",
+    eventType: "judge.degraded_fallback_used",
+    requestId: input.intent.request.requestId,
+    planId: input.plan.planId,
+    traceId: input.traceId,
+    payload: {
+      currentRound: input.currentRound,
+      maxRounds: input.maxRounds,
+      totalScore: degraded.totalScore,
+      decision: degraded.decision,
+      reason: input.reason,
+    },
+  });
+
+  return degraded;
 }
 
 function buildJudgeRepairMessage(input: {
@@ -355,7 +490,7 @@ async function repairJudgeResult(input: {
   const response = await callLlm({
     system: judgeRepairPrompt,
     messages: [{ role: "user", content: buildJudgeRepairMessage(input, rawText, errorMessage) }],
-    maxTokens: 2200,
+    maxTokens: 1600,
   });
 
   const parsed = planJudgementSchema.parse(coerceRawJudgement(extractJson(response.text)));
@@ -385,24 +520,44 @@ function pickPlannerFeedback(planJudgements: PlanJudgement[], approvedPlanId?: s
     return undefined;
   }
 
-  return sortJudgements(planJudgements)[0]?.plannerFeedback;
+  const best = sortJudgements(planJudgements)[0]?.plannerFeedback;
+  if (!best) {
+    return undefined;
+  }
+
+  const unstableCount = planJudgements.filter((item) =>
+    item.warnings.some((warning) => warning.code === "judge_output_unstable")).length;
+  if (unstableCount === 0) {
+    return best;
+  }
+
+  return {
+    ...best,
+    summary: `${best.summary} ${unstableCount} 条方案的评审输出未完全稳定，系统已按 best-effort 兜底。`,
+  };
 }
 
 function resolveFinalDecision(planJudgements: PlanJudgement[], currentRound: number, maxRounds: number): {
   finalDecision: JudgeFinalDecision;
   approvedPlanId?: string;
   bestPlanId?: string;
+  reviewStability: ReviewStability;
 } {
   const sorted = sortJudgements(planJudgements);
   const passed = sorted.filter((item) => item.decision === "pass");
   const approvedPlanId = passed[0]?.planId;
   const bestPlanId = sorted[0]?.planId;
+  const reviewStability: ReviewStability = planJudgements.some((item) =>
+    item.warnings.some((warning) => warning.code === "judge_output_unstable"))
+    ? "degraded"
+    : "stable";
 
   if (approvedPlanId) {
     return {
       finalDecision: "approved",
       approvedPlanId,
       bestPlanId,
+      reviewStability,
     };
   }
 
@@ -411,6 +566,7 @@ function resolveFinalDecision(planJudgements: PlanJudgement[], currentRound: num
   return {
     finalDecision: canRetry ? "replan" : "failed",
     bestPlanId,
+    reviewStability,
   };
 }
 
@@ -460,11 +616,36 @@ export async function judgeSinglePlan(input: {
     },
   });
 
-  const response = await callLlm({
-    system: judgeSystemPrompt,
-    messages,
-    maxTokens: 2200,
-  });
+  let response;
+  try {
+    response = await callLlm({
+      system: judgeSystemPrompt,
+      messages,
+      maxTokens: 1800,
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "Judge LLM request failed.";
+    logEvent({
+      component: "plan-judge",
+      eventType: "judge.llm_failed",
+      requestId: input.intent.request.requestId,
+      planId: input.plan.planId,
+      payload: {
+        currentRound,
+        maxRounds,
+        errorMessage,
+      },
+    });
+
+    return logAndBuildDegradedJudgement({
+      intent: input.intent,
+      plan: input.plan,
+      evidence: input.evidence,
+      currentRound,
+      maxRounds,
+      reason: "judge_llm_failed",
+    });
+  }
 
   let complete: PlanJudgement;
   try {
@@ -490,13 +671,35 @@ export async function judgeSinglePlan(input: {
         currentRound,
         maxRounds,
       }, response.text, errorMessage);
-    } catch {
-      throw new Error("Judge returned invalid structured output after repair.");
+    } catch (repairError) {
+      const repairMessage = repairError instanceof Error ? repairError.message : "Judge repair failed.";
+      return logAndBuildDegradedJudgement({
+        intent: input.intent,
+        plan: input.plan,
+        evidence: input.evidence,
+        currentRound,
+        maxRounds,
+        reason: "judge_output_repair_failed",
+        traceId: response.traceId,
+        responseText: response.text,
+        validationError: errorMessage,
+        repairError: repairMessage,
+      });
     }
   }
 
   if (complete.planId !== input.plan.planId) {
-    throw new Error(`Judge output planId mismatch: expected ${input.plan.planId}, received ${complete.planId}.`);
+    return logAndBuildDegradedJudgement({
+      intent: input.intent,
+      plan: input.plan,
+      evidence: input.evidence,
+      currentRound,
+      maxRounds,
+      reason: "judge_output_plan_id_mismatch",
+      traceId: response.traceId,
+      responseText: response.text,
+      validationError: `Judge output planId mismatch: expected ${input.plan.planId}, received ${complete.planId}.`,
+    });
   }
 
   const calibrationContext: CalibrationExternalContext | undefined = input.externalContext
@@ -595,6 +798,7 @@ export async function judgePlans(input: JudgeInput): Promise<JudgeOutput> {
     finalDecision: decision.finalDecision,
     approvedPlanId: decision.approvedPlanId,
     bestPlanId: decision.bestPlanId,
+    reviewStability: decision.reviewStability,
     feedbackForPlanner: pickPlannerFeedback(planJudgements, decision.approvedPlanId),
   };
 

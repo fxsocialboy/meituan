@@ -59,4 +59,32 @@ describe("callLlm retry behavior", () => {
         await assertion;
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
+    it("aborts stalled requests and retries them as transient failures", async () => {
+        fetchMock
+            .mockImplementationOnce(async (_url, init) => new Promise((_, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+                reject(init.signal?.reason ?? new Error("AbortError"));
+            });
+        }))
+            .mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({
+                choices: [{ finish_reason: "stop", message: { content: "after-timeout" } }],
+            }),
+        });
+        process.env.LLM_TIMEOUT_MS = "10";
+        const { callLlm } = await import("../../src/agent/llm-client.js");
+        const promise = callLlm({
+            system: "test",
+            messages: [{ role: "user", content: "hi" }],
+        });
+        await vi.runAllTimersAsync();
+        const result = await promise;
+        expect(result.text).toBe("after-timeout");
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(logEventMock).toHaveBeenCalledWith(expect.objectContaining({
+            eventType: "llm.retry",
+        }));
+        delete process.env.LLM_TIMEOUT_MS;
+    });
 });

@@ -1,6 +1,6 @@
 import { type ParsedIntent } from "../domain/intent.js";
 import { type PlanCandidate, type PlanStep } from "../domain/itinerary.js";
-import { type PlanJudgement, type JudgementDimensionKey, type JudgementIssue, type PlannerFeedback } from "../domain/plan-judgement.js";
+import { type JudgementDimensionKey, type JudgementIssue, type PlanJudgement, type PlannerFeedback } from "../domain/plan-judgement.js";
 import { type PreJudgeEvidence } from "../domain/plan-prejudge.js";
 
 type ExternalJudgeWeatherContext = {
@@ -19,6 +19,8 @@ type CalibrationInput = {
   };
   judgement: PlanJudgement;
 };
+
+type TimeWindowFit = "on_time" | "slight_overrun" | "moderate_overrun" | "severe_overrun" | "unknown";
 
 function appendUnique(values: string[], value: string) {
   if (value && !values.includes(value)) {
@@ -88,6 +90,19 @@ function recomputeTotalScore(judgement: PlanJudgement): PlanJudgement {
   return judgement;
 }
 
+function parseClock(value: string | undefined): number | undefined {
+  if (!value || !/^\d{2}:\d{2}$/u.test(value)) {
+    return undefined;
+  }
+
+  const [hours, minutes] = value.split(":").map((part) => Number(part));
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    return undefined;
+  }
+
+  return hours * 60 + minutes;
+}
+
 function extractExplicitActivityPreferences(intent: ParsedIntent): string[] {
   return intent.request.activityCategories.filter((category) => category !== "unspecified");
 }
@@ -98,6 +113,91 @@ function extractExplicitMealPreferences(intent: ParsedIntent): string[] {
 
 function getPrimaryStep(plan: PlanCandidate, stepType: "activity" | "meal"): PlanStep | undefined {
   return plan.steps.find((step) => step.stepType === stepType);
+}
+
+function getSteps(plan: PlanCandidate, stepType: "activity" | "meal" | "add_on"): PlanStep[] {
+  return plan.steps.filter((step) => step.stepType === stepType);
+}
+
+function looksOptionalStep(step: PlanStep): boolean {
+  if (step.stepType === "add_on") {
+    return true;
+  }
+
+  if (step.executionPolicy === "optional") {
+    return true;
+  }
+
+  return step.notes.some((note) => /(optional|add-on|addon|if time allows|可选|附加|如果时间允许)/iu.test(note));
+}
+
+function getMainlineActivitySteps(plan: PlanCandidate): PlanStep[] {
+  return getSteps(plan, "activity").filter((step) => !looksOptionalStep(step));
+}
+
+function getOptionalSteps(plan: PlanCandidate): PlanStep[] {
+  return plan.steps.filter((step) => looksOptionalStep(step));
+}
+
+function getMainlineScheduledWindow(plan: PlanCandidate): { startMinutes?: number; endMinutes?: number } {
+  const mainline = plan.steps.filter((step) => !looksOptionalStep(step));
+  const startMinutes = parseClock(mainline[0]?.startTime);
+  const endMinutes = parseClock(mainline.at(-1)?.endTime);
+  return { startMinutes, endMinutes };
+}
+
+function assessTimeWindowFit(input: CalibrationInput): {
+  fit: TimeWindowFit;
+  requestedStartMinutes?: number;
+  requestedEndMinutes?: number;
+  actualStartMinutes?: number;
+  actualEndMinutes?: number;
+  startDriftMinutes: number;
+  endOverrunMinutes: number;
+} {
+  const requestedStartMinutes = parseClock(input.intent.request.preferredStartTime);
+  const durationHours = input.intent.request.durationHours;
+  const { startMinutes: actualStartMinutes, endMinutes: actualEndMinutes } = getMainlineScheduledWindow(input.plan);
+
+  if (
+    requestedStartMinutes === undefined ||
+    durationHours === undefined ||
+    actualStartMinutes === undefined ||
+    actualEndMinutes === undefined
+  ) {
+    return {
+      fit: "unknown",
+      requestedStartMinutes,
+      actualStartMinutes,
+      actualEndMinutes,
+      startDriftMinutes: 0,
+      endOverrunMinutes: 0,
+    };
+  }
+
+  const requestedEndMinutes = requestedStartMinutes + durationHours * 60;
+  const startDriftMinutes = Math.abs(actualStartMinutes - requestedStartMinutes);
+  const endOverrunMinutes = Math.max(0, actualEndMinutes - requestedEndMinutes);
+  const worstDrift = Math.max(startDriftMinutes, endOverrunMinutes);
+
+  let fit: TimeWindowFit = "on_time";
+  if (worstDrift > 35 || endOverrunMinutes > 35) {
+    fit = "severe_overrun";
+  } else if (worstDrift > 20 || endOverrunMinutes > 20) {
+    fit = "moderate_overrun";
+  } else if (worstDrift > 0 || endOverrunMinutes > 0) {
+    fit = "slight_overrun";
+  }
+
+  return {
+    fit,
+    requestedStartMinutes,
+    requestedEndMinutes,
+    actualStartMinutes,
+    actualEndMinutes,
+    startDriftMinutes,
+    endOverrunMinutes,
+  };
 }
 
 function stepText(step: PlanStep | undefined): string {
@@ -132,6 +232,14 @@ function matchActivityPreference(step: PlanStep | undefined, preferences: string
   return preferences.some((preference) => categoryPatterns[preference]?.some((pattern) => pattern.test(text)));
 }
 
+function matchActivityPreferenceAcrossSteps(steps: PlanStep[], preferences: string[]): boolean {
+  if (preferences.length === 0) {
+    return true;
+  }
+
+  return steps.some((step) => matchActivityPreference(step, preferences));
+}
+
 function matchMealPreference(step: PlanStep | undefined, preferences: string[]): boolean {
   if (!step || preferences.length === 0) {
     return true;
@@ -159,11 +267,16 @@ function matchMealPreference(step: PlanStep | undefined, preferences: string[]):
 }
 
 function stepLooksOutdoor(step: PlanStep | undefined): boolean {
-  return /(park|outdoor|walk|citywalk|公园|户外|散步|景点|广场)/u.test(stepText(step));
+  const text = stepText(step);
+  if (stepLooksIndoor(step)) {
+    return false;
+  }
+
+  return /(park|outdoor|walk|citywalk|公园|户外|散步|景点)/u.test(text);
 }
 
 function stepLooksIndoor(step: PlanStep | undefined): boolean {
-  return /(indoor|cinema|movie|mall|ktv|museum|影院|影城|商场|ktv|博物馆|室内)/u.test(stepText(step));
+  return /(indoor|cinema|movie|mall|ktv|museum|影院|影城|商场|博物馆|室内)/u.test(stepText(step));
 }
 
 function appendPlannerFeedback(feedback: PlannerFeedback, kind: "change" | "avoid" | "keep" | "instructions", message: string) {
@@ -173,10 +286,11 @@ function appendPlannerFeedback(feedback: PlannerFeedback, kind: "change" | "avoi
 function applyExplicitPreferenceCalibration(input: CalibrationInput, judgement: PlanJudgement) {
   const activityPrefs = extractExplicitActivityPreferences(input.intent);
   const mealPrefs = extractExplicitMealPreferences(input.intent);
-  const activityStep = getPrimaryStep(input.plan, "activity");
+  const mainlineActivitySteps = getMainlineActivitySteps(input.plan);
+  const activityStep = mainlineActivitySteps[0] ?? getPrimaryStep(input.plan, "activity");
   const mealStep = getPrimaryStep(input.plan, "meal");
 
-  if (activityPrefs.length > 0 && !matchActivityPreference(activityStep, activityPrefs)) {
+  if (activityPrefs.length > 0 && !matchActivityPreferenceAcrossSteps(mainlineActivitySteps, activityPrefs)) {
     updateDimension(judgement, "constraint_satisfaction", {
       delta: -20,
       cap: 74,
@@ -196,6 +310,8 @@ function applyExplicitPreferenceCalibration(input: CalibrationInput, judgement: 
     });
     appendPlannerFeedback(judgement.plannerFeedback, "change", "Make the main activity directly match the user's explicit requested activity.");
     appendPlannerFeedback(judgement.plannerFeedback, "avoid", "Do not keep plans whose main activity misses the user's explicit requested activity.");
+  } else if (activityPrefs.length > 0) {
+    appendPlannerFeedback(judgement.plannerFeedback, "keep", "Keep the main activity aligned with the user's explicit requested activity.");
   }
 
   if (mealPrefs.length > 0 && !matchMealPreference(mealStep, mealPrefs)) {
@@ -218,12 +334,30 @@ function applyExplicitPreferenceCalibration(input: CalibrationInput, judgement: 
     });
     appendPlannerFeedback(judgement.plannerFeedback, "change", "Make the main meal directly match the user's explicit dining preference.");
     appendPlannerFeedback(judgement.plannerFeedback, "avoid", "Do not keep plans whose main meal misses the user's explicit dining preference.");
+  } else if (mealPrefs.length > 0) {
+    appendPlannerFeedback(judgement.plannerFeedback, "keep", "Keep the dining step aligned with the user's explicit dining preference.");
+  }
+
+  if (activityStep && activityPrefs.length > 0 && matchActivityPreference(activityStep, activityPrefs)) {
+    updateDimension(judgement, "personalization", {
+      delta: 4,
+      cap: 100,
+      reason: "The plan directly matches the user's explicit activity preference.",
+    });
+  }
+
+  if (mealStep && mealPrefs.length > 0 && matchMealPreference(mealStep, mealPrefs)) {
+    updateDimension(judgement, "personalization", {
+      delta: 3,
+      cap: 100,
+      reason: "The meal directly matches the user's explicit dining preference.",
+    });
   }
 }
 
 function applyWeatherAndIndoorOutdoorCalibration(input: CalibrationInput, judgement: PlanJudgement) {
-  const weatherPreference = input.intent.request.weatherPreference;
-  const activityStep = getPrimaryStep(input.plan, "activity");
+  const weatherPreference = input.externalContext?.weather?.effectiveWeatherPreference ?? input.intent.request.weatherPreference;
+  const activityStep = getMainlineActivitySteps(input.plan)[0] ?? getPrimaryStep(input.plan, "activity");
   const weatherCondition = input.externalContext?.weather?.weatherCondition ?? "unknown";
   const explicitIndoor = weatherPreference === "indoor";
   const explicitOutdoor = weatherPreference === "outdoor";
@@ -294,22 +428,38 @@ function applyWeatherAndIndoorOutdoorCalibration(input: CalibrationInput, judgem
       fixHint: "Prefer an indoor main activity or provide a more concrete weather fallback.",
     });
     appendPlannerFeedback(judgement.plannerFeedback, "change", "Adjust the main activity so it fits the current weather better.");
+  } else if (looksIndoor && (explicitIndoor || badWeather)) {
+    updateDimension(judgement, "personalization", {
+      delta: 4,
+      cap: 100,
+      reason: "The indoor main activity is aligned with the weather context.",
+    });
+    appendPlannerFeedback(judgement.plannerFeedback, "keep", "Keep the weather-aligned indoor main activity.");
   }
 }
 
 function applyRelationshipCalibration(input: CalibrationInput, judgement: PlanJudgement) {
   const groupType = input.intent.groupProfile.groupType;
   const mealStep = getPrimaryStep(input.plan, "meal");
-  const activityStep = getPrimaryStep(input.plan, "activity");
+  const activityStep = getMainlineActivitySteps(input.plan)[0] ?? getPrimaryStep(input.plan, "activity");
   const mealText = stepText(mealStep);
   const activityText = stepText(activityStep);
+  const combinedText = `${activityText} ${mealText}`;
 
-  if (groupType === "couple" && /(快餐|snack|food court|mall basic|食其家)/u.test(mealText)) {
+  if (groupType === "couple" && /(snack|food court|mall basic|快餐|食其家)/u.test(mealText)) {
     updateDimension(judgement, "personalization", {
       delta: -10,
       reason: "The dining choice feels too utilitarian for a couple outing.",
     });
     appendPlannerFeedback(judgement.plannerFeedback, "change", "Use a dining choice with stronger date-night or conversation fit for a couple outing.");
+  }
+
+  if (groupType === "couple" && /(movie|cinema|ktv|tea|dessert|date|电影|影院|茶|甜品|约会)/u.test(combinedText)) {
+    updateDimension(judgement, "personalization", {
+      delta: 4,
+      cap: 100,
+      reason: "The activity and dining tone fit a couple outing well.",
+    });
   }
 
   if (groupType === "family" && /(bar|酒|ktv|adult-focused)/u.test(activityText)) {
@@ -326,14 +476,25 @@ function applyRelationshipCalibration(input: CalibrationInput, judgement: PlanJu
       reason: "The dining tone feels more date-oriented than friend-oriented.",
     });
   }
+
+  if (groupType === "friends" && /(ktv|karaoke|bbq|hotpot|arcade|barbecue|火锅|烧烤|唱歌|电玩)/u.test(combinedText)) {
+    updateDimension(judgement, "personalization", {
+      delta: 4,
+      cap: 100,
+      reason: "The plan carries a social tone that fits a friend outing well.",
+    });
+  }
 }
 
 function applyTimePacingCalibration(input: CalibrationInput, judgement: PlanJudgement) {
-  const activityStep = getPrimaryStep(input.plan, "activity");
+  const mainlineActivitySteps = getMainlineActivitySteps(input.plan);
+  const activityStep = mainlineActivitySteps[0] ?? getPrimaryStep(input.plan, "activity");
   const mealStep = getPrimaryStep(input.plan, "meal");
+  const optionalSteps = getOptionalSteps(input.plan);
   const activityPrefs = extractExplicitActivityPreferences(input.intent);
   const mealPrefs = extractExplicitMealPreferences(input.intent);
   const durationHours = input.intent.request.durationHours ?? 0;
+  const totalMainlineActivityMinutes = mainlineActivitySteps.reduce((sum, step) => sum + (step.durationMinutes ?? 0), 0);
 
   if (activityPrefs.includes("movie") && activityStep?.durationMinutes !== undefined && activityStep.durationMinutes < 110) {
     updateDimension(judgement, "time_pacing", {
@@ -356,11 +517,29 @@ function applyTimePacingCalibration(input: CalibrationInput, judgement: PlanJudg
     });
   }
 
-  if (durationHours >= 5 && input.plan.steps.filter((step) => step.stepType === "activity").length <= 1) {
+  if (durationHours >= 5 && mainlineActivitySteps.length <= 1 && totalMainlineActivityMinutes < 150 && optionalSteps.length === 0) {
     updateDimension(judgement, "time_pacing", {
-      delta: -8,
+      delta: -10,
       reason: "The structure feels thin for a larger time window.",
     });
+    appendPlannerFeedback(judgement.plannerFeedback, "change", "For a longer time window, add one more meaningful activity or extend the main activity more realistically.");
+  }
+
+  if (durationHours <= 3 && mainlineActivitySteps.length >= 2) {
+    updateDimension(judgement, "time_pacing", {
+      delta: -10,
+      reason: "The structure feels too packed for a short time window.",
+    });
+    appendPlannerFeedback(judgement.plannerFeedback, "avoid", "Do not stack multiple main activities into a short time window.");
+  }
+
+  if (optionalSteps.length > 0 && durationHours >= 5) {
+    updateDimension(judgement, "time_pacing", {
+      delta: 4,
+      cap: 100,
+      reason: "The plan uses optional follow-up steps to better fill a longer time window.",
+    });
+    appendPlannerFeedback(judgement.plannerFeedback, "keep", "Keep optional follow-up steps clearly separated from the main line for longer outings.");
   }
 
   if (input.evidence.durationFit === "short" || input.evidence.durationFit === "long") {
@@ -372,6 +551,95 @@ function applyTimePacingCalibration(input: CalibrationInput, judgement: PlanJudg
   }
 }
 
+function applyTimeWindowToleranceCalibration(input: CalibrationInput, judgement: PlanJudgement) {
+  const timeWindow = assessTimeWindowFit(input);
+  if (timeWindow.fit === "unknown") {
+    return;
+  }
+
+  if (timeWindow.fit === "slight_overrun") {
+    updateDimension(judgement, "constraint_satisfaction", {
+      delta: -4,
+      reason: "The plan slightly drifts from the requested time window but is still realistically deliverable.",
+    });
+    updateDimension(judgement, "time_pacing", {
+      delta: -4,
+      reason: "The schedule has minor time-window drift that should be tightened if possible.",
+    });
+    pushIssue(judgement.warnings, {
+      code: "time_window_slight_overrun",
+      severity: "warning",
+      message: `The plan slightly drifts from the requested time window by about ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes.`,
+      dimensionKey: "constraint_satisfaction",
+      fixHint: "Tighten start and handoff timing if an equally strong option is available.",
+    });
+    appendPlannerFeedback(judgement.plannerFeedback, "change", "Keep the same structure but tighten timing so the plan fits closer to the requested time window.");
+    appendPlannerFeedback(judgement.plannerFeedback, "avoid", "Do not let small timing drift grow when a comparable tighter schedule is available.");
+    return;
+  }
+
+  if (timeWindow.fit === "moderate_overrun") {
+    updateDimension(judgement, "constraint_satisfaction", {
+      delta: -12,
+      cap: 78,
+      reason: "The plan overruns the requested time window enough that a replan is preferred.",
+    });
+    updateDimension(judgement, "time_pacing", {
+      delta: -12,
+      cap: 70,
+      reason: "The timing drift is large enough that the schedule should be tightened before approval.",
+    });
+    pushIssue(judgement.warnings, {
+      code: "time_window_moderate_overrun",
+      severity: "warning",
+      message: `The plan exceeds the requested time window by roughly ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes and should ideally be replanned.`,
+      dimensionKey: "time_pacing",
+      fixHint: "Shorten one step, reduce transfer slack, or swap to a tighter plan.",
+    });
+    appendPlannerFeedback(judgement.plannerFeedback, "change", "Rework the schedule so the mainline fits the requested time window more tightly.");
+    appendPlannerFeedback(judgement.plannerFeedback, "avoid", "Do not approve schedules that need obvious time-window compression to fit.");
+    return;
+  }
+
+  if (timeWindow.fit === "severe_overrun") {
+    updateDimension(judgement, "constraint_satisfaction", {
+      delta: -22,
+      cap: 68,
+      reason: "The plan significantly exceeds the requested time window.",
+      blocking: true,
+    });
+    updateDimension(judgement, "time_pacing", {
+      delta: -20,
+      cap: 60,
+      reason: "The schedule timing is unrealistic for the requested window.",
+      blocking: true,
+    });
+    pushIssue(judgement.blockingIssues, {
+      code: "time_window_severe_overrun",
+      severity: "blocking",
+      message: `The plan significantly exceeds the requested time window by roughly ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes.`,
+      dimensionKey: "constraint_satisfaction",
+      fixHint: "Use a shorter structure or ask the planner to rebuild around the user's actual time budget.",
+    });
+    appendPlannerFeedback(judgement.plannerFeedback, "change", "Rebuild the plan around a meaningfully shorter time footprint.");
+    appendPlannerFeedback(judgement.plannerFeedback, "avoid", "Do not keep plans that materially exceed the user's time window.");
+  }
+}
+
+function applyMainlineOptionalCalibration(input: CalibrationInput, judgement: PlanJudgement) {
+  const optionalSteps = getOptionalSteps(input.plan);
+  if (optionalSteps.length === 0) {
+    return;
+  }
+
+  updateDimension(judgement, "plan_integrity", {
+    delta: 3,
+    cap: 100,
+    reason: "Optional steps are explicitly separated from the main line.",
+  });
+  appendPlannerFeedback(judgement.plannerFeedback, "instructions", "Keep optional or add-on steps clearly detachable from the main line.");
+}
+
 export function calibratePlanJudgement(input: CalibrationInput): PlanJudgement {
   const judgement = cloneJudgement(input.judgement);
 
@@ -379,6 +647,8 @@ export function calibratePlanJudgement(input: CalibrationInput): PlanJudgement {
   applyWeatherAndIndoorOutdoorCalibration(input, judgement);
   applyRelationshipCalibration(input, judgement);
   applyTimePacingCalibration(input, judgement);
+  applyTimeWindowToleranceCalibration(input, judgement);
+  applyMainlineOptionalCalibration(input, judgement);
 
   return recomputeTotalScore(judgement);
 }

@@ -212,6 +212,45 @@ describe("plan judge", () => {
         expect(result.scoreBand).toBe("good");
         expect(result.shouldRetryPlanning).toBe(false);
     });
+    it("keeps pass externally but annotates summary when slight time-window drift is present", async () => {
+        mockedCallLlm.mockReset();
+        mockedCallLlm.mockResolvedValueOnce({
+            text: JSON.stringify(makeJudgement("plan-a", 84)),
+            stopReason: "end_turn",
+            content: [{ type: "text", text: JSON.stringify(makeJudgement("plan-a", 84)), citations: null }],
+        });
+        const slightDriftPlan = planCandidateSchema.parse({
+            ...basePlan,
+            steps: [
+                {
+                    ...basePlan.steps[0],
+                    startTime: "14:10",
+                    endTime: "15:40",
+                    durationMinutes: 90,
+                },
+                {
+                    ...basePlan.steps[1],
+                    startTime: "15:55",
+                    endTime: "16:10",
+                },
+                {
+                    ...basePlan.steps[2],
+                    startTime: "16:25",
+                    endTime: "18:10",
+                    durationMinutes: 105,
+                },
+            ],
+        });
+        const result = await judgeSinglePlan({
+            rawUserInput: baseIntent.request.rawText,
+            normalizedUserInputs: [baseIntent.request.rawText],
+            intent: baseIntent,
+            plan: slightDriftPlan,
+            evidence: baseEvidence,
+        });
+        expect(result.decision).toBe("pass");
+        expect(result.plannerFeedback.summary).toContain("Timing is acceptable but carries minor schedule drift.");
+    });
     it("rejects when policy detects blocking issues even if llm says pass", async () => {
         mockedCallLlm.mockReset();
         mockedCallLlm.mockResolvedValueOnce({
@@ -300,34 +339,34 @@ describe("plan judge", () => {
         mockedCallLlm.mockReset();
         mockedCallLlm
             .mockResolvedValueOnce({
-            text: JSON.stringify(makeJudgement("plan-a", 68, {
+            text: JSON.stringify(makeJudgement("plan-a", 56, {
                 decision: "revise",
-                scoreBand: "borderline",
+                scoreBand: "weak",
                 dimensionScores: [
-                    { key: "constraint_satisfaction", label: "Constraints", score: 76, weightedScore: 16.72, weight: 0.22, reasons: ["fit"], blocking: false },
-                    { key: "executability", label: "Executability", score: 74, weightedScore: 11.84, weight: 0.16, reasons: ["available"], blocking: false },
-                    { key: "personalization", label: "Personalization", score: 65, weightedScore: 11.7, weight: 0.18, reasons: ["partial"], blocking: false },
-                    { key: "time_pacing", label: "Time pacing", score: 60, weightedScore: 8.4, weight: 0.14, reasons: ["tight"], blocking: false },
-                    { key: "distance_efficiency", label: "Distance", score: 80, weightedScore: 6.4, weight: 0.08, reasons: ["short"], blocking: false },
-                    { key: "plan_integrity", label: "Integrity", score: 70, weightedScore: 7, weight: 0.1, reasons: ["complete"], blocking: false },
-                    { key: "robustness", label: "Robustness", score: 65, weightedScore: 4.55, weight: 0.07, reasons: ["fallback"], blocking: false },
-                    { key: "communication_quality", label: "Communication", score: 68, weightedScore: 3.4, weight: 0.05, reasons: ["clear"], blocking: false },
+                    { key: "constraint_satisfaction", label: "Constraints", score: 68, weightedScore: 14.96, weight: 0.22, reasons: ["fit"], blocking: false },
+                    { key: "executability", label: "Executability", score: 70, weightedScore: 11.2, weight: 0.16, reasons: ["available"], blocking: false },
+                    { key: "personalization", label: "Personalization", score: 48, weightedScore: 8.64, weight: 0.18, reasons: ["partial"], blocking: false },
+                    { key: "time_pacing", label: "Time pacing", score: 52, weightedScore: 7.28, weight: 0.14, reasons: ["tight"], blocking: false },
+                    { key: "distance_efficiency", label: "Distance", score: 74, weightedScore: 5.92, weight: 0.08, reasons: ["short"], blocking: false },
+                    { key: "plan_integrity", label: "Integrity", score: 62, weightedScore: 6.2, weight: 0.1, reasons: ["complete"], blocking: false },
+                    { key: "robustness", label: "Robustness", score: 58, weightedScore: 4.06, weight: 0.07, reasons: ["fallback"], blocking: false },
+                    { key: "communication_quality", label: "Communication", score: 62, weightedScore: 3.1, weight: 0.05, reasons: ["clear"], blocking: false },
                 ],
                 shouldRetryPlanning: true,
             })),
             stopReason: "end_turn",
-            content: [{ type: "text", text: JSON.stringify(makeJudgement("plan-a", 68, {
+            content: [{ type: "text", text: JSON.stringify(makeJudgement("plan-a", 56, {
                         decision: "revise",
-                        scoreBand: "borderline",
+                        scoreBand: "weak",
                         dimensionScores: [
-                            { key: "constraint_satisfaction", label: "Constraints", score: 76, weightedScore: 16.72, weight: 0.22, reasons: ["fit"], blocking: false },
-                            { key: "executability", label: "Executability", score: 74, weightedScore: 11.84, weight: 0.16, reasons: ["available"], blocking: false },
-                            { key: "personalization", label: "Personalization", score: 65, weightedScore: 11.7, weight: 0.18, reasons: ["partial"], blocking: false },
-                            { key: "time_pacing", label: "Time pacing", score: 60, weightedScore: 8.4, weight: 0.14, reasons: ["tight"], blocking: false },
-                            { key: "distance_efficiency", label: "Distance", score: 80, weightedScore: 6.4, weight: 0.08, reasons: ["short"], blocking: false },
-                            { key: "plan_integrity", label: "Integrity", score: 70, weightedScore: 7, weight: 0.1, reasons: ["complete"], blocking: false },
-                            { key: "robustness", label: "Robustness", score: 65, weightedScore: 4.55, weight: 0.07, reasons: ["fallback"], blocking: false },
-                            { key: "communication_quality", label: "Communication", score: 68, weightedScore: 3.4, weight: 0.05, reasons: ["clear"], blocking: false },
+                            { key: "constraint_satisfaction", label: "Constraints", score: 68, weightedScore: 14.96, weight: 0.22, reasons: ["fit"], blocking: false },
+                            { key: "executability", label: "Executability", score: 70, weightedScore: 11.2, weight: 0.16, reasons: ["available"], blocking: false },
+                            { key: "personalization", label: "Personalization", score: 48, weightedScore: 8.64, weight: 0.18, reasons: ["partial"], blocking: false },
+                            { key: "time_pacing", label: "Time pacing", score: 52, weightedScore: 7.28, weight: 0.14, reasons: ["tight"], blocking: false },
+                            { key: "distance_efficiency", label: "Distance", score: 74, weightedScore: 5.92, weight: 0.08, reasons: ["short"], blocking: false },
+                            { key: "plan_integrity", label: "Integrity", score: 62, weightedScore: 6.2, weight: 0.1, reasons: ["complete"], blocking: false },
+                            { key: "robustness", label: "Robustness", score: 58, weightedScore: 4.06, weight: 0.07, reasons: ["fallback"], blocking: false },
+                            { key: "communication_quality", label: "Communication", score: 62, weightedScore: 3.1, weight: 0.05, reasons: ["clear"], blocking: false },
                         ],
                         shouldRetryPlanning: true,
                     })), citations: null }],
@@ -376,7 +415,7 @@ describe("plan judge", () => {
         });
         expect(result.finalDecision).toBe("replan");
         expect(result.approvedPlanId).toBeUndefined();
-        expect(result.bestPlanId).toBe("plan-a");
+        expect(result.bestPlanId).toBe("plan-b");
         expect(result.feedbackForPlanner?.summary).toBe("solid plan");
     });
     it("returns failed when retry budget is exhausted", async () => {
@@ -439,13 +478,16 @@ describe("plan judge", () => {
             stopReason: "end_turn",
             content: [{ type: "text", text: JSON.stringify({ planId: "plan-a", decision: "pass" }), citations: null }],
         });
-        await expect(judgeSinglePlan({
+        const result = await judgeSinglePlan({
             rawUserInput: baseIntent.request.rawText,
             normalizedUserInputs: [baseIntent.request.rawText],
             intent: baseIntent,
             plan: basePlan,
             evidence: baseEvidence,
-        })).rejects.toThrow("Judge returned invalid structured output after repair.");
+        });
+        expect(result.decision).toBe("revise");
+        expect(result.warnings.some((item) => item.code === "judge_output_unstable")).toBe(true);
+        expect(result.plannerFeedback.summary).toContain("best-effort");
     });
     it("repairs invalid judge json and returns a parsed judgement", async () => {
         mockedCallLlm.mockReset();
@@ -512,5 +554,73 @@ describe("plan judge", () => {
     });
     it("checks evidence alignment before judging", () => {
         expect(() => __planJudgeInternals.ensurePlanEvidenceAlignment([basePlan, fallbackPlan], [baseEvidence])).toThrow("Judge input mismatch");
+    });
+    it("marks final decision stability as degraded when a fallback judgement was used", async () => {
+        mockedCallLlm.mockReset();
+        mockedCallLlm
+            .mockResolvedValueOnce({
+            text: JSON.stringify({ planId: "plan-a", decision: "pass" }),
+            stopReason: "end_turn",
+            content: [{ type: "text", text: JSON.stringify({ planId: "plan-a", decision: "pass" }), citations: null }],
+        })
+            .mockResolvedValueOnce({
+            text: JSON.stringify({ planId: "plan-a", decision: "pass" }),
+            stopReason: "end_turn",
+            content: [{ type: "text", text: JSON.stringify({ planId: "plan-a", decision: "pass" }), citations: null }],
+        })
+            .mockResolvedValueOnce({
+            text: JSON.stringify({ planId: "plan-b", decision: "pass" }),
+            stopReason: "end_turn",
+            content: [{ type: "text", text: JSON.stringify({ planId: "plan-b", decision: "pass" }), citations: null }],
+        })
+            .mockResolvedValueOnce({
+            text: JSON.stringify({ planId: "plan-b", decision: "pass" }),
+            stopReason: "end_turn",
+            content: [{ type: "text", text: JSON.stringify({ planId: "plan-b", decision: "pass" }), citations: null }],
+        });
+        const result = await judgePlans({
+            rawUserInput: baseIntent.request.rawText,
+            normalizedUserInputs: [baseIntent.request.rawText],
+            intent: baseIntent,
+            plans: [basePlan, fallbackPlan],
+            planningEvidence: [baseEvidence, fallbackEvidence],
+            currentRound: 1,
+            maxRounds: 2,
+        });
+        expect(result.reviewStability).toBe("degraded");
+        expect(result.planJudgements.every((item) => item.warnings.some((warning) => warning.code === "judge_output_unstable"))).toBe(true);
+    });
+    it("degrades locally when the judge llm call fails before returning structured output", async () => {
+        mockedCallLlm.mockReset();
+        mockedCallLlm.mockRejectedValueOnce(new Error("LLM upstream temporarily unavailable (upstream_service)"));
+        const result = await judgeSinglePlan({
+            rawUserInput: baseIntent.request.rawText,
+            normalizedUserInputs: [baseIntent.request.rawText],
+            intent: baseIntent,
+            plan: basePlan,
+            evidence: baseEvidence,
+        });
+        expect(result.planId).toBe("plan-a");
+        expect(result.decision).toBe("revise");
+        expect(result.warnings.some((item) => item.code === "judge_output_unstable")).toBe(true);
+        expect(result.plannerFeedback.summary).toContain("best-effort");
+    });
+    it("degrades when judge output planId does not match the requested plan", async () => {
+        mockedCallLlm.mockReset();
+        mockedCallLlm.mockResolvedValueOnce({
+            text: JSON.stringify(makeJudgement("unexpected-plan", 84)),
+            stopReason: "end_turn",
+            content: [{ type: "text", text: JSON.stringify(makeJudgement("unexpected-plan", 84)), citations: null }],
+        });
+        const result = await judgeSinglePlan({
+            rawUserInput: baseIntent.request.rawText,
+            normalizedUserInputs: [baseIntent.request.rawText],
+            intent: baseIntent,
+            plan: basePlan,
+            evidence: baseEvidence,
+        });
+        expect(result.planId).toBe("plan-a");
+        expect(result.decision).toBe("revise");
+        expect(result.warnings.some((item) => item.code === "judge_output_unstable")).toBe(true);
     });
 });
