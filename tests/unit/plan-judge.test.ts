@@ -110,10 +110,10 @@ const basePlan = planCandidateSchema.parse({
       stepId: "step-meal",
       stepType: "meal",
       targetId: "restaurant-1",
-      targetName: "Family Restaurant",
+      targetName: "Chinese Family Restaurant",
       startTime: "16:20",
       endTime: "17:30",
-      notes: [],
+      notes: ["chinese dinner"],
     },
   ],
 });
@@ -157,13 +157,13 @@ function makeJudgement(planId: string, totalScore: number, overrides?: Record<st
     scoreBand: "good",
     confidence: 0.85,
     dimensionScores: [
-      { key: "constraint_satisfaction", label: "Constraints", score: 85, weightedScore: 21.25, weight: 0.25, reasons: ["fit"], blocking: false },
-      { key: "executability", label: "Executability", score: 84, weightedScore: 16.8, weight: 0.2, reasons: ["available"], blocking: false },
-      { key: "personalization", label: "Personalization", score: 82, weightedScore: 12.3, weight: 0.15, reasons: ["matched"], blocking: false },
-      { key: "time_pacing", label: "Time pacing", score: 80, weightedScore: 8, weight: 0.1, reasons: ["balanced"], blocking: false },
-      { key: "distance_efficiency", label: "Distance", score: 83, weightedScore: 8.3, weight: 0.1, reasons: ["short"], blocking: false },
+      { key: "constraint_satisfaction", label: "Constraints", score: 85, weightedScore: 18.7, weight: 0.22, reasons: ["fit"], blocking: false },
+      { key: "executability", label: "Executability", score: 84, weightedScore: 13.44, weight: 0.16, reasons: ["available"], blocking: false },
+      { key: "personalization", label: "Personalization", score: 82, weightedScore: 14.76, weight: 0.18, reasons: ["matched"], blocking: false },
+      { key: "time_pacing", label: "Time pacing", score: 80, weightedScore: 11.2, weight: 0.14, reasons: ["balanced"], blocking: false },
+      { key: "distance_efficiency", label: "Distance", score: 83, weightedScore: 6.64, weight: 0.08, reasons: ["short"], blocking: false },
       { key: "plan_integrity", label: "Integrity", score: 86, weightedScore: 8.6, weight: 0.1, reasons: ["complete"], blocking: false },
-      { key: "robustness", label: "Robustness", score: 78, weightedScore: 3.9, weight: 0.05, reasons: ["fallback"], blocking: false },
+      { key: "robustness", label: "Robustness", score: 78, weightedScore: 5.46, weight: 0.07, reasons: ["fallback"], blocking: false },
       { key: "communication_quality", label: "Communication", score: 81, weightedScore: 4.05, weight: 0.05, reasons: ["clear"], blocking: false },
     ],
     blockingIssues: [],
@@ -253,6 +253,48 @@ describe("plan judge", () => {
     expect(result.shouldRetryPlanning).toBe(true);
   });
 
+  it("downgrades to reject when calibration finds explicit indoor preference violated", async () => {
+    mockedCallLlm.mockReset();
+    mockedCallLlm.mockResolvedValueOnce({
+      text: JSON.stringify(makeJudgement("plan-a", 92)),
+      stopReason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify(makeJudgement("plan-a", 92)), citations: null }],
+    });
+
+    const outdoorPlan = planCandidateSchema.parse({
+      ...basePlan,
+      steps: [
+        {
+          stepId: "step-activity",
+          stepType: "activity",
+          targetId: "park-1",
+          targetName: "Outdoor Park Walk",
+          startTime: "14:00",
+          endTime: "15:30",
+          notes: ["outdoor walk"],
+        },
+        ...basePlan.steps.slice(1),
+      ],
+    });
+
+    const result = await judgeSinglePlan({
+      rawUserInput: baseIntent.request.rawText,
+      normalizedUserInputs: [baseIntent.request.rawText],
+      intent: baseIntent,
+      plan: outdoorPlan,
+      evidence: baseEvidence,
+      externalContext: {
+        weather: {
+          weatherCondition: "rainy",
+          effectiveWeatherPreference: "indoor",
+        },
+      },
+    });
+
+    expect(result.decision).toBe("reject");
+    expect(result.blockingIssues.some((item) => item.code === "indoor_requirement_violated")).toBe(true);
+  });
+
   it("aggregates multiple plans and selects the approved plan", async () => {
     mockedCallLlm.mockReset();
     mockedCallLlm
@@ -287,14 +329,70 @@ describe("plan judge", () => {
     mockedCallLlm.mockReset();
     mockedCallLlm
       .mockResolvedValueOnce({
-        text: JSON.stringify(makeJudgement("plan-a", 72, { decision: "revise", shouldRetryPlanning: true })),
+        text: JSON.stringify(makeJudgement("plan-a", 68, {
+          decision: "revise",
+          scoreBand: "borderline",
+          dimensionScores: [
+            { key: "constraint_satisfaction", label: "Constraints", score: 76, weightedScore: 16.72, weight: 0.22, reasons: ["fit"], blocking: false },
+            { key: "executability", label: "Executability", score: 74, weightedScore: 11.84, weight: 0.16, reasons: ["available"], blocking: false },
+            { key: "personalization", label: "Personalization", score: 65, weightedScore: 11.7, weight: 0.18, reasons: ["partial"], blocking: false },
+            { key: "time_pacing", label: "Time pacing", score: 60, weightedScore: 8.4, weight: 0.14, reasons: ["tight"], blocking: false },
+            { key: "distance_efficiency", label: "Distance", score: 80, weightedScore: 6.4, weight: 0.08, reasons: ["short"], blocking: false },
+            { key: "plan_integrity", label: "Integrity", score: 70, weightedScore: 7, weight: 0.1, reasons: ["complete"], blocking: false },
+            { key: "robustness", label: "Robustness", score: 65, weightedScore: 4.55, weight: 0.07, reasons: ["fallback"], blocking: false },
+            { key: "communication_quality", label: "Communication", score: 68, weightedScore: 3.4, weight: 0.05, reasons: ["clear"], blocking: false },
+          ],
+          shouldRetryPlanning: true,
+        })),
         stopReason: "end_turn",
-        content: [{ type: "text", text: JSON.stringify(makeJudgement("plan-a", 72, { decision: "revise", shouldRetryPlanning: true })), citations: null }],
+        content: [{ type: "text", text: JSON.stringify(makeJudgement("plan-a", 68, {
+          decision: "revise",
+          scoreBand: "borderline",
+          dimensionScores: [
+            { key: "constraint_satisfaction", label: "Constraints", score: 76, weightedScore: 16.72, weight: 0.22, reasons: ["fit"], blocking: false },
+            { key: "executability", label: "Executability", score: 74, weightedScore: 11.84, weight: 0.16, reasons: ["available"], blocking: false },
+            { key: "personalization", label: "Personalization", score: 65, weightedScore: 11.7, weight: 0.18, reasons: ["partial"], blocking: false },
+            { key: "time_pacing", label: "Time pacing", score: 60, weightedScore: 8.4, weight: 0.14, reasons: ["tight"], blocking: false },
+            { key: "distance_efficiency", label: "Distance", score: 80, weightedScore: 6.4, weight: 0.08, reasons: ["short"], blocking: false },
+            { key: "plan_integrity", label: "Integrity", score: 70, weightedScore: 7, weight: 0.1, reasons: ["complete"], blocking: false },
+            { key: "robustness", label: "Robustness", score: 65, weightedScore: 4.55, weight: 0.07, reasons: ["fallback"], blocking: false },
+            { key: "communication_quality", label: "Communication", score: 68, weightedScore: 3.4, weight: 0.05, reasons: ["clear"], blocking: false },
+          ],
+          shouldRetryPlanning: true,
+        })), citations: null }],
       })
       .mockResolvedValueOnce({
-        text: JSON.stringify(makeJudgement("plan-b", 58, { decision: "reject", shouldRetryPlanning: true })),
+        text: JSON.stringify(makeJudgement("plan-b", 58, {
+          decision: "reject",
+          scoreBand: "weak",
+          dimensionScores: [
+            { key: "constraint_satisfaction", label: "Constraints", score: 70, weightedScore: 15.4, weight: 0.22, reasons: ["weak"], blocking: false },
+            { key: "executability", label: "Executability", score: 69, weightedScore: 11.04, weight: 0.16, reasons: ["queue risk"], blocking: false },
+            { key: "personalization", label: "Personalization", score: 55, weightedScore: 9.9, weight: 0.18, reasons: ["weak"], blocking: false },
+            { key: "time_pacing", label: "Time pacing", score: 54, weightedScore: 7.56, weight: 0.14, reasons: ["thin"], blocking: false },
+            { key: "distance_efficiency", label: "Distance", score: 75, weightedScore: 6, weight: 0.08, reasons: ["short"], blocking: false },
+            { key: "plan_integrity", label: "Integrity", score: 62, weightedScore: 6.2, weight: 0.1, reasons: ["complete"], blocking: false },
+            { key: "robustness", label: "Robustness", score: 55, weightedScore: 3.85, weight: 0.07, reasons: ["fragile"], blocking: false },
+            { key: "communication_quality", label: "Communication", score: 60, weightedScore: 3, weight: 0.05, reasons: ["clear"], blocking: false },
+          ],
+          shouldRetryPlanning: true,
+        })),
         stopReason: "end_turn",
-        content: [{ type: "text", text: JSON.stringify(makeJudgement("plan-b", 58, { decision: "reject", shouldRetryPlanning: true })), citations: null }],
+        content: [{ type: "text", text: JSON.stringify(makeJudgement("plan-b", 58, {
+          decision: "reject",
+          scoreBand: "weak",
+          dimensionScores: [
+            { key: "constraint_satisfaction", label: "Constraints", score: 70, weightedScore: 15.4, weight: 0.22, reasons: ["weak"], blocking: false },
+            { key: "executability", label: "Executability", score: 69, weightedScore: 11.04, weight: 0.16, reasons: ["queue risk"], blocking: false },
+            { key: "personalization", label: "Personalization", score: 55, weightedScore: 9.9, weight: 0.18, reasons: ["weak"], blocking: false },
+            { key: "time_pacing", label: "Time pacing", score: 54, weightedScore: 7.56, weight: 0.14, reasons: ["thin"], blocking: false },
+            { key: "distance_efficiency", label: "Distance", score: 75, weightedScore: 6, weight: 0.08, reasons: ["short"], blocking: false },
+            { key: "plan_integrity", label: "Integrity", score: 62, weightedScore: 6.2, weight: 0.1, reasons: ["complete"], blocking: false },
+            { key: "robustness", label: "Robustness", score: 55, weightedScore: 3.85, weight: 0.07, reasons: ["fragile"], blocking: false },
+            { key: "communication_quality", label: "Communication", score: 60, weightedScore: 3, weight: 0.05, reasons: ["clear"], blocking: false },
+          ],
+          shouldRetryPlanning: true,
+        })), citations: null }],
       });
 
     const result = await judgePlans({
@@ -316,9 +414,37 @@ describe("plan judge", () => {
   it("returns failed when retry budget is exhausted", async () => {
     mockedCallLlm.mockReset();
     mockedCallLlm.mockResolvedValueOnce({
-      text: JSON.stringify(makeJudgement("plan-a", 55, { decision: "reject", shouldRetryPlanning: true })),
+      text: JSON.stringify(makeJudgement("plan-a", 55, {
+        decision: "reject",
+        scoreBand: "weak",
+        dimensionScores: [
+          { key: "constraint_satisfaction", label: "Constraints", score: 74, weightedScore: 16.28, weight: 0.22, reasons: ["fit"], blocking: false },
+          { key: "executability", label: "Executability", score: 72, weightedScore: 11.52, weight: 0.16, reasons: ["available"], blocking: false },
+          { key: "personalization", label: "Personalization", score: 58, weightedScore: 10.44, weight: 0.18, reasons: ["weak"], blocking: false },
+          { key: "time_pacing", label: "Time pacing", score: 50, weightedScore: 7, weight: 0.14, reasons: ["thin"], blocking: false },
+          { key: "distance_efficiency", label: "Distance", score: 75, weightedScore: 6, weight: 0.08, reasons: ["short"], blocking: false },
+          { key: "plan_integrity", label: "Integrity", score: 62, weightedScore: 6.2, weight: 0.1, reasons: ["complete"], blocking: false },
+          { key: "robustness", label: "Robustness", score: 55, weightedScore: 3.85, weight: 0.07, reasons: ["fragile"], blocking: false },
+          { key: "communication_quality", label: "Communication", score: 60, weightedScore: 3, weight: 0.05, reasons: ["clear"], blocking: false },
+        ],
+        shouldRetryPlanning: true,
+      })),
       stopReason: "end_turn",
-      content: [{ type: "text", text: JSON.stringify(makeJudgement("plan-a", 55, { decision: "reject", shouldRetryPlanning: true })), citations: null }],
+      content: [{ type: "text", text: JSON.stringify(makeJudgement("plan-a", 55, {
+        decision: "reject",
+        scoreBand: "weak",
+        dimensionScores: [
+          { key: "constraint_satisfaction", label: "Constraints", score: 74, weightedScore: 16.28, weight: 0.22, reasons: ["fit"], blocking: false },
+          { key: "executability", label: "Executability", score: 72, weightedScore: 11.52, weight: 0.16, reasons: ["available"], blocking: false },
+          { key: "personalization", label: "Personalization", score: 58, weightedScore: 10.44, weight: 0.18, reasons: ["weak"], blocking: false },
+          { key: "time_pacing", label: "Time pacing", score: 50, weightedScore: 7, weight: 0.14, reasons: ["thin"], blocking: false },
+          { key: "distance_efficiency", label: "Distance", score: 75, weightedScore: 6, weight: 0.08, reasons: ["short"], blocking: false },
+          { key: "plan_integrity", label: "Integrity", score: 62, weightedScore: 6.2, weight: 0.1, reasons: ["complete"], blocking: false },
+          { key: "robustness", label: "Robustness", score: 55, weightedScore: 3.85, weight: 0.07, reasons: ["fragile"], blocking: false },
+          { key: "communication_quality", label: "Communication", score: 60, weightedScore: 3, weight: 0.05, reasons: ["clear"], blocking: false },
+        ],
+        shouldRetryPlanning: true,
+      })), citations: null }],
     });
 
     const result = await judgePlans({

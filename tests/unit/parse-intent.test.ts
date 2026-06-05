@@ -777,4 +777,33 @@ describe("parseIntent", () => {
     expect(intent.request.hardConstraints).toContain("activity_category:ktv");
   });
 
+  it("recognizes uppercase KTV as a structured activity category", async () => {
+    mockedCallLlm.mockRejectedValueOnce(new Error("401 quota exceeded"));
+
+    const intent = await parseIntent("今天下午两点到八点我想和三个朋友在上海市吴泾宝龙广场附近先去KTV再吃饭");
+
+    expect(intent.needsReview).toBe(false);
+    expect(intent.request.activityCategories).toContain("ktv");
+    expect(intent.request.hardConstraints).toContain("activity_category:ktv");
+  });
+
+  it("recognizes 唱K as a structured activity category", async () => {
+    mockedCallLlm.mockRejectedValueOnce(new Error("401 quota exceeded"));
+
+    const intent = await parseIntent("今天下午想和朋友先去唱K再聚餐，在上海市吴泾宝龙广场附近玩4小时");
+
+    expect(intent.needsReview).toBe(false);
+    expect(intent.request.activityCategories).toContain("ktv");
+    expect(intent.request.hardConstraints).toContain("activity_category:ktv");
+  });
+
+  it("does not misclassify generic hanging out as ktv", async () => {
+    mockedCallLlm.mockRejectedValueOnce(new Error("401 quota exceeded"));
+
+    const intent = await parseIntent("今天下午想和朋友在上海市吴泾宝龙广场附近玩一会儿再吃饭");
+
+    expect(intent.request.activityCategories).not.toContain("ktv");
+    expect(intent.request.hardConstraints).not.toContain("activity_category:ktv");
+  });
+
 });

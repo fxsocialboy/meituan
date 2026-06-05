@@ -87,6 +87,11 @@ function detectExplicitFieldSignals(input: string): ExplicitFieldSignals {
   };
 }
 
+function hasOutdoorPreferenceRevisionSignal(input: string): boolean {
+  return /(户外|户外活动|想选户外|想要户外|改成户外)/u.test(input)
+    || /\b(outdoor)\b/iu.test(input);
+}
+
 function countRequestSignals(input: string): number {
   return Object.values(detectExplicitFieldSignals(input)).filter(Boolean).length;
 }
@@ -110,7 +115,7 @@ function isRevisionInput(input: string): boolean {
     return false;
   }
 
-  return weakRevisionPreferencePattern.test(input);
+  return weakRevisionPreferencePattern.test(input) || hasOutdoorPreferenceRevisionSignal(input);
 }
 
 function shouldStartNewRequest(input: string): boolean {

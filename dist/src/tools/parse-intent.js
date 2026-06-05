@@ -163,7 +163,7 @@ function detectStructuredPreferences(rawText) {
     if (/游戏厅|arcade/u.test(rawText)) {
         activityCategories.add("arcade");
     }
-    if (/ktv|唱歌|歌城|量贩/u.test(rawText)) {
+    if (/ktv|karaoke|唱歌|唱k|歌城|量贩/iu.test(rawText)) {
         activityCategories.add("ktv");
         addHard("activity_category:ktv");
     }

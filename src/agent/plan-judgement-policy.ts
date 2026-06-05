@@ -56,13 +56,13 @@ function toUnitWeight(value: number): number {
 
 export function getDefaultJudgementPolicy(): JudgementPolicy {
   const weights = ensureAllWeightsDefined({
-    constraint_satisfaction: 0.25,
-    executability: 0.2,
-    personalization: 0.15,
-    time_pacing: 0.1,
-    distance_efficiency: 0.1,
+    constraint_satisfaction: 0.22,
+    executability: 0.16,
+    personalization: 0.18,
+    time_pacing: 0.14,
+    distance_efficiency: 0.08,
     plan_integrity: 0.1,
-    robustness: 0.05,
+    robustness: 0.07,
     communication_quality: 0.05,
   });
 
@@ -75,18 +75,20 @@ export function getDefaultJudgementPolicy(): JudgementPolicy {
     throw new Error(`Judgement policy weights must sum to 1. Received ${totalWeight}.`);
   }
 
-  return {
-    weights,
-    scoreThresholds: {
-      pass: 80,
+    return {
+      weights,
+      scoreThresholds: {
+      pass: 72,
       revise: 60,
-    },
-    criticalDimensionThresholds: {
-      constraint_satisfaction: 70,
+      },
+      criticalDimensionThresholds: {
+      constraint_satisfaction: 75,
       executability: 70,
-    },
-    blockingIssueSeverities: ["blocking"],
-  };
+      personalization: 60,
+      time_pacing: 55,
+      },
+      blockingIssueSeverities: ["blocking"],
+    };
 }
 
 export function deriveScoreBand(totalScore: number): ScoreBand {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { calibratePlanJudgement } from "./plan-judgement-calibration.js";
 import { applyJudgementPolicy } from "./plan-judgement-policy.js";
 import { callLlm } from "./llm-client.js";
 import { logEvent } from "./logger.js";
@@ -51,6 +52,10 @@ const judgeSystemPrompt = [
     "You review candidate outing plans. You do not rewrite plans and you do not execute plans.",
     "Use the request context, parsed intent, plan content, planner rationale, notes, fallback signals, and structured pre-judge evidence.",
     "Score exactly these 8 dimensions: constraint_satisfaction, executability, personalization, time_pacing, distance_efficiency, plan_integrity, robustness, communication_quality.",
+    "Constraint satisfaction must explicitly evaluate time-window fit, explicit indoor/outdoor requirements, explicit activity preference hit, and explicit meal preference hit.",
+    "Personalization must explicitly evaluate relationship-type fit, explicit activity preference hit, explicit meal preference hit, budget fit, and weather fit.",
+    "Time pacing must explicitly evaluate whether activity duration fits the activity type, whether meal duration fits the meal type, whether the structure is too thin for long time windows, and whether the flow is too packed for short windows.",
+    "Robustness must distinguish between vague fallback language and concrete fallback paths.",
     "Do not omit dimensions and do not invent extra dimensions.",
     "If information is missing or uncertain, be conservative and reflect uncertainty in reasons, warnings, or confidence.",
     "Return JSON only.",
@@ -216,9 +221,12 @@ function buildJudgePrompt(input) {
         "1. Judge quality and feasibility, not rewriting.",
         "2. Use evidence and plan details together.",
         "3. If plan violates hard constraints or has severe availability risk, reflect that in issues and scores.",
-        "4. plannerFeedback.keep should preserve strong parts.",
-        "5. plannerFeedback.change should point to priority fixes.",
-        "6. plannerFeedback.avoid should capture errors that must not repeat.",
+        "4. Explicit activity and meal preferences must strongly influence constraint_satisfaction and personalization.",
+        "5. Relationship type and weather fit must meaningfully influence personalization and robustness.",
+        "6. Time pacing should reflect realism, not just whether the schedule technically fits inside the window.",
+        "7. plannerFeedback.keep should preserve strong parts.",
+        "8. plannerFeedback.change should point to priority fixes.",
+        "9. plannerFeedback.avoid should capture errors that must not repeat.",
     ].join("\n");
 }
 function normalizeJudgement(rawJudgement) {
@@ -382,7 +390,22 @@ export async function judgeSinglePlan(input) {
     if (complete.planId !== input.plan.planId) {
         throw new Error(`Judge output planId mismatch: expected ${input.plan.planId}, received ${complete.planId}.`);
     }
-    const normalized = normalizeJudgement(complete);
+    const calibrationContext = input.externalContext
+        ? {
+            weather: input.externalContext.weather && typeof input.externalContext.weather === "object"
+                ? input.externalContext.weather
+                : undefined,
+            extraSignals: input.externalContext.extraSignals,
+        }
+        : undefined;
+    const calibrated = calibratePlanJudgement({
+        intent: input.intent,
+        plan: input.plan,
+        evidence: input.evidence,
+        externalContext: calibrationContext,
+        judgement: complete,
+    });
+    const normalized = normalizeJudgement(calibrated);
     logEvent({
         component: "plan-judge",
         eventType: "judge.response",
@@ -394,7 +417,8 @@ export async function judgeSinglePlan(input) {
             maxRounds,
             rawDecision: complete.decision,
             rawScoreBand: complete.scoreBand,
-            totalScore: complete.totalScore,
+            rawTotalScore: complete.totalScore,
+            calibratedTotalScore: normalized.totalScore,
             confidence: complete.confidence,
             blockingIssueCount: complete.blockingIssues.length,
             warningCount: complete.warnings.length,

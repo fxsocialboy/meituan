@@ -10,13 +10,13 @@ import { planningCycleRecordSchema } from "../../src/domain/planning-cycle.js";
 
 function makeDimensionScores(overrides: Partial<Record<string, number>> = {}): DimensionScore[] {
   return [
-    { key: "constraint_satisfaction", label: "Constraint Satisfaction", score: overrides.constraint_satisfaction ?? 88, weightedScore: 22, weight: 0.25, reasons: [], blocking: false },
-    { key: "executability", label: "Executability", score: overrides.executability ?? 86, weightedScore: 17.2, weight: 0.2, reasons: [], blocking: false },
-    { key: "personalization", label: "Personalization", score: overrides.personalization ?? 84, weightedScore: 12.6, weight: 0.15, reasons: [], blocking: false },
-    { key: "time_pacing", label: "Time Pacing", score: overrides.time_pacing ?? 82, weightedScore: 8.2, weight: 0.1, reasons: [], blocking: false },
-    { key: "distance_efficiency", label: "Distance Efficiency", score: overrides.distance_efficiency ?? 80, weightedScore: 8, weight: 0.1, reasons: [], blocking: false },
+    { key: "constraint_satisfaction", label: "Constraint Satisfaction", score: overrides.constraint_satisfaction ?? 88, weightedScore: 19.36, weight: 0.22, reasons: [], blocking: false },
+    { key: "executability", label: "Executability", score: overrides.executability ?? 86, weightedScore: 13.76, weight: 0.16, reasons: [], blocking: false },
+    { key: "personalization", label: "Personalization", score: overrides.personalization ?? 84, weightedScore: 15.12, weight: 0.18, reasons: [], blocking: false },
+    { key: "time_pacing", label: "Time Pacing", score: overrides.time_pacing ?? 82, weightedScore: 11.48, weight: 0.14, reasons: [], blocking: false },
+    { key: "distance_efficiency", label: "Distance Efficiency", score: overrides.distance_efficiency ?? 80, weightedScore: 6.4, weight: 0.08, reasons: [], blocking: false },
     { key: "plan_integrity", label: "Plan Integrity", score: overrides.plan_integrity ?? 85, weightedScore: 8.5, weight: 0.1, reasons: [], blocking: false },
-    { key: "robustness", label: "Robustness", score: overrides.robustness ?? 78, weightedScore: 3.9, weight: 0.05, reasons: [], blocking: false },
+    { key: "robustness", label: "Robustness", score: overrides.robustness ?? 78, weightedScore: 5.46, weight: 0.07, reasons: [], blocking: false },
     { key: "communication_quality", label: "Communication Quality", score: overrides.communication_quality ?? 81, weightedScore: 4.05, weight: 0.05, reasons: [], blocking: false },
   ];
 }
@@ -82,7 +82,7 @@ describe("plan judgement policy", () => {
   it("provides a complete default policy", () => {
     const policy = getDefaultJudgementPolicy();
     expect(Object.values(policy.weights).reduce((sum, value) => sum + value, 0)).toBeCloseTo(1, 6);
-    expect(policy.scoreThresholds.pass).toBe(80);
+    expect(policy.scoreThresholds.pass).toBe(72);
     expect(policy.scoreThresholds.revise).toBe(60);
   });
 
@@ -100,10 +100,12 @@ describe("plan judgement policy", () => {
 
   it("returns revise for a borderline judgement", () => {
     const result = applyJudgementPolicy({
-      totalScore: 72,
+      totalScore: 68,
       dimensionScores: makeDimensionScores({
         constraint_satisfaction: 76,
         executability: 74,
+        personalization: 65,
+        time_pacing: 60,
       }),
       blockingIssues: [],
       warnings: [],

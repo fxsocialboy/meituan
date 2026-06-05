@@ -54,8 +54,9 @@ describe("callLlm retry behavior", () => {
             system: "test",
             messages: [{ role: "user", content: "hi" }],
         });
+        const assertion = expect(promise).rejects.toThrow("LLM service authentication or quota issue (auth_or_quota)");
         await vi.runAllTimersAsync();
-        await expect(promise).rejects.toThrow("LLM service authentication or quota issue (auth_or_quota)");
+        await assertion;
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 });

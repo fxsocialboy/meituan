@@ -22,13 +22,13 @@ function toUnitWeight(value) {
 }
 export function getDefaultJudgementPolicy() {
     const weights = ensureAllWeightsDefined({
-        constraint_satisfaction: 0.25,
-        executability: 0.2,
-        personalization: 0.15,
-        time_pacing: 0.1,
-        distance_efficiency: 0.1,
+        constraint_satisfaction: 0.22,
+        executability: 0.16,
+        personalization: 0.18,
+        time_pacing: 0.14,
+        distance_efficiency: 0.08,
         plan_integrity: 0.1,
-        robustness: 0.05,
+        robustness: 0.07,
         communication_quality: 0.05,
     });
     for (const key of dimensionKeys) {
@@ -41,12 +41,14 @@ export function getDefaultJudgementPolicy() {
     return {
         weights,
         scoreThresholds: {
-            pass: 80,
+            pass: 72,
             revise: 60,
         },
         criticalDimensionThresholds: {
-            constraint_satisfaction: 70,
+            constraint_satisfaction: 75,
             executability: 70,
+            personalization: 60,
+            time_pacing: 55,
         },
         blockingIssueSeverities: ["blocking"],
     };

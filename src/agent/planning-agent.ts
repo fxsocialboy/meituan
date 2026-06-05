@@ -2,6 +2,7 @@ import { buildShareMessage } from "./share-message.js";
 import { logEvent } from "./logger.js";
 import { buildPreferencePromptBlock } from "./preference-engine.js";
 import { applyWeatherActivityBias } from "./activity-weather-ranking.js";
+import { type PlanStructureDecision } from "./plan-structure.js";
 import {
   callLlm,
   type LlmContentBlock,
@@ -34,7 +35,8 @@ const planningSystemPrompt = [
   "Do not use coffee shops, dessert shops, or drink-only venues as the main meal when the user clearly wants dinner, supper, BBQ, hotpot, or another substantive meal.",
   "Choose meal pacing that matches the venue type: coffee and dessert stops are shorter than full meals.",
   "Return JSON only when you give the final answer.",
-  "Each final plan must include one activity step and one meal step.",
+  "Each final plan must include at least one activity step and exactly one main meal step.",
+  "When the planning structure requires a richer outing, you may return two activity steps around the meal.",
   "Never invent target IDs. Only use IDs returned by the tools.",
   "Return at most 2 plans, ordered best-first.",
 ].join(" ");
@@ -42,7 +44,7 @@ const planningSystemPrompt = [
 const planningRepairPrompt = [
   "Return corrected JSON only.",
   "The JSON must match this shape:",
-  '{"plans":[{"title":"string","steps":[{"stepType":"activity","targetId":"string","startTime":"HH:MM","endTime":"HH:MM","notes":["..."]},{"stepType":"meal","targetId":"string","startTime":"HH:MM","endTime":"HH:MM","notes":["..."]}],"notes":["..."],"shareMessage":"optional string","reservationNeeded":true,"suitabilityScore":85}]}',
+  '{"plans":[{"title":"string","steps":[{"stepType":"activity","targetId":"string","startTime":"HH:MM","endTime":"HH:MM","notes":["..."]},{"stepType":"activity","targetId":"optional second activity id","startTime":"HH:MM","endTime":"HH:MM","notes":["..."]},{"stepType":"meal","targetId":"string","startTime":"HH:MM","endTime":"HH:MM","notes":["..."]}],"notes":["..."],"shareMessage":"optional string","reservationNeeded":true,"suitabilityScore":85}]}',
   "Do not wrap the JSON in markdown fences.",
 ].join(" ");
 
@@ -142,6 +144,7 @@ function buildPlanningUserPrompt(
   preferenceSummary?: PreferenceSummary,
   weatherContext?: WeatherPlanningContext,
   activityPlanningBias?: ActivityPlanningBias,
+  structureDecision?: PlanStructureDecision,
 ): string {
   const preferenceBlock = buildPreferencePromptBlock(preferenceSummary);
   const weatherBlock = weatherContext
@@ -152,6 +155,21 @@ function buildPlanningUserPrompt(
       "Respect explicit user indoor/outdoor preference first. When the request is flexible, use the weather planning bias to prefer safer activity types.",
     ].join("\n")
     : undefined;
+  const structureBlock = structureDecision
+    ? [
+      "Planning structure decision:",
+      JSON.stringify(structureDecision, null, 2),
+      `Use the ${structureDecision.template} structure for this planning pass.`,
+      structureDecision.wantsMultipleActivities
+        ? "The user explicitly wants a richer plan with multiple activity moments when feasible."
+        : "Do not force extra activities unless the chosen structure clearly requires them.",
+      structureDecision.primaryActivityStrategy === "pair_with_second_activity"
+        ? "Do not force-stretch the main activity. Pair it with a second activity if the chosen structure needs it."
+        : structureDecision.primaryActivityStrategy === "stretch"
+          ? "Let the main activity absorb more time when the chosen structure calls for a long-activity plan."
+          : "Keep the main activity close to its natural duration.",
+    ].join("\n")
+    : undefined;
 
   return [
     "Plan a nearby outing that matches the parsed time window and meal/activity structure.",
@@ -160,6 +178,7 @@ function buildPlanningUserPrompt(
     "If the parsed intent includes explicit mealCategories, keep the meal aligned with them.",
     "Avoid light beverage venues as the main meal unless the user explicitly asked for coffee, tea, dessert, or drinks.",
     weatherBlock,
+    structureBlock,
     preferenceBlock,
     "Parsed intent:",
     JSON.stringify(intent, null, 2),
@@ -360,6 +379,7 @@ export async function runPlanningAgent(
     currentRound?: number;
     weatherContext?: WeatherPlanningContext;
     activityPlanningBias?: ActivityPlanningBias;
+    structureDecision?: PlanStructureDecision;
   },
 ): Promise<PlanningAgentResult> {
   const replanBlock = buildReplanPromptBlock(options?.feedback, options?.currentRound);
@@ -367,7 +387,13 @@ export async function runPlanningAgent(
     {
       role: "user",
       content: [
-        buildPlanningUserPrompt(intent, preferenceSummary, options?.weatherContext, options?.activityPlanningBias),
+        buildPlanningUserPrompt(
+          intent,
+          preferenceSummary,
+          options?.weatherContext,
+          options?.activityPlanningBias,
+          options?.structureDecision,
+        ),
         replanBlock,
       ].filter(Boolean).join("\n\n"),
     },

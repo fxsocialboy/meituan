@@ -12,6 +12,10 @@ describe("inferActivityDurationProfile", () => {
 
     expect(profile.kind).toBe("movie");
     expect(profile.durationMinutes).toBe(120);
+    expect(profile.defaultDurationMinutes).toBe(120);
+    expect(profile.minDurationMinutes).toBe(120);
+    expect(profile.maxDurationMinutes).toBe(130);
+    expect(profile.stretchable).toBe(false);
   });
 
   it("treats ktv as a long activity", () => {
@@ -23,6 +27,9 @@ describe("inferActivityDurationProfile", () => {
 
     expect(profile.kind).toBe("ktv");
     expect(profile.durationMinutes).toBe(180);
+    expect(profile.minDurationMinutes).toBe(120);
+    expect(profile.maxDurationMinutes).toBe(240);
+    expect(profile.stretchable).toBe(true);
   });
 
   it("distinguishes citywalk from a short park stop", () => {
@@ -39,6 +46,8 @@ describe("inferActivityDurationProfile", () => {
 
     expect(citywalk.kind).toBe("citywalk");
     expect(citywalk.durationMinutes).toBe(120);
+    expect(citywalk.minDurationMinutes).toBe(90);
+    expect(citywalk.maxDurationMinutes).toBe(180);
     expect(park.kind).toBe("park");
     expect(park.durationMinutes).toBe(75);
   });
@@ -52,6 +61,8 @@ describe("inferActivityDurationProfile", () => {
 
     expect(profile.kind).toBe("museum_exhibition");
     expect(profile.durationMinutes).toBe(105);
+    expect(profile.stretchable).toBe(true);
+    expect(profile.maxDurationMinutes).toBe(180);
   });
 
   it("falls back to generic indoor and outdoor profiles", () => {

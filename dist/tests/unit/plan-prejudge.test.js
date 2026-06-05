@@ -178,4 +178,53 @@ describe("buildPreJudgeEvidence", () => {
         });
         expect(fallbackCoverage).toBe("none");
     });
+    it("keeps pre-judge evidence working for plans with two activity steps", async () => {
+        const multiActivityPlan = planCandidateSchema.parse({
+            ...validPlan,
+            planId: "plan-multi-activity",
+            steps: [
+                validPlan.steps[0],
+                {
+                    stepId: "step-transit-a",
+                    stepType: "transit",
+                    targetId: "transit_a",
+                    targetName: "Transit",
+                    startTime: "15:40",
+                    endTime: "15:50",
+                    durationMinutes: 10,
+                    travelMinutesFromPrevious: 10,
+                    notes: [],
+                },
+                {
+                    stepId: "step-activity-2",
+                    stepType: "activity",
+                    targetId: "activity_mixed_group_museum",
+                    targetName: "City Memory Museum",
+                    startTime: "15:50",
+                    endTime: "17:10",
+                    durationMinutes: 80,
+                    notes: [],
+                },
+                {
+                    stepId: "step-transit-b",
+                    stepType: "transit",
+                    targetId: "transit_b",
+                    targetName: "Transit",
+                    startTime: "17:30",
+                    endTime: "17:40",
+                    durationMinutes: 10,
+                    travelMinutesFromPrevious: 10,
+                    notes: [],
+                },
+                {
+                    ...validPlan.steps[2],
+                    startTime: "17:55",
+                    endTime: "19:10",
+                },
+            ],
+        });
+        const evidence = await buildPreJudgeEvidence(familyIntent, multiActivityPlan);
+        expect(evidence.missingCoreSteps).toBe(false);
+        expect(["good", "long", "short"]).toContain(evidence.durationFit);
+    });
 });

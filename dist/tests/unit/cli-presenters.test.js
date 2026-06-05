@@ -267,6 +267,77 @@ describe("CLI presenters", () => {
         expect(output).toContain("15:00-16:40 活动：陶艺馆");
         expect(output).toContain("确认命令：npm run dev -- confirm --plan-id plan-cli-demo");
     });
+    it("renders multiple activity steps in chronological order", () => {
+        const multiActivityPlan = planCandidateSchema.parse({
+            ...plan,
+            planId: "plan-cli-multi",
+            title: "电影前后双活动",
+            steps: [
+                {
+                    stepId: "activity-1",
+                    stepType: "activity",
+                    targetId: "activity_couple_movie_cinema",
+                    targetName: "Moonbeam Cinema",
+                    startTime: "13:00",
+                    endTime: "15:00",
+                    durationMinutes: 120,
+                    executionPolicy: "required",
+                    failureImpact: "blocker",
+                    notes: ["movie"],
+                },
+                {
+                    stepId: "transit-1",
+                    stepType: "transit",
+                    targetId: "transit-1",
+                    targetName: "Transit to Olive Terrace Wine-Free Kitchen",
+                    startTime: "15:20",
+                    endTime: "15:28",
+                    durationMinutes: 8,
+                    travelMinutesFromPrevious: 8,
+                    notes: [],
+                },
+                {
+                    stepId: "meal-1",
+                    stepType: "meal",
+                    targetId: "restaurant_couple_bistro",
+                    targetName: "Olive Terrace Wine-Free Kitchen",
+                    startTime: "15:43",
+                    endTime: "17:13",
+                    durationMinutes: 90,
+                    executionPolicy: "required",
+                    failureImpact: "blocker",
+                    notes: ["dinner"],
+                },
+                {
+                    stepId: "transit-2",
+                    stepType: "transit",
+                    targetId: "transit-2",
+                    targetName: "Transit to Garden Tea Courtyard",
+                    startTime: "17:28",
+                    endTime: "17:36",
+                    durationMinutes: 8,
+                    travelMinutesFromPrevious: 8,
+                    notes: [],
+                },
+                {
+                    stepId: "activity-2",
+                    stepType: "activity",
+                    targetId: "activity_mixed_group_teahouse",
+                    targetName: "Garden Tea Courtyard",
+                    startTime: "17:36",
+                    endTime: "18:36",
+                    durationMinutes: 60,
+                    executionPolicy: "optional",
+                    failureImpact: "cosmetic",
+                    notes: ["post-meal walk-down"],
+                },
+            ],
+        });
+        const output = formatPlanPresentation(intent, [multiActivityPlan]);
+        expect(output).toContain("13:00-15:00 活动：Moonbeam Cinema");
+        expect(output).toContain("15:43-17:13 用餐：Olive Terrace Wine-Free Kitchen");
+        expect(output).toContain("17:36-18:36 活动：Garden Tea Courtyard");
+    });
     it("renders confirmation output with restaurant booking summary when present", () => {
         const output = formatExecutionPresentation(restaurantSummary);
         expect(output).toContain("餐厅预订信息：安静小馆，17:00 Mock 到店，2 人");

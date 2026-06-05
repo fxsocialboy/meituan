@@ -142,6 +142,93 @@ const bbqIntent = parsedIntentSchema.parse({
   needsReview: false,
 });
 
+const longWindowFlexibleActivityIntent = parsedIntentSchema.parse({
+  request: {
+    requestId: "req-flexible-long-window",
+    rawText: "下午和朋友逛展再吃饭，时间比较充足",
+    scenarioHint: "friends",
+    locationText: "北京海淀",
+    location: {
+      queryText: "北京海淀",
+      displayName: "北京市海淀区",
+      city: "北京",
+      district: "海淀区",
+      province: "北京",
+      country: "中国",
+      coordinates: { lat: 39.9854, lng: 116.3055 },
+      provider: "mock",
+      confidence: 0.95,
+      searchRadiusKm: 5,
+      source: "geocoded",
+    },
+    preferredStartTime: "14:00",
+    durationHours: 6,
+    maxDistanceKm: 5,
+    budgetLevel: "medium",
+    weatherPreference: "indoor",
+    celebrationType: "none",
+    mobilityNeeds: [],
+    activityCategories: ["museum"],
+    status: "received",
+  },
+  outingMode: "friends",
+  groupProfile: {
+    groupType: "friends",
+    adults: 4,
+    children: 0,
+    childAges: [],
+    dietaryNotes: [],
+    socialNotes: ["long hangout"],
+  },
+  keywords: ["展览", "朋友"],
+  optionalAddOns: [],
+  needsReview: false,
+});
+
+const longWindowMovieRichIntent = parsedIntentSchema.parse({
+  request: {
+    requestId: "req-movie-rich-window",
+    rawText: "下午和女朋友看电影吃饭，行程丰富一点",
+    scenarioHint: "couple",
+    locationText: "北京海淀",
+    location: {
+      queryText: "北京海淀",
+      displayName: "北京市海淀区",
+      city: "北京",
+      district: "海淀区",
+      province: "北京",
+      country: "中国",
+      coordinates: { lat: 39.9854, lng: 116.3055 },
+      provider: "mock",
+      confidence: 0.95,
+      searchRadiusKm: 5,
+      source: "geocoded",
+    },
+    preferredStartTime: "13:00",
+    durationHours: 5,
+    maxDistanceKm: 5,
+    budgetLevel: "medium",
+    weatherPreference: "indoor",
+    celebrationType: "none",
+    mobilityNeeds: [],
+    activityCategories: ["movie"],
+    softPreferences: ["行程丰富一点"],
+    status: "received",
+  },
+  outingMode: "couple",
+  groupProfile: {
+    groupType: "couple",
+    adults: 2,
+    children: 0,
+    childAges: [],
+    dietaryNotes: [],
+    socialNotes: ["date night"],
+  },
+  keywords: ["看电影", "丰富一点"],
+  optionalAddOns: [],
+  needsReview: false,
+});
+
 describe("generatePlans enriched output", () => {
   it("blocks planning when the request still needs clarification", async () => {
     await expect(
@@ -366,5 +453,121 @@ describe("generatePlans enriched output", () => {
     expect(mealStep?.targetId).toBe("restaurant_friends_bbq");
     expect(mealStep?.durationMinutes).toBeGreaterThanOrEqual(90);
     expect(plans[0].recommendedAddOns).toEqual([]);
+  });
+
+  it("keeps movie activities near fixed screening duration even in wider windows", async () => {
+    mockedCallLlm.mockReset();
+    mockedCallLlm.mockResolvedValueOnce({
+      text: JSON.stringify({
+        plans: [
+          {
+            title: "电影 + 晚饭",
+            steps: [
+              {
+                stepType: "activity",
+                targetId: "activity_couple_movie_cinema",
+                startTime: "15:00",
+                endTime: "16:30",
+                notes: ["movie first"],
+              },
+              {
+                stepType: "meal",
+                targetId: "restaurant_couple_bistro",
+                startTime: "17:00",
+                endTime: "18:30",
+                notes: ["dinner"],
+              },
+            ],
+            notes: ["primary"],
+          },
+        ],
+      }),
+      stopReason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify({ plans: [{ title: "电影 + 晚饭", steps: [{ stepType: "activity", targetId: "activity_couple_cinema", startTime: "15:00", endTime: "16:30", notes: ["movie first"] }, { stepType: "meal", targetId: "restaurant_couple_bistro", startTime: "17:00", endTime: "18:30", notes: ["dinner"] }], notes: ["primary"] }] }), citations: null }],
+    });
+
+    const plans = await generatePlans(coupleIntent);
+    const activityStep = plans[0].steps.find((step) => step.stepType === "activity");
+
+    expect(activityStep?.targetId).toBe("activity_couple_movie_cinema");
+    expect(activityStep?.durationMinutes).toBe(120);
+  });
+
+  it("stretches flexible visit-style activities within a long outing window", async () => {
+    mockedCallLlm.mockReset();
+    mockedCallLlm.mockResolvedValueOnce({
+      text: JSON.stringify({
+        plans: [
+          {
+            title: "展览 + 聚餐",
+            steps: [
+              {
+                stepType: "activity",
+                targetId: "activity_friends_gallery",
+                startTime: "14:00",
+                endTime: "16:00",
+                notes: ["gallery first"],
+              },
+              {
+                stepType: "meal",
+                targetId: "restaurant_friends_bistro",
+                startTime: "16:30",
+                endTime: "18:00",
+                notes: ["dinner after gallery"],
+              },
+            ],
+            notes: ["primary"],
+          },
+        ],
+      }),
+      stopReason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify({ plans: [{ title: "展览 + 聚餐", steps: [{ stepType: "activity", targetId: "activity_friends_gallery", startTime: "14:00", endTime: "16:00", notes: ["gallery first"] }, { stepType: "meal", targetId: "restaurant_friends_bistro", startTime: "16:30", endTime: "18:00", notes: ["dinner after gallery"] }], notes: ["primary"] }] }), citations: null }],
+    });
+
+    const plans = await generatePlans(longWindowFlexibleActivityIntent);
+    const activityStep = plans[0].steps.find((step) => step.stepType === "activity");
+
+    expect(activityStep?.targetId).toBe("activity_friends_gallery");
+    expect(activityStep?.durationMinutes).toBe(180);
+  });
+
+  it("materializes two activity steps for richer movie outings instead of only stretching the movie", async () => {
+    mockedCallLlm.mockReset();
+    mockedCallLlm.mockResolvedValueOnce({
+      text: JSON.stringify({
+        plans: [
+          {
+            title: "电影约会",
+            steps: [
+              {
+                stepType: "activity",
+                targetId: "activity_couple_movie_cinema",
+                startTime: "13:00",
+                endTime: "15:00",
+                notes: ["movie first"],
+              },
+              {
+                stepType: "meal",
+                targetId: "restaurant_couple_bistro",
+                startTime: "16:00",
+                endTime: "17:30",
+                notes: ["dinner"],
+              },
+            ],
+            notes: ["primary"],
+          },
+        ],
+      }),
+      stopReason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify({ plans: [{ title: "电影约会", steps: [{ stepType: "activity", targetId: "activity_couple_movie_cinema", startTime: "13:00", endTime: "15:00", notes: ["movie first"] }, { stepType: "meal", targetId: "restaurant_couple_bistro", startTime: "16:00", endTime: "17:30", notes: ["dinner"] }], notes: ["primary"] }] }), citations: null }],
+    });
+
+    const plans = await generatePlans(longWindowMovieRichIntent);
+    const activitySteps = plans[0].steps.filter((step) => step.stepType === "activity");
+
+    expect(activitySteps).toHaveLength(2);
+    expect(activitySteps[0]?.targetId).toBe("activity_couple_movie_cinema");
+    expect(activitySteps[0]?.durationMinutes).toBe(120);
+    expect(plans[0].notes.some((note) => note.includes("structure materialized: two_activities_then_meal"))).toBe(true);
   });
 });

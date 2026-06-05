@@ -1,19 +1,94 @@
 const durationByKind = {
-    ktv: 180,
-    movie: 120,
-    performance: 120,
-    museum_exhibition: 105,
-    playground_theme_park: 120,
-    aquarium_zoo_attraction: 120,
-    citywalk: 120,
-    arcade_mall_entertainment: 105,
-    sports: 90,
-    tea_house: 75,
-    park: 75,
-    workshop: 105,
-    cruise: 90,
-    generic_indoor: 90,
-    generic_outdoor: 75,
+    ktv: {
+        defaultDurationMinutes: 180,
+        minDurationMinutes: 120,
+        maxDurationMinutes: 240,
+        stretchable: true,
+    },
+    movie: {
+        defaultDurationMinutes: 120,
+        minDurationMinutes: 120,
+        maxDurationMinutes: 130,
+        stretchable: false,
+    },
+    performance: {
+        defaultDurationMinutes: 120,
+        minDurationMinutes: 105,
+        maxDurationMinutes: 140,
+        stretchable: false,
+    },
+    museum_exhibition: {
+        defaultDurationMinutes: 105,
+        minDurationMinutes: 90,
+        maxDurationMinutes: 180,
+        stretchable: true,
+    },
+    playground_theme_park: {
+        defaultDurationMinutes: 120,
+        minDurationMinutes: 90,
+        maxDurationMinutes: 210,
+        stretchable: true,
+    },
+    aquarium_zoo_attraction: {
+        defaultDurationMinutes: 120,
+        minDurationMinutes: 105,
+        maxDurationMinutes: 210,
+        stretchable: true,
+    },
+    citywalk: {
+        defaultDurationMinutes: 120,
+        minDurationMinutes: 90,
+        maxDurationMinutes: 180,
+        stretchable: true,
+    },
+    arcade_mall_entertainment: {
+        defaultDurationMinutes: 105,
+        minDurationMinutes: 90,
+        maxDurationMinutes: 150,
+        stretchable: true,
+    },
+    sports: {
+        defaultDurationMinutes: 90,
+        minDurationMinutes: 75,
+        maxDurationMinutes: 150,
+        stretchable: true,
+    },
+    tea_house: {
+        defaultDurationMinutes: 75,
+        minDurationMinutes: 60,
+        maxDurationMinutes: 120,
+        stretchable: true,
+    },
+    park: {
+        defaultDurationMinutes: 75,
+        minDurationMinutes: 60,
+        maxDurationMinutes: 150,
+        stretchable: true,
+    },
+    workshop: {
+        defaultDurationMinutes: 105,
+        minDurationMinutes: 90,
+        maxDurationMinutes: 150,
+        stretchable: true,
+    },
+    cruise: {
+        defaultDurationMinutes: 90,
+        minDurationMinutes: 75,
+        maxDurationMinutes: 120,
+        stretchable: false,
+    },
+    generic_indoor: {
+        defaultDurationMinutes: 90,
+        minDurationMinutes: 75,
+        maxDurationMinutes: 120,
+        stretchable: true,
+    },
+    generic_outdoor: {
+        defaultDurationMinutes: 75,
+        minDurationMinutes: 60,
+        maxDurationMinutes: 120,
+        stretchable: true,
+    },
 };
 function buildSearchText(input) {
     return [
@@ -78,9 +153,14 @@ export function inferActivityKind(input) {
 }
 export function inferActivityDurationProfile(input) {
     const kind = inferActivityKind(input);
+    const profile = durationByKind[kind];
     return {
         kind,
-        durationMinutes: durationByKind[kind],
+        durationMinutes: profile.defaultDurationMinutes,
+        defaultDurationMinutes: profile.defaultDurationMinutes,
+        minDurationMinutes: profile.minDurationMinutes,
+        maxDurationMinutes: profile.maxDurationMinutes,
+        stretchable: profile.stretchable,
         reason: `duration profile: ${kind}`,
     };
 }

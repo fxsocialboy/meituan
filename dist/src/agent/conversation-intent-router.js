@@ -57,6 +57,10 @@ function detectExplicitFieldSignals(input) {
         preferences: hasPreferenceSignal(input),
     };
 }
+function hasOutdoorPreferenceRevisionSignal(input) {
+    return /(户外|户外活动|想选户外|想要户外|改成户外)/u.test(input)
+        || /\b(outdoor)\b/iu.test(input);
+}
 function countRequestSignals(input) {
     return Object.values(detectExplicitFieldSignals(input)).filter(Boolean).length;
 }
@@ -75,7 +79,7 @@ function isRevisionInput(input) {
     if (genericFreshRequestPattern.test(input) && !weakRevisionPreferencePattern.test(input)) {
         return false;
     }
-    return weakRevisionPreferencePattern.test(input);
+    return weakRevisionPreferencePattern.test(input) || hasOutdoorPreferenceRevisionSignal(input);
 }
 function shouldStartNewRequest(input) {
     return explicitRestartPattern.test(input);
