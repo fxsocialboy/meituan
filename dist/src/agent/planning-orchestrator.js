@@ -9,6 +9,18 @@ export const MAX_PLANNING_ROUNDS = 3;
 function nowIso() {
     return new Date().toISOString();
 }
+function isJudgeSelfUnstableResult(judgeResult) {
+    if (judgeResult.reviewStability !== "degraded" || judgeResult.finalDecision === "approved") {
+        return false;
+    }
+    return judgeResult.planJudgements.every((judgement) => judgement.warnings.some((warning) => [
+        "judge_output_unstable",
+        "judge_llm_failed",
+        "judge_output_invalid",
+        "judge_repair_failed",
+        "judge_output_plan_id_mismatch",
+    ].includes(warning.code)));
+}
 function buildJudgeSummary(judgeResult) {
     const approved = judgeResult.approvedPlanId ? `approved ${judgeResult.approvedPlanId}` : "no approved plan";
     const best = judgeResult.bestPlanId ? `best ${judgeResult.bestPlanId}` : "no best plan";
@@ -45,6 +57,9 @@ function orderPlansByJudgement(candidatePlans, planJudgements, preferredPlanId) 
 function resolveOrchestratorStatus(judgeResult, round) {
     if (judgeResult.finalDecision === "approved") {
         return "approved";
+    }
+    if (isJudgeSelfUnstableResult(judgeResult)) {
+        return "failed_after_max_rounds";
     }
     if (judgeResult.finalDecision === "replan" && round < MAX_PLANNING_ROUNDS) {
         return "needs_replan";
@@ -127,6 +142,7 @@ export async function runPlanningCycle(input) {
             };
         }
         if (status === "failed_after_max_rounds") {
+            const endedByJudgeInstability = isJudgeSelfUnstableResult(judgeResult);
             logEvent({
                 component: "planning-orchestrator",
                 eventType: "judge.plan_failed",
@@ -139,6 +155,7 @@ export async function runPlanningCycle(input) {
                     bestPlanId: judgeResult.bestPlanId,
                     approvedPlanId: judgeResult.approvedPlanId,
                     judgeSummary,
+                    endedByJudgeInstability,
                 },
             });
             logEvent({
@@ -153,6 +170,7 @@ export async function runPlanningCycle(input) {
                     cycleStatus: status,
                     bestPlanId: judgeResult.bestPlanId,
                     feedbackSummary: judgeResult.feedbackForPlanner?.summary,
+                    endedByJudgeInstability,
                 },
             });
             const planningCycle = buildPlanningCycleRecord({
@@ -197,3 +215,7 @@ export async function runPlanningCycle(input) {
     }
     throw new Error("Planning cycle exceeded the configured round limit.");
 }
+export const __planningOrchestratorInternals = {
+    isJudgeSelfUnstableResult,
+    resolveOrchestratorStatus,
+};

@@ -74,7 +74,7 @@ describe("selectPlanStructure", () => {
         expect(decision.template).toBe("long_activity_then_meal");
         expect(decision.primaryActivityStrategy).toBe("stretch");
     });
-    it("prefers pairing a rigid movie with a second activity in longer windows", () => {
+    it("keeps a rigid movie on a stable single-mainline structure in longer windows", () => {
         const intent = buildIntent({
             outingMode: "couple",
             groupProfile: {
@@ -87,10 +87,10 @@ describe("selectPlanStructure", () => {
             },
         });
         const decision = selectPlanStructure(intent, [mockActivities.find((item) => item.activityId === "activity_couple_movie_cinema")]);
-        expect(decision.template).toBe("two_activities_then_meal");
-        expect(decision.primaryActivityStrategy).toBe("pair_with_second_activity");
+        expect(decision.template).toBe("single_activity_then_meal");
+        expect(decision.primaryActivityStrategy).toBe("fixed");
     });
-    it("upgrades to a multi-activity template when the user explicitly asks for richer planning", () => {
+    it("keeps a medium outing window on a base mainline even when the user asks for richer planning", () => {
         const intent = buildIntent({
             request: {
                 durationHours: 5,
@@ -100,9 +100,9 @@ describe("selectPlanStructure", () => {
         });
         const decision = selectPlanStructure(intent, [mockActivities.find((item) => item.activityId === "activity_friends_citywalk")]);
         expect(decision.wantsMultipleActivities).toBe(true);
-        expect(["two_activities_then_meal", "activity_meal_activity"]).toContain(decision.template);
+        expect(["single_activity_then_meal", "long_activity_then_meal"]).toContain(decision.template);
     });
-    it("prefers a post-meal activity template when the user explicitly asks to continue after dinner", () => {
+    it("does not force a post-meal activity template for a medium window follow-up request", () => {
         const intent = buildIntent({
             request: {
                 durationHours: 5,
@@ -111,6 +111,6 @@ describe("selectPlanStructure", () => {
             keywords: ["饭后再逛"],
         });
         const decision = selectPlanStructure(intent, [mockActivities.find((item) => item.activityId === "activity_friends_citywalk")]);
-        expect(decision.template).toBe("activity_meal_activity");
+        expect(["single_activity_then_meal", "long_activity_then_meal"]).toContain(decision.template);
     });
 });

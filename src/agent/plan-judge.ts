@@ -325,9 +325,47 @@ function makeSyntheticDimensionScores(baseScore: number): PlanJudgement["dimensi
   }));
 }
 
+function buildDegradedWarning(input: { reason: string }): PlanJudgement["warnings"][number] {
+  switch (input.reason) {
+    case "judge_llm_failed":
+      return {
+        code: "judge_llm_failed",
+        severity: "warning",
+        message: "The review model request failed before producing structured output, so a local fallback review was used.",
+        dimensionKey: "communication_quality",
+        fixHint: "Retry the same request if you need a stable reviewed result.",
+      };
+    case "judge_output_repair_failed":
+      return {
+        code: "judge_repair_failed",
+        severity: "warning",
+        message: "The review model returned invalid structured output and repair also failed, so a local fallback review was used.",
+        dimensionKey: "communication_quality",
+        fixHint: "Retry with a slightly simpler request if structured review keeps failing.",
+      };
+    case "judge_output_plan_id_mismatch":
+      return {
+        code: "judge_output_plan_id_mismatch",
+        severity: "warning",
+        message: "The review model returned a judgement for the wrong plan id, so a local fallback review was used.",
+        dimensionKey: "communication_quality",
+        fixHint: "Retry if you need a stable reviewed result bound to this exact plan.",
+      };
+    default:
+      return {
+        code: "judge_output_invalid",
+        severity: "warning",
+        message: "The review model returned invalid structured output, so a local fallback review was used.",
+        dimensionKey: "communication_quality",
+        fixHint: "Retry if you want a stable structured review result.",
+      };
+  }
+}
+
 function buildDegradedJudgement(input: {
   plan: PlanCandidate;
   evidence: PreJudgeEvidence;
+  reason: string;
 }): PlanJudgement {
   const hardFailure =
     input.evidence.hardConstraintViolations.length > 0
@@ -337,6 +375,7 @@ function buildDegradedJudgement(input: {
   const totalScore = hardFailure ? 42 : Math.max(48, Math.min(59, Math.round(input.plan.suitabilityScore * 0.75)));
   const decision: PlanJudgement["decision"] = hardFailure ? "reject" : "revise";
   const scoreBand: PlanJudgement["scoreBand"] = totalScore >= 60 ? "borderline" : totalScore >= 40 ? "weak" : "failed";
+  const degradedWarning = buildDegradedWarning({ reason: input.reason });
 
   return planJudgementSchema.parse({
     planId: input.plan.planId,
@@ -364,13 +403,17 @@ function buildDegradedJudgement(input: {
         dimensionKey: "communication_quality",
         fixHint: "Treat this result as best-effort and retry if you want a cleaner reviewed plan.",
       },
+      degradedWarning,
     ],
     strengths: hardFailure ? [] : ["A fallback local review kept the plan deliverable instead of surfacing a raw internal error."],
     plannerFeedback: {
       summary: hardFailure
-        ? "Judge output was unstable, and local evidence suggests this plan still misses core feasibility checks."
-        : "Judge output was unstable, so this plan was kept as a best-effort reviewed fallback.",
-      instructions: ["Prefer a slightly simpler and tighter plan if the same request keeps producing unstable reviews."],
+        ? `Judge fallback was used (${input.reason}), and local evidence suggests this plan still misses core feasibility checks.`
+        : `Judge fallback was used (${input.reason}), so this plan was kept as a best-effort reviewed fallback.`,
+      instructions: [
+        "Prefer a slightly simpler and tighter plan if the same request keeps producing unstable reviews.",
+        `Track this degraded review source: ${input.reason}.`,
+      ],
       keep: hardFailure ? [] : ["Keep the best-effort candidate available to the user as a non-confirmable fallback."],
       change: [
         hardFailure
@@ -413,6 +456,7 @@ function logAndBuildDegradedJudgement(input: {
   const degraded = buildDegradedJudgement({
     plan: input.plan,
     evidence: input.evidence,
+    reason: input.reason,
   });
 
   logEvent({

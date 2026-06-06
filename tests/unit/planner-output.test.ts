@@ -5,7 +5,7 @@ vi.mock("../../src/agent/llm-client.js", () => ({
 }));
 
 import { callLlm } from "../../src/agent/llm-client.js";
-import { generatePlans } from "../../src/agent/planner.js";
+import { generatePlans, resolvePrimaryAnchorPreferences } from "../../src/agent/planner.js";
 import { parsedIntentSchema } from "../../src/domain/intent.js";
 
 const mockedCallLlm = vi.mocked(callLlm);
@@ -531,7 +531,7 @@ describe("generatePlans enriched output", () => {
     expect(activityStep?.durationMinutes).toBe(180);
   });
 
-  it("materializes two activity steps for richer movie outings instead of only stretching the movie", async () => {
+  it("keeps richer movie outings on a stable movie-plus-meal base mainline in phase one", async () => {
     mockedCallLlm.mockReset();
     mockedCallLlm.mockResolvedValueOnce({
       text: JSON.stringify({
@@ -565,9 +565,87 @@ describe("generatePlans enriched output", () => {
     const plans = await generatePlans(longWindowMovieRichIntent);
     const activitySteps = plans[0].steps.filter((step) => step.stepType === "activity");
 
-    expect(activitySteps).toHaveLength(2);
+    expect(activitySteps).toHaveLength(1);
     expect(activitySteps[0]?.targetId).toBe("activity_couple_movie_cinema");
     expect(activitySteps[0]?.durationMinutes).toBe(120);
-    expect(plans[0].notes.some((note) => note.includes("structure materialized: two_activities_then_meal"))).toBe(true);
+    expect(plans[0].notes.some((note) => note.includes("stable mainline preferred"))).toBe(false);
+  });
+
+  it("falls back to a base mainline when the planner output misses the explicit primary activity", async () => {
+    mockedCallLlm.mockReset();
+    mockedCallLlm.mockResolvedValueOnce({
+      text: JSON.stringify({
+        plans: [
+          {
+            title: "偏离主活动的方案",
+            steps: [
+              {
+                stepType: "activity",
+                targetId: "activity_couple_art_cafe",
+                startTime: "13:00",
+                endTime: "14:30",
+                notes: ["not the requested anchor"],
+              },
+              {
+                stepType: "meal",
+                targetId: "restaurant_couple_bistro",
+                startTime: "15:00",
+                endTime: "16:20",
+                notes: ["dinner"],
+              },
+            ],
+            notes: ["should be replaced by base fallback"],
+          },
+        ],
+      }),
+      stopReason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify({ plans: [{ title: "偏离主活动的方案", steps: [{ stepType: "activity", targetId: "activity_couple_art_cafe", startTime: "13:00", endTime: "14:30", notes: ["not the requested anchor"] }, { stepType: "meal", targetId: "restaurant_couple_bistro", startTime: "15:00", endTime: "16:20", notes: ["dinner"] }], notes: ["should be replaced by base fallback"] }] }), citations: null }],
+    });
+
+    const plans = await generatePlans(longWindowMovieRichIntent);
+
+    expect(plans).toHaveLength(1);
+    expect(plans[0].steps.find((step) => step.stepType === "activity")?.targetId).toBe("activity_couple_movie_cinema");
+    expect(plans[0].notes.some((note) => note.includes("local base mainline") || note.includes("planner base fallback"))).toBe(true);
+  });
+
+  it("can synthesize a movie-plus-meal base plan locally without relying on llm drafts", async () => {
+    mockedCallLlm.mockReset();
+
+    const plans = await generatePlans(longWindowMovieRichIntent);
+
+    expect(mockedCallLlm).not.toHaveBeenCalled();
+    expect(plans.length).toBeGreaterThan(0);
+    expect(plans[0].steps.find((step) => step.stepType === "activity")?.targetId).toBe("activity_couple_movie_cinema");
+    expect(plans[0].steps[0]?.startTime).toBe("13:00");
+    expect(plans[0].steps.some((step) => step.stepType === "add_on")).toBe(false);
+  });
+
+  it("keeps movie as the primary anchor even when the request text contains plaza-style location words", () => {
+    const intent = parsedIntentSchema.parse({
+      ...longWindowMovieRichIntent,
+      request: {
+        ...longWindowMovieRichIntent.request,
+        rawText: "今天下午我想和女朋友去人民广场看电影和吃饭",
+        activityCategories: [],
+      },
+      keywords: ["人民广场", "看电影"],
+    });
+
+    expect(resolvePrimaryAnchorPreferences(intent)).toEqual(["movie"]);
+  });
+
+  it("keeps ktv as the primary anchor even when the location text itself contains plaza words", () => {
+    const intent = parsedIntentSchema.parse({
+      ...friendsIntent,
+      request: {
+        ...friendsIntent.request,
+        rawText: "今天下午我想和朋友去吴泾宝龙广场先去KTV再吃饭",
+        activityCategories: [],
+      },
+      keywords: ["吴泾宝龙广场", "KTV"],
+    });
+
+    expect(resolvePrimaryAnchorPreferences(intent)).toEqual(["ktv"]);
   });
 });

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { ExecutionGateError, ensurePlanApprovedForExecution } from "../../src/agent/execution-gate.js";
-import { savePlans } from "../../src/agent/plan-store.js";
+import { getLifecycleAggregateByPlanId, savePlanningReview, savePlans } from "../../src/agent/plan-store.js";
 import { parsedIntentSchema } from "../../src/domain/intent.js";
 import { planCandidateSchema } from "../../src/domain/itinerary.js";
 import { makePassJudgement, makeReviseJudgement, persistPlanningReview } from "../helpers/planning-review.js";
@@ -163,6 +163,119 @@ describe("execution gate", () => {
     }
 
     throw new Error("Expected execution gate to block.");
+  });
+
+  it("allows confirmable degraded plans when failure is only due to judge instability", () => {
+    savePlans(intent, [approvedPlan]);
+    persistPlanningReview({
+      requestId: intent.request.requestId,
+      candidatePlanIds: [approvedPlan.planId],
+      cycleStatus: "failed_after_max_rounds",
+      planJudgements: [makeReviseJudgement(approvedPlan.planId)],
+    });
+
+    const aggregate = getLifecycleAggregateByPlanId(approvedPlan.planId);
+    if (!aggregate) {
+      throw new Error("Expected aggregate to exist.");
+    }
+    if (!aggregate.planningCycle) {
+      throw new Error("Expected planning cycle to exist.");
+    }
+    aggregate.planningCycle = {
+      ...aggregate.planningCycle,
+      judgeSummary: "failed; no approved plan; best plan-approved; degraded review",
+    };
+    aggregate.planJudgements = [{
+      ...aggregate.planJudgements[0],
+      blockingIssues: [],
+      warnings: [
+        {
+          code: "judge_output_unstable",
+          severity: "warning",
+          message: "fallback used",
+          dimensionKey: "communication_quality",
+          fixHint: "retry",
+        },
+        {
+          code: "judge_llm_failed",
+          severity: "warning",
+          message: "llm failed",
+          dimensionKey: "communication_quality",
+          fixHint: "retry",
+        },
+      ],
+    }];
+    savePlanningReview(
+      aggregate.requestId,
+      aggregate.planningCycle,
+      aggregate.planJudgements,
+    );
+
+    const decision = ensurePlanApprovedForExecution(approvedPlan.planId);
+    expect(decision.allowed).toBe(true);
+    expect(decision.cycleStatus).toBe("failed_after_max_rounds");
+  });
+
+  it("still blocks degraded plans that clearly exceed the requested time window", () => {
+    const overrunPlan = planCandidateSchema.parse({
+      ...approvedPlan,
+      steps: [
+        {
+          ...approvedPlan.steps[0],
+          startTime: "14:00",
+          endTime: "16:00",
+        },
+        {
+          ...approvedPlan.steps[1],
+          startTime: "17:00",
+          endTime: "18:30",
+        },
+      ],
+    });
+
+    savePlans(intent, [overrunPlan]);
+    persistPlanningReview({
+      requestId: intent.request.requestId,
+      candidatePlanIds: [overrunPlan.planId],
+      cycleStatus: "failed_after_max_rounds",
+      planJudgements: [makeReviseJudgement(overrunPlan.planId)],
+    });
+
+    const aggregate = getLifecycleAggregateByPlanId(overrunPlan.planId);
+    if (!aggregate?.planningCycle) {
+      throw new Error("Expected aggregate with planning cycle.");
+    }
+    aggregate.planningCycle = {
+      ...aggregate.planningCycle,
+      judgeSummary: "failed; no approved plan; best plan-approved; degraded review",
+    };
+    aggregate.planJudgements = [{
+      ...aggregate.planJudgements[0],
+      blockingIssues: [],
+      warnings: [
+        {
+          code: "judge_output_unstable",
+          severity: "warning",
+          message: "fallback used",
+          dimensionKey: "communication_quality",
+          fixHint: "retry",
+        },
+        {
+          code: "judge_llm_failed",
+          severity: "warning",
+          message: "llm failed",
+          dimensionKey: "communication_quality",
+          fixHint: "retry",
+        },
+      ],
+    }];
+    savePlanningReview(
+      aggregate.requestId,
+      aggregate.planningCycle,
+      aggregate.planJudgements,
+    );
+
+    expect(() => ensurePlanApprovedForExecution(overrunPlan.planId)).toThrowError(ExecutionGateError);
   });
 
   it("blocks when the approved plan is missing a pass judgement", () => {

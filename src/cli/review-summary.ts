@@ -1,5 +1,6 @@
 import { type RequestLifecycleAggregate } from "../domain/lifecycle.js";
 import { type PlanJudgement } from "../domain/plan-judgement.js";
+import { isConfirmableDegradedPlan } from "../agent/execution-gate.js";
 
 type FailureGuidance = {
   headline: string;
@@ -136,6 +137,10 @@ function formatActivePlanReview(aggregate: RequestLifecycleAggregate, activePlan
   }
 
   if (aggregate.planningCycle?.status === "failed_after_max_rounds") {
+    if (isConfirmableDegradedPlan(aggregate, activePlanId)) {
+      return `当前方案 ${activePlanId}：best-effort，但可继续确认执行`;
+    }
+
     return `当前方案 ${activePlanId}：best-effort，仅供参考，不可确认`;
   }
 

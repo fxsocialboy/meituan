@@ -18,6 +18,24 @@ import { checkActivityFit, checkRestaurantFit } from "../tools/check-fit.js";
 import { checkQueue } from "../tools/check-queue.js";
 import { searchActivities } from "../tools/search-activities.js";
 import { searchRestaurants } from "../tools/search-restaurants.js";
+const PRIMARY_ACTIVITY_PREFERENCE_PRIORITY = {
+    movie: 100,
+    ktv: 100,
+    performance: 95,
+    museum: 90,
+    exhibition: 90,
+    sports: 85,
+    playground: 80,
+    indoor_play: 80,
+    tea_house: 75,
+    arcade: 70,
+    walk: 60,
+    citywalk: 60,
+    outdoor_sightseeing: 60,
+    mall: 45,
+    shopping: 45,
+    park: 40,
+};
 function parseClock(value) {
     const [hours, minutes] = value.split(":").map((part) => Number(part));
     return hours * 60 + minutes;
@@ -42,6 +60,90 @@ function clamp(value, min, max) {
 }
 function unique(items) {
     return Array.from(new Set(items));
+}
+function extractExplicitPrimaryActivityPreferences(intent) {
+    const explicit = intent.request.activityCategories.filter((category) => category !== "unspecified");
+    const text = [intent.request.rawText, ...intent.keywords, ...intent.request.softPreferences, ...intent.request.hardConstraints]
+        .join(" ")
+        .toLowerCase();
+    const inferred = new Set(explicit);
+    if (/movie|cinema|影院|影城|电影/u.test(text)) {
+        inferred.add("movie");
+    }
+    if (/ktv|karaoke|唱歌/u.test(text)) {
+        inferred.add("ktv");
+    }
+    if (/museum|gallery|exhibition|博物馆|美术馆|展览/u.test(text)) {
+        inferred.add("museum");
+    }
+    if (/walk|citywalk|散步|步行|逛街/u.test(text)) {
+        inferred.add("walk");
+    }
+    if (/shopping mall|mall\b|shopping\b|逛商场|去商场|商场里逛/u.test(text)) {
+        inferred.add("mall");
+    }
+    if (/park\b|去公园|逛公园|公园走走/u.test(text)) {
+        inferred.add("park");
+    }
+    return Array.from(inferred);
+}
+export function resolvePrimaryAnchorPreferences(intent) {
+    const explicitPrefs = extractExplicitPrimaryActivityPreferences(intent);
+    if (explicitPrefs.length === 0) {
+        return [];
+    }
+    const highestPriority = Math.max(...explicitPrefs.map((preference) => PRIMARY_ACTIVITY_PREFERENCE_PRIORITY[preference] ?? 10));
+    return explicitPrefs.filter((preference) => (PRIMARY_ACTIVITY_PREFERENCE_PRIORITY[preference] ?? 10) === highestPriority);
+}
+function matchesExplicitPrimaryActivityPreference(activity, preferences) {
+    if (preferences.length === 0) {
+        return true;
+    }
+    const text = [activity.name, activity.type, activity.suitableFor.join(" "), activity.ambienceTags.join(" ")]
+        .join(" ")
+        .toLowerCase();
+    const patterns = {
+        movie: [/movie|cinema|影院|影城|电影/iu],
+        ktv: [/ktv|karaoke|唱歌/iu],
+        walk: [/walk|citywalk|散步|步行/iu],
+        citywalk: [/citywalk|walk|散步|街区/iu],
+        shopping: [/shopping|mall|商场|广场/iu],
+        mall: [/mall|shopping|商场|广场/iu],
+        park: [/park|公园/iu],
+        museum: [/museum|gallery|展览|博物馆|美术馆/iu],
+        exhibition: [/exhibition|gallery|展览|博物馆|美术馆/iu],
+        tea_house: [/tea|teahouse|茶馆|茶室/iu],
+        performance: [/performance|theatre|theater|剧场|演出/iu],
+        sports: [/sports|fitness|运动|体育/iu],
+        arcade: [/arcade|电玩|游戏/iu],
+        playground: [/playground|乐园|亲子|游乐/iu],
+        indoor_play: [/indoor|playground|乐园|游乐/iu],
+        outdoor_sightseeing: [/outdoor|park|citywalk|散步|景点|公园/iu],
+    };
+    return preferences.some((preference) => patterns[preference]?.some((pattern) => pattern.test(text)));
+}
+function resolveBaseMainlineMode(intent) {
+    const explicitPrefs = resolvePrimaryAnchorPreferences(intent);
+    if (explicitPrefs.includes("movie")) {
+        return "movie_meal";
+    }
+    if (explicitPrefs.includes("ktv")) {
+        return "ktv_meal";
+    }
+    if (explicitPrefs.includes("museum") || explicitPrefs.includes("exhibition")) {
+        return "exhibition_meal";
+    }
+    if (explicitPrefs.includes("walk")
+        || explicitPrefs.includes("citywalk")
+        || explicitPrefs.includes("park")
+        || explicitPrefs.includes("mall")
+        || explicitPrefs.includes("shopping")) {
+        return "walk_meal";
+    }
+    return "generic";
+}
+function shouldUseLocalMainlinePlanning(intent) {
+    return resolveBaseMainlineMode(intent) !== "generic";
 }
 function getGroupSize(intent) {
     return intent.groupProfile.adults + intent.groupProfile.children;
@@ -191,7 +293,9 @@ async function normalizeSteps(intent, draftSteps, structureDecision) {
     const queue = checkQueue(restaurant.queueMinutes, restaurantAvailability?.queueRequired);
     const queueBufferMinutes = resolveQueueBufferMinutes(intent, queue);
     const mealDurationMinutes = getSuggestedMealDurationMinutes(intent, restaurant);
-    const planStart = activityDrafts[0]?.startTime ?? intent.request.preferredStartTime ?? "14:00";
+    const planStart = activityDrafts[0]?.startTime && activityDrafts[0].startTime !== "00:00"
+        ? activityDrafts[0].startTime
+        : intent.request.preferredStartTime ?? "14:00";
     const targetPlanMinutes = (intent.request.durationHours ?? 5) * 60;
     const activityProfiles = coreSequence
         .filter((step) => step.stepType === "activity")
@@ -386,7 +490,10 @@ async function normalizeSteps(intent, draftSteps, structureDecision) {
     const targetEnd = addMinutes(planStart, targetPlanMinutes);
     const extraStart = addMinutes(lastStepEnd, 15);
     const remainingMinutes = diffMinutes(extraStart, targetEnd);
-    const shouldAppendExtraAddOn = activityDrafts.length === 1 && coreSequence.at(-1)?.stepType === "meal" && remainingMinutes >= 45;
+    const shouldAppendExtraAddOn = Boolean(addOnDraft)
+        && activityDrafts.length === 1
+        && coreSequence.at(-1)?.stepType === "meal"
+        && remainingMinutes >= 45;
     if (shouldAppendExtraAddOn) {
         steps.push({
             stepId: normalizeStepId("add_on"),
@@ -734,6 +841,134 @@ function buildSyntheticActivityDraft(targetId, notes) {
         notes,
     };
 }
+function pickPrimaryActivityDraft(intent, activityDrafts, catalog) {
+    const explicitPrefs = resolvePrimaryAnchorPreferences(intent);
+    if (explicitPrefs.length === 0) {
+        return activityDrafts[0];
+    }
+    for (const draft of activityDrafts) {
+        const activity = catalog.activitiesById.get(draft.targetId);
+        if (activity && matchesExplicitPrimaryActivityPreference(activity, explicitPrefs)) {
+            return draft;
+        }
+    }
+    return activityDrafts[0];
+}
+function buildBaseFallbackDraftPlan(intent, catalog) {
+    const explicitPrefs = resolvePrimaryAnchorPreferences(intent);
+    const activity = catalog.activities.find((item) => matchesExplicitPrimaryActivityPreference(item, explicitPrefs))
+        ?? catalog.activities[0];
+    const restaurant = catalog.restaurants[0];
+    if (!activity || !restaurant) {
+        return undefined;
+    }
+    return {
+        title: `${activity.name} + ${restaurant.name}`,
+        steps: [
+            buildSyntheticActivityDraft(activity.activityId, ["base mainline fallback around the requested primary activity"]),
+            {
+                stepType: "meal",
+                targetId: restaurant.restaurantId,
+                startTime: "00:00",
+                endTime: "00:00",
+                notes: ["base mainline fallback meal"],
+            },
+        ],
+        notes: ["planner base fallback synthesized from nearby primary activity and meal candidates"],
+    };
+}
+function buildLocalMainlineTitle(intent, activity, restaurant) {
+    const groupLabel = intent.groupProfile.groupType === "couple"
+        ? "约会"
+        : intent.groupProfile.groupType === "friends"
+            ? "朋友出游"
+            : intent.groupProfile.groupType === "family"
+                ? "家庭出游"
+                : "附近出游";
+    return `${groupLabel}｜${activity.name} + ${restaurant.name}`;
+}
+function rankActivitiesForBaseMainline(intent, activities) {
+    const explicitPrefs = resolvePrimaryAnchorPreferences(intent);
+    const matchedActivities = explicitPrefs.length > 0
+        ? activities.filter((activity) => matchesExplicitPrimaryActivityPreference(activity, explicitPrefs))
+        : [];
+    const pool = matchedActivities.length > 0 ? matchedActivities : activities;
+    return pool
+        .filter((activity) => checkActivityFit(intent, activity).passed)
+        .sort((left, right) => {
+        const leftHit = matchesExplicitPrimaryActivityPreference(left, explicitPrefs);
+        const rightHit = matchesExplicitPrimaryActivityPreference(right, explicitPrefs);
+        if (leftHit !== rightHit) {
+            return leftHit ? -1 : 1;
+        }
+        const leftProfile = getActivityProfile(left);
+        const rightProfile = getActivityProfile(right);
+        const leftRigid = leftProfile.stretchable ? 0 : 1;
+        const rightRigid = rightProfile.stretchable ? 0 : 1;
+        if (leftRigid !== rightRigid) {
+            return rightRigid - leftRigid;
+        }
+        return left.distanceKm - right.distanceKm;
+    });
+}
+function rankRestaurantsForBaseMainline(intent, restaurants) {
+    const substantiveRequested = wantsSubstantiveMeal(intent);
+    return restaurants
+        .filter((restaurant) => checkRestaurantFit(intent, restaurant).passed)
+        .sort((left, right) => {
+        const leftQuick = isQuickSipVenue(left);
+        const rightQuick = isQuickSipVenue(right);
+        if (substantiveRequested && leftQuick !== rightQuick) {
+            return leftQuick ? 1 : -1;
+        }
+        if (left.queueMinutes !== right.queueMinutes) {
+            return left.queueMinutes - right.queueMinutes;
+        }
+        return left.distanceKm - right.distanceKm;
+    });
+}
+function buildLocalBaseMainlineDrafts(intent, catalog) {
+    const activities = rankActivitiesForBaseMainline(intent, catalog.activities);
+    const restaurants = rankRestaurantsForBaseMainline(intent, catalog.restaurants);
+    if (!activities.length || !restaurants.length) {
+        return [];
+    }
+    const drafts = [];
+    const seenKeys = new Set();
+    for (const activity of activities.slice(0, 2)) {
+        for (const restaurant of restaurants.slice(0, 3)) {
+            const key = `${activity.activityId}::${restaurant.restaurantId}`;
+            if (seenKeys.has(key)) {
+                continue;
+            }
+            seenKeys.add(key);
+            drafts.push({
+                title: buildLocalMainlineTitle(intent, activity, restaurant),
+                steps: [
+                    buildSyntheticActivityDraft(activity.activityId, ["local base mainline activity anchor"]),
+                    {
+                        stepType: "meal",
+                        targetId: restaurant.restaurantId,
+                        startTime: "00:00",
+                        endTime: "00:00",
+                        notes: ["local base mainline meal anchor"],
+                    },
+                ],
+                notes: ["local base mainline synthesized before llm expansion"],
+            });
+            if (drafts.length >= 2) {
+                return drafts;
+            }
+        }
+    }
+    return drafts;
+}
+function assessPlanMainlinePriority(steps) {
+    const activityCount = steps.filter((step) => step.stepType === "activity").length;
+    const optionalCount = steps.filter((step) => step.stepType === "add_on").length;
+    const transitCount = steps.filter((step) => step.stepType === "transit").length;
+    return 100 - (activityCount - 1) * 20 - optionalCount * 15 - Math.max(0, transitCount - 1) * 5;
+}
 function pickSecondaryActivity(intent, primaryActivityId, catalog, placement) {
     const preferredKinds = placement === "after_meal"
         ? ["tea_house", "park", "citywalk", "arcade_mall_entertainment", "generic_indoor", "generic_outdoor"]
@@ -752,9 +987,10 @@ function alignPlanToStructure(plan, structureDecision, catalog, intent) {
     if (!activityDrafts.length || !mealDraft) {
         return plan;
     }
-    const primaryActivityDraft = activityDrafts[0];
+    const primaryActivityDraft = pickPrimaryActivityDraft(intent, activityDrafts, catalog);
+    const remainingActivityDrafts = activityDrafts.filter((step) => step !== primaryActivityDraft);
     const secondBeforeMeal = activityDrafts[1];
-    const secondAfterMeal = activityDrafts.find((step, index) => index > 0 && plan.steps.indexOf(step) > plan.steps.indexOf(mealDraft));
+    const secondAfterMeal = remainingActivityDrafts.find((step) => plan.steps.indexOf(step) > plan.steps.indexOf(mealDraft));
     if (structureDecision.template === "two_activities_then_meal") {
         const syntheticSecondary = pickSecondaryActivity(intent, primaryActivityDraft.targetId, catalog, "before_meal");
         const secondary = secondBeforeMeal ??
@@ -788,12 +1024,15 @@ function alignPlanToStructure(plan, structureDecision, catalog, intent) {
     if (structureDecision.template === "single_activity_then_meal" || structureDecision.template === "long_activity_then_meal") {
         return {
             ...plan,
-            steps: [primaryActivityDraft, mealDraft, ...(addOnDraft ? [addOnDraft] : [])],
+            steps: [primaryActivityDraft, mealDraft],
+            notes: addOnDraft
+                ? unique([...plan.notes, "stable mainline preferred: optional follow-up is kept out of the base structure"])
+                : plan.notes,
         };
     }
     return plan;
 }
-async function validateDraftPlanCandidates(plan, catalog) {
+async function validateDraftPlanCandidates(intent, plan, catalog) {
     const invalidReasons = [];
     const sanitizedSteps = (await Promise.all(plan.steps.map(async (step) => {
         if (step.stepType === "activity") {
@@ -817,8 +1056,39 @@ async function validateDraftPlanCandidates(plan, catalog) {
         }
         return step;
     }))).filter((step) => Boolean(step));
+    const hasCore = sanitizedSteps.some((step) => step.stepType === "activity") && sanitizedSteps.some((step) => step.stepType === "meal");
+    if (!hasCore) {
+        return {
+            valid: false,
+            invalidReasons,
+            sanitizedSteps,
+        };
+    }
+    const explicitPrefs = extractExplicitPrimaryActivityPreferences(intent);
+    if (explicitPrefs.length > 0) {
+        const anchorPrefs = resolvePrimaryAnchorPreferences(intent);
+        const hasFeasibleAnchorCandidate = catalog.activities.some((activity) => {
+            if (!matchesExplicitPrimaryActivityPreference(activity, anchorPrefs)) {
+                return false;
+            }
+            return checkActivityFit(intent, activity).passed;
+        });
+        const primaryActivityDraft = sanitizedSteps.find((step) => step.stepType === "activity");
+        const primaryActivity = primaryActivityDraft
+            ? (catalog.activitiesById.get(primaryActivityDraft.targetId)
+                ?? await getOutingProvider().getActivity(primaryActivityDraft.targetId).catch(() => undefined))
+            : undefined;
+        if (hasFeasibleAnchorCandidate && (!primaryActivity || !matchesExplicitPrimaryActivityPreference(primaryActivity, anchorPrefs))) {
+            invalidReasons.push("explicit_primary_activity_preference_missed");
+            return {
+                valid: false,
+                invalidReasons,
+                sanitizedSteps,
+            };
+        }
+    }
     return {
-        valid: sanitizedSteps.some((step) => step.stepType === "activity") && sanitizedSteps.some((step) => step.stepType === "meal"),
+        valid: true,
         invalidReasons,
         sanitizedSteps,
     };
@@ -870,15 +1140,19 @@ export async function generatePlans(intent, options) {
     const activityCandidates = applyWeatherActivityBias(rawActivityCandidates, activityPlanningBias);
     const structureDecision = selectPlanStructure(effectiveIntent, activityCandidates);
     const candidateCatalog = buildCandidateCatalog(activityCandidates, restaurantCandidates);
-    const result = await runPlanningAgent(effectiveIntent, preferenceSummary, {
-        ...options,
-        weatherContext,
-        activityPlanningBias,
-        structureDecision,
-    });
-    const validatedPlans = (await Promise.all(result.plans.slice(0, 2).map(async (rawPlan) => {
+    const localBaseDrafts = buildLocalBaseMainlineDrafts(effectiveIntent, candidateCatalog);
+    const shouldPreferLocalPlanning = shouldUseLocalMainlinePlanning(effectiveIntent) && localBaseDrafts.length > 0;
+    const result = shouldPreferLocalPlanning
+        ? { plans: [] }
+        : await runPlanningAgent(effectiveIntent, preferenceSummary, {
+            ...options,
+            weatherContext,
+            activityPlanningBias,
+            structureDecision,
+        });
+    const validatedPlans = (await Promise.all([...localBaseDrafts, ...result.plans].slice(0, 4).map(async (rawPlan) => {
         const alignedPlan = alignPlanToStructure(rawPlan, structureDecision, candidateCatalog, effectiveIntent);
-        const validation = await validateDraftPlanCandidates(alignedPlan, candidateCatalog);
+        const validation = await validateDraftPlanCandidates(effectiveIntent, alignedPlan, candidateCatalog);
         return {
             ...alignedPlan,
             steps: validation.sanitizedSteps,
@@ -893,9 +1167,38 @@ export async function generatePlans(intent, options) {
     })))
         .filter((plan) => plan.valid)
         .map(({ valid: _valid, ...plan }) => plan);
+    if (!validatedPlans.length) {
+        const fallbackPlan = buildBaseFallbackDraftPlan(effectiveIntent, candidateCatalog);
+        if (fallbackPlan) {
+            validatedPlans.push(fallbackPlan);
+        }
+    }
     const evaluated = await Promise.all(validatedPlans.map((plan) => evaluateDraftPlan(effectiveIntent, plan, weatherContext, structureDecision)));
     const plans = evaluated
-        .sort((left, right) => right.score - left.score)
+        .sort((left, right) => {
+        const leftPrimary = left.steps.find((step) => step.stepType === "activity");
+        const rightPrimary = right.steps.find((step) => step.stepType === "activity");
+        const explicitPrefs = resolvePrimaryAnchorPreferences(effectiveIntent);
+        const leftActivity = leftPrimary ? candidateCatalog.activitiesById.get(leftPrimary.targetId) : undefined;
+        const rightActivity = rightPrimary ? candidateCatalog.activitiesById.get(rightPrimary.targetId) : undefined;
+        const leftHit = leftActivity && matchesExplicitPrimaryActivityPreference(leftActivity, explicitPrefs);
+        const rightHit = rightActivity && matchesExplicitPrimaryActivityPreference(rightActivity, explicitPrefs);
+        if (leftHit !== rightHit) {
+            return leftHit ? -1 : 1;
+        }
+        const mainlineDelta = assessPlanMainlinePriority(right.steps) - assessPlanMainlinePriority(left.steps);
+        if (mainlineDelta !== 0) {
+            return mainlineDelta;
+        }
+        return right.score - left.score;
+    })
+        .filter((plan, index, all) => all.findIndex((candidate) => {
+        const candidateActivity = candidate.steps.find((step) => step.stepType === "activity")?.targetId ?? "";
+        const candidateMeal = candidate.steps.find((step) => step.stepType === "meal")?.targetId ?? "";
+        const planActivity = plan.steps.find((step) => step.stepType === "activity")?.targetId ?? "";
+        const planMeal = plan.steps.find((step) => step.stepType === "meal")?.targetId ?? "";
+        return candidateActivity === planActivity && candidateMeal === planMeal;
+    }) === index)
         .map((plan, index) => {
         const fallbackLevel = index === 0 ? "primary" : "fallback";
         const activityStep = plan.steps.find((step) => step.stepType === "activity");

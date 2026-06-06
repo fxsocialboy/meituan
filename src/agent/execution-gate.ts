@@ -1,5 +1,7 @@
 import { getLifecycleAggregateByPlanId } from "./plan-store.js";
 import { logEvent } from "./logger.js";
+import { type RequestLifecycleAggregate } from "../domain/lifecycle.js";
+import { type PlanJudgement } from "../domain/plan-judgement.js";
 
 export type ExecutionGateBlockedReason =
   | "plan_not_found"
@@ -33,6 +35,83 @@ export class ExecutionGateError extends Error {
 
 function block(decision: Omit<ExecutionGateDecision, "allowed">): never {
   throw new ExecutionGateError({ ...decision, allowed: false });
+}
+
+function resolveJudgementForPlan(aggregate: RequestLifecycleAggregate, planId: string): PlanJudgement | undefined {
+  return aggregate.planJudgements.find((item) => item.planId === planId);
+}
+
+function parseClockMinutes(value?: string): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  const match = value.match(/^(\d{1,2}):(\d{2})$/u);
+  if (!match) {
+    return undefined;
+  }
+
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) {
+    return undefined;
+  }
+
+  return (hours * 60) + minutes;
+}
+
+function exceedsRequestedTimeWindow(aggregate: RequestLifecycleAggregate, planId: string): boolean {
+  const plan = aggregate.plans.find((item) => item.planId === planId);
+  const startMinutes = parseClockMinutes(aggregate.intent?.request.preferredStartTime);
+  const durationHours = aggregate.intent?.request.durationHours;
+  const lastStepEndMinutes = parseClockMinutes(plan?.steps.at(-1)?.endTime);
+
+  if (!plan || startMinutes === undefined || durationHours === undefined || lastStepEndMinutes === undefined) {
+    return false;
+  }
+
+  const requestedEndMinutes = startMinutes + Math.round(durationHours * 60);
+  const allowedDriftMinutes = 15;
+  return lastStepEndMinutes > requestedEndMinutes + allowedDriftMinutes;
+}
+
+export function isConfirmableDegradedPlan(aggregate: RequestLifecycleAggregate, planId: string): boolean {
+  if (aggregate.planningCycle?.status !== "failed_after_max_rounds") {
+    return false;
+  }
+
+  const judgeSummary = aggregate.planningCycle.judgeSummary ?? "";
+  if (!/degraded review/iu.test(judgeSummary)) {
+    return false;
+  }
+
+  const judgement = resolveJudgementForPlan(aggregate, planId);
+  if (!judgement) {
+    return false;
+  }
+
+  if (judgement.decision === "reject" || judgement.blockingIssues.length > 0) {
+    return false;
+  }
+
+  if (exceedsRequestedTimeWindow(aggregate, planId)) {
+    return false;
+  }
+
+  const warningCodes = new Set(judgement.warnings.map((item) => item.code));
+  if (!warningCodes.has("judge_output_unstable")) {
+    return false;
+  }
+
+  const allowedDegradedCodes = new Set([
+    "judge_output_unstable",
+    "judge_llm_failed",
+    "judge_output_invalid",
+    "judge_repair_failed",
+    "judge_output_plan_id_mismatch",
+  ]);
+
+  return judgement.warnings.every((item) => allowedDegradedCodes.has(item.code));
 }
 
 export function ensurePlanApprovedForExecution(planId: string): ExecutionGateDecision {
@@ -71,6 +150,31 @@ export function ensurePlanApprovedForExecution(planId: string): ExecutionGateDec
   }
 
   if (cycleStatus === "failed_after_max_rounds") {
+    if (isConfirmableDegradedPlan(aggregate, planId)) {
+      const decision = {
+        allowed: true as const,
+        planId,
+        requestId,
+        cycleStatus,
+        approvedPlanId,
+        message: "Execution approval granted with degraded review fallback.",
+      };
+
+      logEvent({
+        component: "execution-gate",
+        eventType: "execution.gate_passed",
+        requestId,
+        planId,
+        payload: {
+          cycleStatus,
+          approvedPlanId,
+          degradedConfirmable: true,
+        },
+      });
+
+      return decision;
+    }
+
     block({
       planId,
       requestId,
@@ -105,7 +209,7 @@ export function ensurePlanApprovedForExecution(planId: string): ExecutionGateDec
     });
   }
 
-  const judgement = aggregate.planJudgements.find((item) => item.planId === planId);
+  const judgement = resolveJudgementForPlan(aggregate, planId);
   if (!judgement) {
     block({
       planId,
@@ -165,3 +269,9 @@ export function logExecutionGateBlocked(error: ExecutionGateError): void {
     },
   });
 }
+
+export const __executionGateInternals = {
+  exceedsRequestedTimeWindow,
+  parseClockMinutes,
+  resolveJudgementForPlan,
+};

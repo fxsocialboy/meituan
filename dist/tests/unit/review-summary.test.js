@@ -134,6 +134,50 @@ describe("review summary presenter", () => {
         expect(output).toContain("失败说明");
         expect(output).toContain("建议");
     });
+    it("shows confirmable degraded wording for best-effort plans that can still be executed", () => {
+        const persisted = persistPlanningReview({
+            requestId: intent.request.requestId,
+            candidatePlanIds: [plan.planId],
+            cycleStatus: "failed_after_max_rounds",
+        });
+        const aggregate = requestLifecycleAggregateSchema.parse({
+            requestId: intent.request.requestId,
+            intent,
+            lifecycleState: "planned",
+            plans: [plan],
+            planJudgements: [{
+                    ...persisted.planJudgements[0],
+                    blockingIssues: [],
+                    warnings: [
+                        {
+                            code: "judge_output_unstable",
+                            severity: "warning",
+                            message: "fallback used",
+                            dimensionKey: "communication_quality",
+                            fixHint: "retry",
+                        },
+                        {
+                            code: "judge_llm_failed",
+                            severity: "warning",
+                            message: "llm failed",
+                            dimensionKey: "communication_quality",
+                            fixHint: "retry",
+                        },
+                    ],
+                }],
+            planningCycle: {
+                ...persisted.planningCycle,
+                judgeSummary: "failed; no approved plan; best plan-approved; degraded review",
+            },
+            selectedPlanId: plan.planId,
+            securedReservationRefs: [],
+            tripEvents: [],
+            createdAt: "2026-06-04T00:00:00.000Z",
+            updatedAt: "2026-06-04T00:00:00.000Z",
+        });
+        const output = formatPlanningReviewSummary(aggregate);
+        expect(output).toContain(`当前方案 ${plan.planId}：best-effort，但可继续确认执行`);
+    });
     it("shows degraded-review wording when judge summary indicates fallback review", () => {
         const persisted = persistPlanningReview({
             requestId: intent.request.requestId,

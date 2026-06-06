@@ -1,3 +1,4 @@
+import { isConfirmableDegradedPlan } from "../agent/execution-gate.js";
 function collectJudgementText(judgement) {
     if (!judgement) {
         return "";
@@ -109,6 +110,9 @@ function formatActivePlanReview(aggregate, activePlanId) {
         return `当前方案 ${activePlanId}：已批准，可确认执行`;
     }
     if (aggregate.planningCycle?.status === "failed_after_max_rounds") {
+        if (isConfirmableDegradedPlan(aggregate, activePlanId)) {
+            return `当前方案 ${activePlanId}：best-effort，但可继续确认执行`;
+        }
         return `当前方案 ${activePlanId}：best-effort，仅供参考，不可确认`;
     }
     const judgement = aggregate.planJudgements.find((item) => item.planId === activePlanId);

@@ -29,6 +29,16 @@ export function detectMultipleActivitiesPreference(intent) {
         /more than one activity/iu,
     ]);
 }
+function detectStrongMultipleActivitiesPreference(intent) {
+    const text = buildPreferenceText(intent);
+    return includesAny(text, [
+        /多安排几个活动/u,
+        /多逛几个地方/u,
+        /multiple activities/iu,
+        /more than one activity/iu,
+        /another stop/iu,
+    ]);
+}
 function prefersPostMealActivity(intent) {
     const text = buildPreferenceText(intent);
     return includesAny(text, [/吃完饭后再/u, /饭后再/u, /吃饭之后再/u, /after.*meal.*again/iu]);
@@ -91,30 +101,22 @@ function isStretchFriendlyKind(kind) {
 export function selectPlanStructure(intent, activities) {
     const durationHours = intent.request.durationHours ?? 5;
     const wantsMultipleActivities = detectMultipleActivitiesPreference(intent);
+    const strongMultipleActivities = detectStrongMultipleActivitiesPreference(intent);
     const primaryActivityKind = getPrimaryActivityKind(intent, activities);
     const postMealActivity = prefersPostMealActivity(intent);
     const rigidKind = isRigidKind(primaryActivityKind);
     const stretchFriendlyKind = isStretchFriendlyKind(primaryActivityKind);
     const highElasticKind = isHighElasticKind(primaryActivityKind);
-    if (postMealActivity && durationHours >= 4) {
+    if (postMealActivity && strongMultipleActivities && durationHours >= 6.5) {
         return {
             template: "activity_meal_activity",
-            reason: "User explicitly asked for a follow-up activity after the meal.",
+            reason: "Only a long outing window plus an explicit strong follow-up request should expand into a post-meal activity structure.",
             wantsMultipleActivities,
             primaryActivityKind,
             primaryActivityStrategy: rigidKind ? "pair_with_second_activity" : "stretch",
         };
     }
     if (durationHours <= 4) {
-        if (wantsMultipleActivities && durationHours >= 3.5) {
-            return {
-                template: "activity_meal_activity",
-                reason: "Short outing window, but the user explicitly wants more than one activity.",
-                wantsMultipleActivities,
-                primaryActivityKind,
-                primaryActivityStrategy: rigidKind ? "pair_with_second_activity" : "stretch",
-            };
-        }
         return {
             template: "single_activity_then_meal",
             reason: "Short outing window should stay on a compact single-activity structure.",
@@ -124,41 +126,41 @@ export function selectPlanStructure(intent, activities) {
         };
     }
     if (durationHours <= 6) {
-        if (wantsMultipleActivities) {
-            return {
-                template: postMealActivity ? "activity_meal_activity" : "two_activities_then_meal",
-                reason: "Medium outing window plus explicit multi-activity preference should expand beyond a single stop.",
-                wantsMultipleActivities,
-                primaryActivityKind,
-                primaryActivityStrategy: rigidKind ? "pair_with_second_activity" : "stretch",
-            };
-        }
         if (rigidKind) {
             return {
-                template: "two_activities_then_meal",
-                reason: "The core activity is time-rigid, so a second activity is better than force-stretching it.",
+                template: "single_activity_then_meal",
+                reason: "A rigid main activity should stay as the stable mainline in a medium outing window.",
                 wantsMultipleActivities,
                 primaryActivityKind,
-                primaryActivityStrategy: "pair_with_second_activity",
+                primaryActivityStrategy: "fixed",
             };
         }
         if (stretchFriendlyKind) {
             return {
                 template: "long_activity_then_meal",
-                reason: "The core activity can absorb a medium outing window as a longer main stop.",
+                reason: wantsMultipleActivities
+                    ? "Even with a richer preference, a medium outing window should first stabilize around one stretch-friendly main activity."
+                    : "The core activity can absorb a medium outing window as a longer main stop.",
                 wantsMultipleActivities,
                 primaryActivityKind,
                 primaryActivityStrategy: "stretch",
             };
         }
-    }
-    if (wantsMultipleActivities) {
         return {
-            template: postMealActivity ? "activity_meal_activity" : "two_activities_then_meal",
-            reason: "Long outing window and explicit multi-activity preference favor a richer structure.",
+            template: "single_activity_then_meal",
+            reason: "A medium outing window should default to one main activity plus one main meal before considering richer structures.",
             wantsMultipleActivities,
             primaryActivityKind,
-            primaryActivityStrategy: rigidKind ? "pair_with_second_activity" : "stretch",
+            primaryActivityStrategy: "fixed",
+        };
+    }
+    if (strongMultipleActivities && durationHours >= 6.5 && !rigidKind) {
+        return {
+            template: postMealActivity ? "activity_meal_activity" : "two_activities_then_meal",
+            reason: "Only a long outing window plus a strong multi-activity request should expand into a richer structure.",
+            wantsMultipleActivities,
+            primaryActivityKind,
+            primaryActivityStrategy: "stretch",
         };
     }
     if (highElasticKind) {
@@ -172,11 +174,11 @@ export function selectPlanStructure(intent, activities) {
     }
     if (rigidKind) {
         return {
-            template: "two_activities_then_meal",
-            reason: "Long outing window and a rigid core activity favor adding a second activity.",
+            template: "single_activity_then_meal",
+            reason: "Even in a longer outing window, a rigid core activity should stay on a stable single-mainline structure first.",
             wantsMultipleActivities,
             primaryActivityKind,
-            primaryActivityStrategy: "pair_with_second_activity",
+            primaryActivityStrategy: "fixed",
         };
     }
     return {

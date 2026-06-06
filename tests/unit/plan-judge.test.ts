@@ -659,7 +659,9 @@ describe("plan judge", () => {
     expect(result.planId).toBe("plan-a");
     expect(result.decision).toBe("revise");
     expect(result.warnings.some((item) => item.code === "judge_output_unstable")).toBe(true);
+    expect(result.warnings.some((item) => item.code === "judge_llm_failed")).toBe(true);
     expect(result.plannerFeedback.summary).toContain("best-effort");
+    expect(result.plannerFeedback.instructions.some((item) => item.includes("judge_llm_failed"))).toBe(true);
   });
 
   it("degrades when judge output planId does not match the requested plan", async () => {
@@ -681,6 +683,35 @@ describe("plan judge", () => {
     expect(result.planId).toBe("plan-a");
     expect(result.decision).toBe("revise");
     expect(result.warnings.some((item) => item.code === "judge_output_unstable")).toBe(true);
+    expect(result.warnings.some((item) => item.code === "judge_output_plan_id_mismatch")).toBe(true);
+    expect(result.plannerFeedback.instructions.some((item) => item.includes("judge_output_plan_id_mismatch"))).toBe(true);
+  });
+
+  it("marks degraded repair failures with an explicit warning code", async () => {
+    mockedCallLlm.mockReset();
+    mockedCallLlm
+      .mockResolvedValueOnce({
+        text: "{\"planId\":\"plan-a\",\"decision\":\"pass\",\"totalScore\":84",
+        stopReason: "end_turn",
+        content: [{ type: "text", text: "{\"planId\":\"plan-a\",\"decision\":\"pass\",\"totalScore\":84", citations: null }],
+      })
+      .mockResolvedValueOnce({
+        text: JSON.stringify({ planId: "plan-a", decision: "pass" }),
+        stopReason: "end_turn",
+        content: [{ type: "text", text: JSON.stringify({ planId: "plan-a", decision: "pass" }), citations: null }],
+      });
+
+    const result = await judgeSinglePlan({
+      rawUserInput: baseIntent.request.rawText,
+      normalizedUserInputs: [baseIntent.request.rawText],
+      intent: baseIntent,
+      plan: basePlan,
+      evidence: baseEvidence,
+    });
+
+    expect(result.decision).toBe("revise");
+    expect(result.warnings.some((item) => item.code === "judge_repair_failed")).toBe(true);
+    expect(result.plannerFeedback.instructions.some((item) => item.includes("judge_output_repair_failed"))).toBe(true);
   });
 
 });
