@@ -29,6 +29,8 @@ const intent = parsedIntentSchema.parse({
         },
         preferredStartTime: "14:00",
         durationHours: 4,
+        durationConstraintMode: "strict",
+        durationToleranceHours: 0,
         maxDistanceKm: 5,
         budgetLevel: "medium",
         weatherPreference: "indoor",
@@ -247,6 +249,66 @@ describe("execution gate", () => {
             }];
         savePlanningReview(aggregate.requestId, aggregate.planningCycle, aggregate.planJudgements);
         expect(() => ensurePlanApprovedForExecution(overrunPlan.planId)).toThrowError(ExecutionGateError);
+    });
+    it("allows degraded confirm when the plan stays within an approximate four-hour budget", () => {
+        const approximateIntent = parsedIntentSchema.parse({
+            ...intent,
+            request: {
+                ...intent.request,
+                rawText: "今天下午两点和朋友去附近看电影和吃饭，大约四小时",
+                durationConstraintMode: "approximate",
+                durationToleranceHours: 1,
+            },
+        });
+        const approximatePlan = planCandidateSchema.parse({
+            ...approvedPlan,
+            planId: "plan-approximate",
+            steps: [
+                {
+                    ...approvedPlan.steps[0],
+                    startTime: "14:00",
+                    endTime: "16:00",
+                    durationMinutes: 120,
+                },
+                {
+                    ...approvedPlan.steps[1],
+                    startTime: "16:20",
+                    endTime: "18:40",
+                    durationMinutes: 140,
+                },
+            ],
+        });
+        savePlans(approximateIntent, [approximatePlan]);
+        persistPlanningReview({
+            requestId: approximateIntent.request.requestId,
+            candidatePlanIds: [approximatePlan.planId],
+            cycleStatus: "failed_after_max_rounds",
+            planJudgements: [makeReviseJudgement(approximatePlan.planId)],
+        });
+        const aggregate = getLifecycleAggregateByPlanId(approximatePlan.planId);
+        if (!aggregate?.planningCycle) {
+            throw new Error("Expected aggregate with planning cycle.");
+        }
+        aggregate.planningCycle = {
+            ...aggregate.planningCycle,
+            judgeSummary: "failed; no approved plan; best plan-approximate; degraded review",
+        };
+        aggregate.planJudgements = [{
+                ...aggregate.planJudgements[0],
+                blockingIssues: [],
+                warnings: [
+                    {
+                        code: "judge_output_unstable",
+                        severity: "warning",
+                        message: "fallback used",
+                        dimensionKey: "communication_quality",
+                        fixHint: "retry",
+                    },
+                ],
+            }];
+        savePlanningReview(aggregate.requestId, aggregate.planningCycle, aggregate.planJudgements);
+        const decision = ensurePlanApprovedForExecution(approximatePlan.planId);
+        expect(decision.allowed).toBe(true);
     });
     it("blocks when the approved plan is missing a pass judgement", () => {
         savePlans(intent, [approvedPlan]);

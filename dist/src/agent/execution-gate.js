@@ -1,5 +1,6 @@
 import { getLifecycleAggregateByPlanId } from "./plan-store.js";
 import { logEvent } from "./logger.js";
+import { resolveRequestedTimeBudget } from "./time-budget.js";
 export class ExecutionGateError extends Error {
     decision;
     constructor(decision) {
@@ -32,12 +33,12 @@ function parseClockMinutes(value) {
 function exceedsRequestedTimeWindow(aggregate, planId) {
     const plan = aggregate.plans.find((item) => item.planId === planId);
     const startMinutes = parseClockMinutes(aggregate.intent?.request.preferredStartTime);
-    const durationHours = aggregate.intent?.request.durationHours;
     const lastStepEndMinutes = parseClockMinutes(plan?.steps.at(-1)?.endTime);
-    if (!plan || startMinutes === undefined || durationHours === undefined || lastStepEndMinutes === undefined) {
+    const budget = aggregate.intent ? resolveRequestedTimeBudget(aggregate.intent) : undefined;
+    if (!plan || startMinutes === undefined || budget?.maxAcceptableMinutes === undefined || lastStepEndMinutes === undefined) {
         return false;
     }
-    const requestedEndMinutes = startMinutes + Math.round(durationHours * 60);
+    const requestedEndMinutes = startMinutes + budget.maxAcceptableMinutes;
     const allowedDriftMinutes = 15;
     return lastStepEndMinutes > requestedEndMinutes + allowedDriftMinutes;
 }

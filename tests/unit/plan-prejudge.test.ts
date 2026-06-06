@@ -25,6 +25,8 @@ const familyIntent = parsedIntentSchema.parse({
     },
     preferredStartTime: "14:00",
     durationHours: 5,
+    durationConstraintMode: "strict",
+    durationToleranceHours: 0,
     maxDistanceKm: 5,
     budgetLevel: "medium",
     weatherPreference: "indoor",
@@ -247,5 +249,44 @@ describe("buildPreJudgeEvidence", () => {
 
     expect(evidence.missingCoreSteps).toBe(false);
     expect(["good", "long", "short"]).toContain(evidence.durationFit);
+  });
+
+  it("treats plans inside an approximate duration band as a good duration fit", async () => {
+    const approximateIntent = parsedIntentSchema.parse({
+      ...familyIntent,
+      request: {
+        ...familyIntent.request,
+        durationHours: 4,
+        durationConstraintMode: "approximate",
+        durationToleranceHours: 1,
+      },
+    });
+
+    const approximatePlan = planCandidateSchema.parse({
+      ...validPlan,
+      planId: "plan-approx-duration",
+      steps: [
+        {
+          ...validPlan.steps[0],
+          startTime: "14:00",
+          endTime: "16:00",
+          durationMinutes: 120,
+        },
+        {
+          ...validPlan.steps[1],
+          startTime: "16:20",
+          endTime: "16:30",
+        },
+        {
+          ...validPlan.steps[2],
+          startTime: "16:45",
+          endTime: "18:40",
+          durationMinutes: 115,
+        },
+      ],
+    });
+
+    const evidence = await buildPreJudgeEvidence(approximateIntent, approximatePlan);
+    expect(evidence.durationFit).toBe("good");
   });
 });

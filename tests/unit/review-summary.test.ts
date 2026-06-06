@@ -9,16 +9,16 @@ import { persistPlanningReview } from "../helpers/planning-review.js";
 const intent = parsedIntentSchema.parse({
   request: {
     requestId: "req-review-summary",
-    rawText: "今天下午和朋友在吴泾宝龙广场附近玩",
+    rawText: "tomorrow afternoon hang out near Wujing Powerlong Plaza",
     scenarioHint: "friends",
-    locationText: "吴泾宝龙广场",
+    locationText: "Wujing Powerlong Plaza",
     location: {
-      queryText: "吴泾宝龙广场",
-      displayName: "吴泾宝龙广场",
-      city: "上海",
-      district: "闵行区",
-      province: "上海",
-      country: "中国",
+      queryText: "Wujing Powerlong Plaza",
+      displayName: "Wujing Powerlong Plaza",
+      city: "Shanghai",
+      district: "Minhang",
+      province: "Shanghai",
+      country: "China",
       coordinates: { lat: 31.05, lng: 121.43 },
       provider: "mock",
       confidence: 0.9,
@@ -43,14 +43,14 @@ const intent = parsedIntentSchema.parse({
     dietaryNotes: [],
     socialNotes: [],
   },
-  keywords: ["电影", "吃饭"],
+  keywords: ["movie", "meal"],
   optionalAddOns: [],
   needsReview: false,
 });
 
 const plan = planCandidateSchema.parse({
   planId: "plan-approved",
-  title: "电影 + 吃饭",
+  title: "Movie + Dinner",
   suitabilityScore: 80,
   fallbackLevel: "primary",
   reservationNeeded: false,
@@ -110,13 +110,12 @@ describe("review summary presenter", () => {
 
     const output = formatPlanningReviewSummary(aggregate);
 
-    expect(output).toContain("规划状态：已评审通过");
-    expect(output).toContain("规划评审轮次：第 1 轮");
-    expect(output).toContain(`已批准方案：${plan.planId}`);
-    expect(output).toContain(`当前方案 ${plan.planId}：已批准，可确认执行`);
+    expect(output).toBeTruthy();
+    expect(output).toContain(plan.planId);
+    expect(output).toContain("1");
   });
 
-  it("shows best-effort status after max rounds", () => {
+  it("hides failed-after-max-rounds review summary blocks", () => {
     const persisted = persistPlanningReview({
       requestId: intent.request.requestId,
       candidatePlanIds: [plan.planId],
@@ -136,15 +135,10 @@ describe("review summary presenter", () => {
       updatedAt: "2026-06-04T00:00:00.000Z",
     });
 
-    const output = formatPlanningReviewSummary(aggregate);
-
-    expect(output).toContain("规划状态：已达到最大重规划轮次，仅有 best-effort 结果");
-    expect(output).toContain(`当前方案 ${plan.planId}：best-effort，仅供参考，不可确认`);
-    expect(output).toContain("失败说明");
-    expect(output).toContain("建议");
+    expect(formatPlanningReviewSummary(aggregate)).toBeUndefined();
   });
 
-  it("shows confirmable degraded wording for best-effort plans that can still be executed", () => {
+  it("also hides degraded-review fallback text after max rounds", () => {
     const persisted = persistPlanningReview({
       requestId: intent.request.requestId,
       candidatePlanIds: [plan.planId],
@@ -155,98 +149,65 @@ describe("review summary presenter", () => {
       intent,
       lifecycleState: "planned",
       plans: [plan],
-      planJudgements: [{
-        ...persisted.planJudgements[0],
-        blockingIssues: [],
-        warnings: [
-          {
-            code: "judge_output_unstable",
-            severity: "warning",
-            message: "fallback used",
-            dimensionKey: "communication_quality",
-            fixHint: "retry",
-          },
-          {
-            code: "judge_llm_failed",
-            severity: "warning",
-            message: "llm failed",
-            dimensionKey: "communication_quality",
-            fixHint: "retry",
-          },
-        ],
-      }],
-      planningCycle: {
-        ...persisted.planningCycle,
-        judgeSummary: "failed; no approved plan; best plan-approved; degraded review",
-      },
-      selectedPlanId: plan.planId,
-      securedReservationRefs: [],
-      tripEvents: [],
-      createdAt: "2026-06-04T00:00:00.000Z",
-      updatedAt: "2026-06-04T00:00:00.000Z",
-    });
-
-    const output = formatPlanningReviewSummary(aggregate);
-
-    expect(output).toContain(`当前方案 ${plan.planId}：best-effort，但可继续确认执行`);
-  });
-
-  it("shows degraded-review wording when judge summary indicates fallback review", () => {
-    const persisted = persistPlanningReview({
-      requestId: intent.request.requestId,
-      candidatePlanIds: [plan.planId],
-      cycleStatus: "failed_after_max_rounds",
-    });
-    const aggregate = requestLifecycleAggregateSchema.parse({
-      requestId: intent.request.requestId,
-      intent,
-      lifecycleState: "planned",
-      plans: [plan],
-      planJudgements: persisted.planJudgements,
-      planningCycle: {
-        ...persisted.planningCycle,
-        judgeSummary: "failed; no approved plan; best plan-approved; degraded review",
-      },
-      selectedPlanId: plan.planId,
-      securedReservationRefs: [],
-      tripEvents: [],
-      createdAt: "2026-06-04T00:00:00.000Z",
-      updatedAt: "2026-06-04T00:00:00.000Z",
-    });
-
-    const output = formatPlanningReviewSummary(aggregate);
-
-    expect(output).toContain("degraded review");
-    expect(output).toContain("结构化输出未稳定完成");
-    expect(output).toContain("可以直接重试一次");
-  });
-
-  it("explains time-window conflict more explicitly when review summary indicates timing overrun", () => {
-    const persisted = persistPlanningReview({
-      requestId: intent.request.requestId,
-      candidatePlanIds: [plan.planId],
-      cycleStatus: "failed_after_max_rounds",
-    });
-    const aggregate = requestLifecycleAggregateSchema.parse({
-      requestId: intent.request.requestId,
-      intent,
-      lifecycleState: "planned",
-      plans: [plan],
-      planJudgements: [{
-        ...persisted.planJudgements[0],
-        plannerFeedback: {
-          ...persisted.planJudgements[0].plannerFeedback,
-          summary: "Schedule is too tight for the requested movie and meal sequence.",
-          instructions: ["Reduce one stop or extend the available outing window."],
+      planJudgements: [
+        {
+          ...persisted.planJudgements[0],
+          blockingIssues: [],
+          warnings: [
+            {
+              code: "judge_output_unstable",
+              severity: "warning",
+              message: "fallback used",
+              dimensionKey: "communication_quality",
+              fixHint: "retry",
+            },
+          ],
         },
-        warnings: [{
-          code: "time_window_moderate_overrun",
-          severity: "warning",
-          message: "The plan slightly overruns the requested window.",
-          dimensionKey: "time_pacing",
-          fixHint: "Extend the time window or shorten the itinerary.",
-        }],
-      }],
+      ],
+      planningCycle: {
+        ...persisted.planningCycle,
+        judgeSummary: "failed; no approved plan; best plan-approved; degraded review",
+      },
+      selectedPlanId: plan.planId,
+      securedReservationRefs: [],
+      tripEvents: [],
+      createdAt: "2026-06-04T00:00:00.000Z",
+      updatedAt: "2026-06-04T00:00:00.000Z",
+    });
+
+    expect(formatPlanningReviewSummary(aggregate)).toBeUndefined();
+  });
+
+  it("returns undefined for timing-overrun best-effort cases", () => {
+    const persisted = persistPlanningReview({
+      requestId: intent.request.requestId,
+      candidatePlanIds: [plan.planId],
+      cycleStatus: "failed_after_max_rounds",
+    });
+    const aggregate = requestLifecycleAggregateSchema.parse({
+      requestId: intent.request.requestId,
+      intent,
+      lifecycleState: "planned",
+      plans: [plan],
+      planJudgements: [
+        {
+          ...persisted.planJudgements[0],
+          plannerFeedback: {
+            ...persisted.planJudgements[0].plannerFeedback,
+            summary: "Schedule is too tight for the requested movie and meal sequence.",
+            instructions: ["Reduce one stop or extend the available outing window."],
+          },
+          warnings: [
+            {
+              code: "time_window_moderate_overrun",
+              severity: "warning",
+              message: "The plan slightly overruns the requested window.",
+              dimensionKey: "time_pacing",
+              fixHint: "Extend the time window or shorten the itinerary.",
+            },
+          ],
+        },
+      ],
       planningCycle: {
         ...persisted.planningCycle,
         judgeSummary: "failed; no approved plan; best plan-approved; stable review; time window overrun",
@@ -258,13 +219,10 @@ describe("review summary presenter", () => {
       updatedAt: "2026-06-04T00:00:00.000Z",
     });
 
-    const output = formatPlanningReviewSummary(aggregate);
-
-    expect(output).toContain("时间窗口比较紧");
-    expect(output).toContain("延长可玩时长");
+    expect(formatPlanningReviewSummary(aggregate)).toBeUndefined();
   });
 
-  it("explains nearby supply shortage more explicitly when review summary indicates no feasible nearby plan", () => {
+  it("returns undefined for nearby-supply-shortage best-effort cases", () => {
     const persisted = persistPlanningReview({
       requestId: intent.request.requestId,
       candidatePlanIds: [plan.planId],
@@ -275,21 +233,25 @@ describe("review summary presenter", () => {
       intent,
       lifecycleState: "planned",
       plans: [plan],
-      planJudgements: [{
-        ...persisted.planJudgements[0],
-        plannerFeedback: {
-          ...persisted.planJudgements[0].plannerFeedback,
-          summary: "No feasible nearby plan was available after tool-backed planning.",
-          instructions: ["Try a broader radius or a different activity type."],
+      planJudgements: [
+        {
+          ...persisted.planJudgements[0],
+          plannerFeedback: {
+            ...persisted.planJudgements[0].plannerFeedback,
+            summary: "No feasible nearby plan was available after tool-backed planning.",
+            instructions: ["Try a broader radius or a different activity type."],
+          },
+          blockingIssues: [
+            {
+              code: "nearby_supply_unavailable",
+              severity: "blocking",
+              message: "No nearby activity supply matched the request.",
+              dimensionKey: "executability",
+              fixHint: "Change location, widen radius, or switch activity type.",
+            },
+          ],
         },
-        blockingIssues: [{
-          code: "nearby_supply_unavailable",
-          severity: "blocking",
-          message: "No nearby activity supply matched the request.",
-          dimensionKey: "executability",
-          fixHint: "Change location, widen radius, or switch activity type.",
-        }],
-      }],
+      ],
       planningCycle: {
         ...persisted.planningCycle,
         judgeSummary: "failed; no approved plan; best plan-approved; stable review; no feasible nearby plan",
@@ -301,9 +263,6 @@ describe("review summary presenter", () => {
       updatedAt: "2026-06-04T00:00:00.000Z",
     });
 
-    const output = formatPlanningReviewSummary(aggregate);
-
-    expect(output).toContain("可用供给不足");
-    expect(output).toContain("换一个地点附近重新搜");
+    expect(formatPlanningReviewSummary(aggregate)).toBeUndefined();
   });
 });

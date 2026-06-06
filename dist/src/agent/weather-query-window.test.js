@@ -23,6 +23,8 @@ function buildIntent(rawText, preferredStartTime, durationHours) {
             },
             preferredStartTime,
             durationHours,
+            durationConstraintMode: "strict",
+            durationToleranceHours: 0,
             maxDistanceKm: 5,
             budgetLevel: "medium",
             weatherPreference: "flexible",

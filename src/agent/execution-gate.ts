@@ -2,6 +2,7 @@ import { getLifecycleAggregateByPlanId } from "./plan-store.js";
 import { logEvent } from "./logger.js";
 import { type RequestLifecycleAggregate } from "../domain/lifecycle.js";
 import { type PlanJudgement } from "../domain/plan-judgement.js";
+import { resolveRequestedTimeBudget } from "./time-budget.js";
 
 export type ExecutionGateBlockedReason =
   | "plan_not_found"
@@ -63,14 +64,14 @@ function parseClockMinutes(value?: string): number | undefined {
 function exceedsRequestedTimeWindow(aggregate: RequestLifecycleAggregate, planId: string): boolean {
   const plan = aggregate.plans.find((item) => item.planId === planId);
   const startMinutes = parseClockMinutes(aggregate.intent?.request.preferredStartTime);
-  const durationHours = aggregate.intent?.request.durationHours;
   const lastStepEndMinutes = parseClockMinutes(plan?.steps.at(-1)?.endTime);
+  const budget = aggregate.intent ? resolveRequestedTimeBudget(aggregate.intent) : undefined;
 
-  if (!plan || startMinutes === undefined || durationHours === undefined || lastStepEndMinutes === undefined) {
+  if (!plan || startMinutes === undefined || budget?.maxAcceptableMinutes === undefined || lastStepEndMinutes === undefined) {
     return false;
   }
 
-  const requestedEndMinutes = startMinutes + Math.round(durationHours * 60);
+  const requestedEndMinutes = startMinutes + budget.maxAcceptableMinutes;
   const allowedDriftMinutes = 15;
   return lastStepEndMinutes > requestedEndMinutes + allowedDriftMinutes;
 }

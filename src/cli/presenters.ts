@@ -114,16 +114,68 @@ function formatExecutionPolicy(step: PlanStep): string | undefined {
   return [policy, impact].filter(Boolean).join("；");
 }
 
+function translatePlanText(text: string): string {
+  let result = text;
+
+  const directReplacements: Array<[RegExp, string]> = [
+    [/\bcouple outing\b/giu, "情侣出游"],
+    [/\bfriends outing\b/giu, "朋友出游"],
+    [/\bfamily outing\b/giu, "家庭出游"],
+    [/\bmixed-group outing\b/giu, "混合人群出游"],
+    [/\bmixed group outing\b/giu, "混合人群出游"],
+    [/\bmedium budget\b/giu, "预算中等"],
+    [/\blow budget\b/giu, "预算偏低"],
+    [/\bhigh budget\b/giu, "预算较高"],
+    [/\bindoor preference\b/giu, "室内优先"],
+    [/\boutdoor preference\b/giu, "室外优先"],
+    [/\bflexible weather plan\b/giu, "天气灵活"],
+    [/\bshort transfer between play and meal\b/giu, "活动和用餐之间转场较短"],
+    [/\bactivity slots are tightening\b/giu, "活动档期较紧"],
+    [/\bbackup choice with lower execution risk\b/giu, "备选方案，执行风险更低"],
+    [/\bbackup choice with similar fit\b/giu, "备选方案，整体适配度接近"],
+    [/\bjoin queue or hold booking if needed\b/giu, "如有需要可先排队或占位"],
+    [/\bsend share message after confirmation\b/giu, "确认后发送分享文案"],
+    [/\bhold activity slot\b/giu, "保留活动名额"],
+    [/\breserve dinner table\b/giu, "预订晚餐座位"],
+    [/\bactivity booking is required\b/giu, "活动预订为必需项"],
+    [/\bindoor date\b/giu, "室内约会"],
+    [/\bquiet table\b/giu, "安静座位"],
+    [/\bmovie\b/giu, "电影"],
+    [/\bdinner\b/giu, "晚餐"],
+    [/\bpost-meal walk-down\b/giu, "饭后轻松收尾"],
+  ];
+
+  for (const [pattern, replacement] of directReplacements) {
+    result = result.replace(pattern, replacement);
+  }
+
+  result = result.replace(/\bTransit to\s+(.+)$/giu, "前往$1");
+  result = result.replace(/\breserve\s+(.+)$/giu, "预订$1");
+  result = result.replace(/\bbook\s+(.+)$/giu, "锁定$1");
+  result = result.replace(/\bSecure a table for\s+(.+?)[.。]?$/giu, "提前确认$1的座位");
+  result = result.replace(/\bKeep\s+(.+?)\s+as the confirmed first stop[.。]?$/giu, "将$1作为确认后的第一站");
+  result = result.replace(/\bLock the activity booking for\s+(.+?)[.。]?$/giu, "提前锁定$1的场次或预订");
+  result = result.replace(/\bIf activity booking pressure rises, pivot the outing step to\s+(.+?)[.。]?$/giu, "如果活动预订变紧张，可改去$1");
+  result = result.replace(
+    /\bLeave roughly\s+(\d+)\s+minutes between activity end and being seated for (?:dinner|晚餐)[.。]?/giu,
+    "活动结束到入座用餐之间预留约$1分钟",
+  );
+  result = result.replace(/\bleave\s+(\d+)\s+minutes for the transfer to (?:dinner|晚餐)/giu, "为前往用餐预留$1分钟转场时间");
+  result = result.replace(/\b(\d+)\s+minute transfer\b/giu, "约$1分钟转场");
+
+  return result.replace(/\s+·\s+/g, "  ").replace(/\s{2,}/g, " ").trim();
+}
+
 function formatPlanStep(step: PlanStep): string {
   const noteParts = [
     step.travelMinutesFromPrevious ? `路程 ${step.travelMinutesFromPrevious} 分钟` : undefined,
     step.bufferBeforeMinutes ? `前置缓冲 ${step.bufferBeforeMinutes} 分钟` : undefined,
     step.bufferAfterMinutes ? `后置缓冲 ${step.bufferAfterMinutes} 分钟` : undefined,
     formatExecutionPolicy(step),
-    step.notes[0],
+    step.notes[0] ? translatePlanText(step.notes[0]) : undefined,
   ].filter(Boolean);
 
-  return `${step.startTime}-${step.endTime} ${formatStepType(step.stepType)}：${step.targetName}${noteParts.length ? `（${noteParts.join("；")}）` : ""}`;
+  return `${step.startTime}-${step.endTime} ${formatStepType(step.stepType)}：${translatePlanText(step.targetName)}${noteParts.length ? `（${noteParts.join("；")}）` : ""}`;
 }
 
 function formatRisk(level: PlanCandidate["operationalRiskLevel"]): string {
@@ -241,12 +293,12 @@ export function formatPlanPresentation(intent: ParsedIntent, plans: PlanCandidat
       `${label}｜${plan.title}`,
       `planId：${plan.planId}`,
       `适配分 ${plan.suitabilityScore}  执行风险 ${formatRisk(plan.operationalRiskLevel)}  ${plan.reservationNeeded ? "建议先锁定预订" : "无需额外预订压力"}`,
-      `理由：${plan.rationale}`,
+      `理由：${translatePlanText(plan.rationale)}`,
       ...formatSection("行程安排", plan.steps.map(formatPlanStep)),
-      ...formatSection("适配亮点", take(plan.fitSummary, 3)),
-      ...formatSection("确认后会自动推进", take(plan.executionPreview, 4)),
-      ...formatSection("出发前检查", take(plan.readyToGoChecklist, 3)),
-      ...formatSection("兜底策略", take(plan.fallbackStrategySummary, 2)),
+      ...formatSection("适配亮点", take(plan.fitSummary, 3).map(translatePlanText)),
+      ...formatSection("确认后会自动推进", take(plan.executionPreview, 4).map(translatePlanText)),
+      ...formatSection("出发前检查", take(plan.readyToGoChecklist, 3).map(translatePlanText)),
+      ...formatSection("兜底策略", take(plan.fallbackStrategySummary, 2).map(translatePlanText)),
       plan.recommendedAddOns.length ? `推荐附加项：${joinChinese(plan.recommendedAddOns)}` : undefined,
       `确认命令：npm run dev -- confirm --plan-id ${plan.planId}`,
     ].filter(Boolean);
@@ -376,11 +428,9 @@ export function formatAgendaPresentation(snapshot: AgendaSnapshot): string {
 export function formatChatWelcome(hasActiveConversation: boolean): string {
   return [
     "已检测到最近一次会话，你可以直接问状态怎么样我今天有什么安排、说确认，或重新输入一个新需求开始规划。",
-    hasActiveConversation
-      ? "常用说法：选第一个 / 确认，带 cake / 状态怎么样 / 我今天有什么安排 / 我们到了 / 完成了 / 这次 4 分。"
-      : "直接输入你的出游需求即可开始，例如：今天下午想和朋友出去玩，别太远，室内一点。",
+    hasActiveConversation ? undefined : "直接输入你的出游需求即可开始，例如：今天下午想和朋友出去玩，别太远，室内一点。",
     "输入 help 查看帮助，输入 exit 退出。",
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 export function formatChatHelp(): string {
@@ -426,7 +476,7 @@ export function formatSelectionAcknowledgement(plan: PlanCandidate, ordinal?: nu
   return [
     ordinal ? `已选中方案 ${ordinal}：${plan.title}` : `已选中方案：${plan.title}`,
     `planId：${plan.planId}`,
-    "你现在可以直接说确认，也可以说确认，带 cake flowers来一起安排附加项。",
+    "如果你想顺路买蛋糕或订花，也可以直接说：确认，带 cake flowers。",
   ].join("\n");
 }
 

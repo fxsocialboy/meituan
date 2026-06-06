@@ -4,6 +4,7 @@ import { getOutingProvider } from "../providers/index.js";
 import { checkActivityAvailability, checkRestaurantAvailability } from "../tools/check-availability.js";
 import { checkActivityFit, checkRestaurantFit } from "../tools/check-fit.js";
 import { checkQueue } from "../tools/check-queue.js";
+import { resolveRequestedTimeBudget } from "./time-budget.js";
 function getGroupSize(intent) {
     return intent.groupProfile.adults + intent.groupProfile.children;
 }
@@ -28,16 +29,21 @@ function resolveMissingCoreSteps(plan) {
     return !findStep(plan, "activity") || !findStep(plan, "meal");
 }
 function resolveDurationFit(intent, plan) {
-    const targetDurationHours = intent.request.durationHours;
+    const budget = resolveRequestedTimeBudget(intent);
     const firstStep = plan.steps[0];
     const lastStep = plan.steps.at(-1);
-    if (!targetDurationHours || !firstStep || !lastStep) {
+    if (!budget.targetMinutes || !firstStep || !lastStep) {
         return "unknown";
     }
     const start = firstStep.startTime.split(":").map(Number);
     const end = lastStep.endTime.split(":").map(Number);
     const actualMinutes = (end[0] * 60 + end[1]) - (start[0] * 60 + start[1]);
-    const targetMinutes = targetDurationHours * 60;
+    const targetMinutes = budget.targetMinutes;
+    const lowerBound = budget.minAcceptableMinutes ?? targetMinutes;
+    const upperBound = budget.maxAcceptableMinutes ?? targetMinutes;
+    if (actualMinutes >= lowerBound && actualMinutes <= upperBound) {
+        return "good";
+    }
     const delta = actualMinutes - targetMinutes;
     if (delta < -45) {
         return "short";

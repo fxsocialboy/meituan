@@ -1,3 +1,4 @@
+import { resolveRequestedTimeBudget } from "./time-budget.js";
 function appendUnique(values, value) {
     if (value && !values.includes(value)) {
         values.push(value);
@@ -99,10 +100,10 @@ function getMainlineScheduledWindow(plan) {
 }
 function assessTimeWindowFit(input) {
     const requestedStartMinutes = parseClock(input.intent.request.preferredStartTime);
-    const durationHours = input.intent.request.durationHours;
+    const budget = resolveRequestedTimeBudget(input.intent);
     const { startMinutes: actualStartMinutes, endMinutes: actualEndMinutes } = getMainlineScheduledWindow(input.plan);
     if (requestedStartMinutes === undefined ||
-        durationHours === undefined ||
+        budget.targetMinutes === undefined ||
         actualStartMinutes === undefined ||
         actualEndMinutes === undefined) {
         return {
@@ -114,9 +115,10 @@ function assessTimeWindowFit(input) {
             endOverrunMinutes: 0,
         };
     }
-    const requestedEndMinutes = requestedStartMinutes + durationHours * 60;
+    const requestedEndMinutes = requestedStartMinutes + (budget.targetMinutes ?? 0);
+    const maxAcceptableEndMinutes = requestedStartMinutes + (budget.maxAcceptableMinutes ?? budget.targetMinutes ?? 0);
     const startDriftMinutes = Math.abs(actualStartMinutes - requestedStartMinutes);
-    const endOverrunMinutes = Math.max(0, actualEndMinutes - requestedEndMinutes);
+    const endOverrunMinutes = Math.max(0, actualEndMinutes - maxAcceptableEndMinutes);
     const worstDrift = Math.max(startDriftMinutes, endOverrunMinutes);
     let fit = "on_time";
     if (worstDrift > 35 || endOverrunMinutes > 35) {
@@ -473,7 +475,7 @@ function applyTimeWindowToleranceCalibration(input, judgement) {
         pushIssue(judgement.warnings, {
             code: "time_window_slight_overrun",
             severity: "warning",
-            message: `The plan slightly drifts from the requested time window by about ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes.`,
+            message: `The plan slightly drifts from the requested time budget by about ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes.`,
             dimensionKey: "constraint_satisfaction",
             fixHint: "Tighten start and handoff timing if an equally strong option is available.",
         });
@@ -495,7 +497,7 @@ function applyTimeWindowToleranceCalibration(input, judgement) {
         pushIssue(judgement.warnings, {
             code: "time_window_moderate_overrun",
             severity: "warning",
-            message: `The plan exceeds the requested time window by roughly ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes and should ideally be replanned.`,
+            message: `The plan exceeds the requested time budget by roughly ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes and should ideally be replanned.`,
             dimensionKey: "time_pacing",
             fixHint: "Shorten one step, reduce transfer slack, or swap to a tighter plan.",
         });
@@ -519,7 +521,7 @@ function applyTimeWindowToleranceCalibration(input, judgement) {
         pushIssue(judgement.blockingIssues, {
             code: "time_window_severe_overrun",
             severity: "blocking",
-            message: `The plan significantly exceeds the requested time window by roughly ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes.`,
+            message: `The plan significantly exceeds the requested time budget by roughly ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes.`,
             dimensionKey: "constraint_satisfaction",
             fixHint: "Use a shorter structure or ask the planner to rebuild around the user's actual time budget.",
         });

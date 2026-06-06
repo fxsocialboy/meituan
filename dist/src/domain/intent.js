@@ -8,6 +8,7 @@ export const celebrationTypeSchema = z.enum(["none", "birthday", "anniversary"])
 export const mobilityNeedSchema = z.enum(["stroller-friendly", "elder-friendly", "accessible"]);
 export const queueToleranceSchema = z.enum(["low", "medium", "high"]);
 export const transitPreferenceSchema = z.enum(["walk", "taxi", "flexible"]);
+export const durationConstraintModeSchema = z.enum(["strict", "approximate"]);
 export const mealCategorySchema = z.enum([
     "bbq",
     "hotpot",
@@ -91,6 +92,8 @@ export const userRequestSchema = z.object({
     location: resolvedLocationSchema.optional(),
     preferredStartTime: z.string().optional(),
     durationHours: z.number().min(1).max(8).optional(),
+    durationConstraintMode: durationConstraintModeSchema.default("strict"),
+    durationToleranceHours: z.number().min(0).max(4).default(0),
     maxDistanceKm: z.number().min(0),
     budgetLevel: budgetLevelSchema.default("medium"),
     weatherPreference: weatherPreferenceSchema.default("flexible"),

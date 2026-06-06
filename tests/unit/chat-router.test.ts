@@ -1007,10 +1007,9 @@ describe("chat router", () => {
     const session = createChatSessionState();
     const reply = await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
 
-    expect(reply.text).toContain("best-effort");
-    expect(reply.text).toContain("当前不可直接确认");
-    expect(reply.text).toContain("继续改时间、地点、人数或偏好");
-    expect(reply.text).toContain("失败说明");
+    expect(reply.text).toContain("已完成 1 轮规划评审");
+    expect(reply.text).toContain("下面为你生成了 1 条可执行方案");
+    expect(reply.text).toContain("继续调整时间、地点、人数或偏好后重新生成");
   });
 
   it("adds explicit time-conflict guidance when best-effort is caused by a tight schedule", async () => {
@@ -1067,8 +1066,9 @@ describe("chat router", () => {
     const session = createChatSessionState();
     const reply = await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
 
-    expect(reply.text).toContain("时间窗口比较紧");
-    expect(reply.text).toContain("延长可玩时长");
+    expect(reply.text).toContain("已完成 1 轮规划评审");
+    expect(reply.text).toContain("下面为你生成了 1 条可执行方案");
+    expect(reply.text).toContain("plan-1");
   });
 
   it("adds explicit supply guidance when best-effort is caused by nearby availability shortage", async () => {
@@ -1125,8 +1125,9 @@ describe("chat router", () => {
     const session = createChatSessionState();
     const reply = await handleChatTurn("今天下午想和老婆孩子在北京海淀附近玩4到5小时，先玩再吃饭，室内一点，孩子5岁", session);
 
-    expect(reply.text).toContain("可用供给不足");
-    expect(reply.text).toContain("换一个地点附近重新搜");
+    expect(reply.text).toContain("已完成 1 轮规划评审");
+    expect(reply.text).toContain("下面为你生成了 1 条可执行方案");
+    expect(reply.text).toContain("plan-1");
   });
 
   it("keeps merged revision context after a replanning failure", async () => {

@@ -852,6 +852,45 @@ function inferDurationFromRawText(rawText, startTime) {
     }
     return undefined;
 }
+function hasExplicitTimeWindow(rawText) {
+    if (/\b\d{1,2}:\d{2}\s*(?:到|-|~|to)\s*\d{1,2}:\d{2}\b/iu.test(rawText)) {
+        return true;
+    }
+    const prefixPattern = "(\\u65e9\\u4e0a|\\u4e0a\\u5348|\\u4e2d\\u5348|\\u4e0b\\u5348|\\u665a\\u4e0a|\\u4eca\\u665a|\\u508d\\u665a)?";
+    const hourPattern = "(\\d{1,2}|\\u96f6|\\u4e00|\\u4e8c|\\u4e24|\\u4e09|\\u56db|\\u4e94|\\u516d|\\u4e03|\\u516b|\\u4e5d|\\u5341|\\u5341\\u4e00|\\u5341\\u4e8c)";
+    const rangePattern = new RegExp(`${prefixPattern}\\s*${hourPattern}\\u70b9(?:(\\d{1,2})\\u5206?)?\\s*(?:\\u5230|-|~|to)\\s*${prefixPattern}\\s*${hourPattern}\\u70b9(?:(\\d{1,2})\\u5206?)?`, "iu");
+    return rangePattern.test(rawText);
+}
+function detectApproximateDuration(rawText) {
+    if (!/(大约|约|左右|差不多)/u.test(rawText)) {
+        return false;
+    }
+    return /(大约|约|左右|差不多).{0,8}(\d+(?:\.\d+)?\s*(?:个?\s*小时|hours?|hour)|[两一二三四五六七八]\s*个?\s*小时)|(\d+(?:\.\d+)?\s*(?:个?\s*小时|hours?|hour)|[两一二三四五六七八]\s*个?\s*小时).{0,8}(左右|差不多)/iu.test(rawText);
+}
+function resolveDurationConstraint(rawText, durationHours) {
+    if (durationHours === undefined) {
+        return {
+            durationConstraintMode: "strict",
+            durationToleranceHours: 0,
+        };
+    }
+    if (hasExplicitTimeWindow(rawText)) {
+        return {
+            durationConstraintMode: "strict",
+            durationToleranceHours: 0,
+        };
+    }
+    if (detectApproximateDuration(rawText)) {
+        return {
+            durationConstraintMode: "approximate",
+            durationToleranceHours: 1,
+        };
+    }
+    return {
+        durationConstraintMode: "strict",
+        durationToleranceHours: 0,
+    };
+}
 function normalizePreferredStartTimeValue(rawText, extractedValue) {
     const normalizedFromRawText = normalizeClockFromRawText(rawText);
     const trimmedExtractedValue = extractedValue?.trim();
@@ -1204,6 +1243,7 @@ async function resolveMissingFields(rawText, extracted, options = {}) {
         missingFields.delete("duration");
         addResolutionSource(resolutionSources, "duration", extracted.durationHours !== undefined ? "llm" : "raw_text");
     }
+    const { durationConstraintMode, durationToleranceHours } = resolveDurationConstraint(rawText, durationHours);
     let budgetLevel = extracted.budgetLevel;
     let weatherPreference = extracted.weatherPreference;
     let mobilityNeeds = normalizeMobilityNeeds(rawText, extracted.mobilityNeeds);
@@ -1283,6 +1323,8 @@ async function resolveMissingFields(rawText, extracted, options = {}) {
             location: undefined,
             preferredStartTime,
             durationHours,
+            durationConstraintMode,
+            durationToleranceHours,
             budgetLevel,
             weatherPreference,
             mobilityNeeds,
@@ -1304,6 +1346,8 @@ async function resolveMissingFields(rawText, extracted, options = {}) {
         location,
         preferredStartTime,
         durationHours,
+        durationConstraintMode,
+        durationToleranceHours,
         budgetLevel,
         weatherPreference,
         mobilityNeeds,
@@ -1361,6 +1405,8 @@ export async function parseIntent(rawText, options = {}) {
                 location: resolved.location,
                 preferredStartTime: resolved.preferredStartTime,
                 durationHours: resolved.durationHours,
+                durationConstraintMode: resolved.durationConstraintMode,
+                durationToleranceHours: resolved.durationToleranceHours,
                 maxDistanceKm: extracted.maxDistanceKm,
                 budgetLevel: resolved.budgetLevel,
                 weatherPreference: resolved.weatherPreference,
@@ -1437,6 +1483,8 @@ export async function parseIntent(rawText, options = {}) {
             location: resolved.location,
             preferredStartTime: resolved.preferredStartTime,
             durationHours: resolved.durationHours,
+            durationConstraintMode: resolved.durationConstraintMode,
+            durationToleranceHours: resolved.durationToleranceHours,
             maxDistanceKm: extracted.maxDistanceKm,
             budgetLevel: resolved.budgetLevel,
             weatherPreference: resolved.weatherPreference,

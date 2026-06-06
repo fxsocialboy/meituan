@@ -728,4 +728,25 @@ describe("parseIntent", () => {
         expect(intent.request.activityCategories).not.toContain("ktv");
         expect(intent.request.hardConstraints).not.toContain("activity_category:ktv");
     });
+    it("marks approximate duration when the user says roughly four hours", async () => {
+        mockedCallLlm.mockRejectedValueOnce(new Error("401 quota exceeded"));
+        const intent = await parseIntent("今天下午两点我想和女朋友在上海市人民广场附近看电影和吃饭，时间大约四小时");
+        expect(intent.request.durationHours).toBe(4);
+        expect(intent.request.durationConstraintMode).toBe("approximate");
+        expect(intent.request.durationToleranceHours).toBe(1);
+    });
+    it("keeps strict duration when the user says four hours without fuzzy wording", async () => {
+        mockedCallLlm.mockRejectedValueOnce(new Error("401 quota exceeded"));
+        const intent = await parseIntent("今天下午两点我想和女朋友在上海市人民广场附近看电影和吃饭，玩4小时");
+        expect(intent.request.durationHours).toBe(4);
+        expect(intent.request.durationConstraintMode).toBe("strict");
+        expect(intent.request.durationToleranceHours).toBe(0);
+    });
+    it("keeps explicit time windows strict even if fuzzy wording is also present", async () => {
+        mockedCallLlm.mockRejectedValueOnce(new Error("401 quota exceeded"));
+        const intent = await parseIntent("今天下午两点到六点我想和女朋友在上海市人民广场附近看电影和吃饭，大约四小时");
+        expect(intent.request.durationHours).toBe(4);
+        expect(intent.request.durationConstraintMode).toBe("strict");
+        expect(intent.request.durationToleranceHours).toBe(0);
+    });
 });

@@ -429,7 +429,7 @@ async function replyWithPlanningInputResult(result, session) {
         const reviewSummary = formatPlanningReviewSummary(aggregateLike);
         const reviewPrefix = planningCycle.status === "approved"
             ? `已完成 ${planningCycle.round} 轮规划评审，以下是已审通过方案：`
-            : `已完成 ${planningCycle.round} 轮规划评审，但还没有生成通过评审的方案。以下是最后一轮 best-effort 结果，当前不可直接确认。你可以继续改时间、地点、人数或偏好后重试：`;
+            : `已完成 ${planningCycle.round} 轮规划评审，下面为你生成了 ${plans.length} 条可执行方案。你可以先查看并选择；如果想更贴合你的想法，也可以继续调整时间、地点、人数或偏好后重新生成。`;
         return {
             text: [reviewPrefix, reviewSummary, formatPlanPresentation(result.intent, plans)].filter(Boolean).join("\n\n"),
         };

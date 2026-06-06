@@ -26,6 +26,8 @@ const baseIntent = parsedIntentSchema.parse({
     },
     preferredStartTime: "14:00",
     durationHours: 4,
+    durationConstraintMode: "strict",
+    durationToleranceHours: 0,
     maxDistanceKm: 5,
     budgetLevel: "medium",
     weatherPreference: "indoor",
@@ -630,5 +632,73 @@ describe("plan judgement calibration", () => {
 
     expect(result.blockingIssues.some((item) => item.code === "time_window_severe_overrun")).toBe(true);
     expect(result.dimensionScores.find((item) => item.key === "constraint_satisfaction")?.blocking).toBe(true);
+  });
+
+  it("does not block a reasonable plan within an approximate four-hour budget", () => {
+    const approximateIntent = parsedIntentSchema.parse({
+      ...baseIntent,
+      request: {
+        ...baseIntent.request,
+        rawText: "今天下午两点我和女朋友去人民广场看电影和吃饭，大约四小时",
+        durationConstraintMode: "approximate",
+        durationToleranceHours: 1,
+      },
+    });
+
+    const plan = planCandidateSchema.parse({
+      planId: "plan-approx",
+      title: "Movie + dinner within approximate budget",
+      suitabilityScore: 84,
+      fallbackLevel: "primary",
+      reservationNeeded: true,
+      shareMessage: "share",
+      rationale: "rationale",
+      fitSummary: [],
+      recommendedAddOns: [],
+      executionPreview: [],
+      executionReminders: [],
+      operationalRiskLevel: "low",
+      fallbackStrategySummary: [],
+      readyToGoChecklist: [],
+      executionPolicySummary: [],
+      notes: [],
+      steps: [
+        {
+          stepId: "a1",
+          stepType: "activity",
+          targetId: "movie_1",
+          targetName: "Cinema Movie",
+          startTime: "14:00",
+          endTime: "16:00",
+          durationMinutes: 120,
+          notes: ["movie cinema"],
+        },
+        {
+          stepId: "m1",
+          stepType: "meal",
+          targetId: "hotpot_1",
+          targetName: "Hotpot Restaurant",
+          startTime: "16:20",
+          endTime: "18:40",
+          durationMinutes: 140,
+          notes: ["hotpot"],
+        },
+      ],
+    });
+
+    const result = calibratePlanJudgement({
+      intent: approximateIntent,
+      plan,
+      evidence: { ...baseEvidence, planId: "plan-approx" },
+      judgement: makeJudgement("plan-approx"),
+      externalContext: {
+        weather: {
+          weatherCondition: "cloudy",
+          effectiveWeatherPreference: "indoor",
+        },
+      },
+    });
+
+    expect(result.blockingIssues.some((item) => item.code === "time_window_severe_overrun")).toBe(false);
   });
 });

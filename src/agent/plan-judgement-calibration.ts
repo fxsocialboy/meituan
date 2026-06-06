@@ -2,6 +2,7 @@ import { type ParsedIntent } from "../domain/intent.js";
 import { type PlanCandidate, type PlanStep } from "../domain/itinerary.js";
 import { type JudgementDimensionKey, type JudgementIssue, type PlanJudgement, type PlannerFeedback } from "../domain/plan-judgement.js";
 import { type PreJudgeEvidence } from "../domain/plan-prejudge.js";
+import { resolveRequestedTimeBudget } from "./time-budget.js";
 
 type ExternalJudgeWeatherContext = {
   weatherCondition?: string;
@@ -156,12 +157,12 @@ function assessTimeWindowFit(input: CalibrationInput): {
   endOverrunMinutes: number;
 } {
   const requestedStartMinutes = parseClock(input.intent.request.preferredStartTime);
-  const durationHours = input.intent.request.durationHours;
+  const budget = resolveRequestedTimeBudget(input.intent);
   const { startMinutes: actualStartMinutes, endMinutes: actualEndMinutes } = getMainlineScheduledWindow(input.plan);
 
   if (
     requestedStartMinutes === undefined ||
-    durationHours === undefined ||
+    budget.targetMinutes === undefined ||
     actualStartMinutes === undefined ||
     actualEndMinutes === undefined
   ) {
@@ -175,9 +176,10 @@ function assessTimeWindowFit(input: CalibrationInput): {
     };
   }
 
-  const requestedEndMinutes = requestedStartMinutes + durationHours * 60;
+  const requestedEndMinutes = requestedStartMinutes + (budget.targetMinutes ?? 0);
+  const maxAcceptableEndMinutes = requestedStartMinutes + (budget.maxAcceptableMinutes ?? budget.targetMinutes ?? 0);
   const startDriftMinutes = Math.abs(actualStartMinutes - requestedStartMinutes);
-  const endOverrunMinutes = Math.max(0, actualEndMinutes - requestedEndMinutes);
+  const endOverrunMinutes = Math.max(0, actualEndMinutes - maxAcceptableEndMinutes);
   const worstDrift = Math.max(startDriftMinutes, endOverrunMinutes);
 
   let fit: TimeWindowFit = "on_time";
@@ -569,7 +571,7 @@ function applyTimeWindowToleranceCalibration(input: CalibrationInput, judgement:
     pushIssue(judgement.warnings, {
       code: "time_window_slight_overrun",
       severity: "warning",
-      message: `The plan slightly drifts from the requested time window by about ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes.`,
+      message: `The plan slightly drifts from the requested time budget by about ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes.`,
       dimensionKey: "constraint_satisfaction",
       fixHint: "Tighten start and handoff timing if an equally strong option is available.",
     });
@@ -592,7 +594,7 @@ function applyTimeWindowToleranceCalibration(input: CalibrationInput, judgement:
     pushIssue(judgement.warnings, {
       code: "time_window_moderate_overrun",
       severity: "warning",
-      message: `The plan exceeds the requested time window by roughly ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes and should ideally be replanned.`,
+      message: `The plan exceeds the requested time budget by roughly ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes and should ideally be replanned.`,
       dimensionKey: "time_pacing",
       fixHint: "Shorten one step, reduce transfer slack, or swap to a tighter plan.",
     });
@@ -617,7 +619,7 @@ function applyTimeWindowToleranceCalibration(input: CalibrationInput, judgement:
     pushIssue(judgement.blockingIssues, {
       code: "time_window_severe_overrun",
       severity: "blocking",
-      message: `The plan significantly exceeds the requested time window by roughly ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes.`,
+      message: `The plan significantly exceeds the requested time budget by roughly ${Math.max(timeWindow.startDriftMinutes, timeWindow.endOverrunMinutes)} minutes.`,
       dimensionKey: "constraint_satisfaction",
       fixHint: "Use a shorter structure or ask the planner to rebuild around the user's actual time budget.",
     });

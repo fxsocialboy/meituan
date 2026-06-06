@@ -189,7 +189,7 @@ program
       const reviewPrefix =
         planningCycle.status === "approved"
           ? `已完成 ${planningCycle.round} 轮规划评审，以下为已审通过方案：`
-          : `已完成 ${planningCycle.round} 轮规划评审，但仍未生成通过评审的方案。以下为最后一轮 best-effort 结果，当前不可确认；你可以根据失败原因继续调整需求。`;
+          : `已完成 ${planningCycle.round} 轮规划评审，下面为你生成了 ${plans.length} 条可执行方案。你可以先查看并选择；如果想更贴合你的想法，也可以继续调整时间、地点、人数或偏好后重新生成。`;
       const reviewSummary = formatPlanningReviewSummary({
         requestId: intent.request.requestId,
         intent,

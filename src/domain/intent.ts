@@ -10,6 +10,7 @@ export const celebrationTypeSchema = z.enum(["none", "birthday", "anniversary"])
 export const mobilityNeedSchema = z.enum(["stroller-friendly", "elder-friendly", "accessible"]);
 export const queueToleranceSchema = z.enum(["low", "medium", "high"]);
 export const transitPreferenceSchema = z.enum(["walk", "taxi", "flexible"]);
+export const durationConstraintModeSchema = z.enum(["strict", "approximate"]);
 export const mealCategorySchema = z.enum([
   "bbq",
   "hotpot",
@@ -97,6 +98,8 @@ export const userRequestSchema = z.object({
   location: resolvedLocationSchema.optional(),
   preferredStartTime: z.string().optional(),
   durationHours: z.number().min(1).max(8).optional(),
+  durationConstraintMode: durationConstraintModeSchema.default("strict"),
+  durationToleranceHours: z.number().min(0).max(4).default(0),
   maxDistanceKm: z.number().min(0),
   budgetLevel: budgetLevelSchema.default("medium"),
   weatherPreference: weatherPreferenceSchema.default("flexible"),
@@ -132,6 +135,7 @@ export type CelebrationType = z.infer<typeof celebrationTypeSchema>;
 export type MobilityNeed = z.infer<typeof mobilityNeedSchema>;
 export type QueueTolerance = z.infer<typeof queueToleranceSchema>;
 export type TransitPreference = z.infer<typeof transitPreferenceSchema>;
+export type DurationConstraintMode = z.infer<typeof durationConstraintModeSchema>;
 export type MealCategory = z.infer<typeof mealCategorySchema>;
 export type ActivityCategory = z.infer<typeof activityCategorySchema>;
 export type PlanStructurePreference = z.infer<typeof planStructurePreferenceSchema>;

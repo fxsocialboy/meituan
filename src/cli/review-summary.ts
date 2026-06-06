@@ -158,6 +158,10 @@ export function formatPlanningReviewSummary(aggregate: RequestLifecycleAggregate
     return undefined;
   }
 
+  if (planningCycle?.status === "failed_after_max_rounds") {
+    return undefined;
+  }
+
   const activePlanId = aggregate.confirmedPlanId ?? aggregate.selectedPlanId ?? aggregate.plans[0]?.planId;
   const lines = [
     planningCycle ? `规划状态：${formatPlanningCycleStatus(planningCycle.status) ?? planningCycle.status}` : undefined,
