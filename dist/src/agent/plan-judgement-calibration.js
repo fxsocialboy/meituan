@@ -218,13 +218,13 @@ function applyExplicitPreferenceCalibration(input, judgement) {
     const mealStep = getPrimaryStep(input.plan, "meal");
     if (activityPrefs.length > 0 && !matchActivityPreferenceAcrossSteps(mainlineActivitySteps, activityPrefs)) {
         updateDimension(judgement, "constraint_satisfaction", {
-            delta: -20,
+            delta: -4,
             cap: 74,
             reason: "Primary activity missed an explicit user activity preference.",
             blocking: true,
         });
         updateDimension(judgement, "personalization", {
-            delta: -20,
+            delta: -8,
             reason: "The plan does not feel personalized because the requested activity type was missed.",
         });
         pushIssue(judgement.warnings, {
@@ -242,13 +242,13 @@ function applyExplicitPreferenceCalibration(input, judgement) {
     }
     if (mealPrefs.length > 0 && !matchMealPreference(mealStep, mealPrefs)) {
         updateDimension(judgement, "constraint_satisfaction", {
-            delta: -15,
+            delta: -6,
             cap: 74,
             reason: "Primary meal missed an explicit user meal preference.",
             blocking: true,
         });
         updateDimension(judgement, "personalization", {
-            delta: -15,
+            delta: -6,
             reason: "The meal choice misses the user's explicit dining preference.",
         });
         pushIssue(judgement.warnings, {
@@ -334,7 +334,7 @@ function applyWeatherAndIndoorOutdoorCalibration(input, judgement) {
             reason: "Bad weather makes the long outdoor main activity less suitable.",
         });
         updateDimension(judgement, "personalization", {
-            delta: -10,
+            delta: -4,
             reason: "The weather and activity form are not well matched.",
         });
         updateDimension(judgement, "robustness", {
@@ -382,14 +382,14 @@ function applyRelationshipCalibration(input, judgement) {
     }
     if (groupType === "family" && /(bar|酒|ktv|adult-focused)/u.test(activityText)) {
         updateDimension(judgement, "personalization", {
-            delta: -12,
+            delta: -6,
             reason: "The main activity is weakly matched to a family outing.",
         });
         appendPlannerFeedback(judgement.plannerFeedback, "change", "Use a main activity that is clearly child-friendly or family-friendly.");
     }
     if (groupType === "friends" && /(romantic|date-night|约会)/u.test(mealText)) {
         updateDimension(judgement, "personalization", {
-            delta: -6,
+            delta: -3,
             reason: "The dining tone feels more date-oriented than friend-oriented.",
         });
     }
@@ -412,13 +412,13 @@ function applyTimePacingCalibration(input, judgement) {
     const totalMainlineActivityMinutes = mainlineActivitySteps.reduce((sum, step) => sum + (step.durationMinutes ?? 0), 0);
     if (activityPrefs.includes("movie") && activityStep?.durationMinutes !== undefined && activityStep.durationMinutes < 110) {
         updateDimension(judgement, "time_pacing", {
-            delta: -15,
+            delta: -8,
             reason: "A movie-like activity block is too short to feel realistic.",
         });
     }
     if (activityPrefs.includes("ktv") && activityStep?.durationMinutes !== undefined && activityStep.durationMinutes < 150) {
         updateDimension(judgement, "time_pacing", {
-            delta: -15,
+            delta: -8,
             reason: "A KTV-like activity block is too short to feel realistic.",
         });
     }
@@ -430,14 +430,14 @@ function applyTimePacingCalibration(input, judgement) {
     }
     if (durationHours >= 5 && mainlineActivitySteps.length <= 1 && totalMainlineActivityMinutes < 150 && optionalSteps.length === 0) {
         updateDimension(judgement, "time_pacing", {
-            delta: -10,
+            delta: -5,
             reason: "The structure feels thin for a larger time window.",
         });
         appendPlannerFeedback(judgement.plannerFeedback, "change", "For a longer time window, add one more meaningful activity or extend the main activity more realistically.");
     }
     if (durationHours <= 3 && mainlineActivitySteps.length >= 2) {
         updateDimension(judgement, "time_pacing", {
-            delta: -10,
+            delta: -6,
             reason: "The structure feels too packed for a short time window.",
         });
         appendPlannerFeedback(judgement.plannerFeedback, "avoid", "Do not stack multiple main activities into a short time window.");
@@ -452,9 +452,8 @@ function applyTimePacingCalibration(input, judgement) {
     }
     if (input.evidence.durationFit === "short" || input.evidence.durationFit === "long") {
         updateDimension(judgement, "time_pacing", {
-            delta: -12,
+            delta: -6,
             reason: "Pre-judge evidence already indicates poor duration fit.",
-            blocking: true,
         });
     }
 }
@@ -485,12 +484,12 @@ function applyTimeWindowToleranceCalibration(input, judgement) {
     }
     if (timeWindow.fit === "moderate_overrun") {
         updateDimension(judgement, "constraint_satisfaction", {
-            delta: -12,
+            delta: -6,
             cap: 78,
             reason: "The plan overruns the requested time window enough that a replan is preferred.",
         });
         updateDimension(judgement, "time_pacing", {
-            delta: -12,
+            delta: -6,
             cap: 70,
             reason: "The timing drift is large enough that the schedule should be tightened before approval.",
         });

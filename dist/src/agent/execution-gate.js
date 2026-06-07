@@ -42,6 +42,12 @@ function exceedsRequestedTimeWindow(aggregate, planId) {
     const allowedDriftMinutes = 15;
     return lastStepEndMinutes > requestedEndMinutes + allowedDriftMinutes;
 }
+function hasOnlyDegradedJudgeBlockingIssue(judgement) {
+    if (judgement.blockingIssues.length === 0) {
+        return false;
+    }
+    return judgement.blockingIssues.every((issue) => issue.code === "judge_output_unstable_with_hard_constraints");
+}
 export function isConfirmableDegradedPlan(aggregate, planId) {
     if (aggregate.planningCycle?.status !== "failed_after_max_rounds") {
         return false;
@@ -54,14 +60,11 @@ export function isConfirmableDegradedPlan(aggregate, planId) {
     if (!judgement) {
         return false;
     }
-    if (judgement.decision === "reject" || judgement.blockingIssues.length > 0) {
+    const degradedJudgeOnlyBlocking = hasOnlyDegradedJudgeBlockingIssue(judgement);
+    if ((judgement.decision === "reject" && !degradedJudgeOnlyBlocking) || (judgement.blockingIssues.length > 0 && !degradedJudgeOnlyBlocking)) {
         return false;
     }
     if (exceedsRequestedTimeWindow(aggregate, planId)) {
-        return false;
-    }
-    const warningCodes = new Set(judgement.warnings.map((item) => item.code));
-    if (!warningCodes.has("judge_output_unstable")) {
         return false;
     }
     const allowedDegradedCodes = new Set([
@@ -71,6 +74,9 @@ export function isConfirmableDegradedPlan(aggregate, planId) {
         "judge_repair_failed",
         "judge_output_plan_id_mismatch",
     ]);
+    if (judgement.warnings.length === 0) {
+        return true;
+    }
     return judgement.warnings.every((item) => allowedDegradedCodes.has(item.code));
 }
 export function ensurePlanApprovedForExecution(planId) {

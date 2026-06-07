@@ -310,6 +310,74 @@ describe("execution gate", () => {
         const decision = ensurePlanApprovedForExecution(approximatePlan.planId);
         expect(decision.allowed).toBe(true);
     });
+    it("allows degraded confirm for high-score best-effort plans even when warnings are absent", () => {
+        savePlans(intent, [approvedPlan]);
+        persistPlanningReview({
+            requestId: intent.request.requestId,
+            candidatePlanIds: [approvedPlan.planId],
+            cycleStatus: "failed_after_max_rounds",
+            planJudgements: [{
+                    ...makeReviseJudgement(approvedPlan.planId),
+                    totalScore: 72,
+                    blockingIssues: [],
+                    warnings: [],
+                }],
+        });
+        const aggregate = getLifecycleAggregateByPlanId(approvedPlan.planId);
+        if (!aggregate?.planningCycle) {
+            throw new Error("Expected aggregate with planning cycle.");
+        }
+        aggregate.planningCycle = {
+            ...aggregate.planningCycle,
+            judgeSummary: "failed; no approved plan; best plan-approved; degraded review",
+        };
+        savePlanningReview(aggregate.requestId, aggregate.planningCycle, aggregate.planJudgements);
+        const decision = ensurePlanApprovedForExecution(approvedPlan.planId);
+        expect(decision.allowed).toBe(true);
+        expect(decision.cycleStatus).toBe("failed_after_max_rounds");
+    });
+    it("allows degraded confirm when reject only comes from degraded judge fallback blocking marker", () => {
+        savePlans(intent, [approvedPlan]);
+        persistPlanningReview({
+            requestId: intent.request.requestId,
+            candidatePlanIds: [approvedPlan.planId],
+            cycleStatus: "failed_after_max_rounds",
+            planJudgements: [{
+                    ...makeReviseJudgement(approvedPlan.planId),
+                    decision: "reject",
+                    totalScore: 42,
+                    blockingIssues: [
+                        {
+                            code: "judge_output_unstable_with_hard_constraints",
+                            severity: "blocking",
+                            message: "fallback marker",
+                            dimensionKey: "constraint_satisfaction",
+                            fixHint: "retry",
+                        },
+                    ],
+                    warnings: [
+                        {
+                            code: "judge_output_unstable",
+                            severity: "warning",
+                            message: "fallback used",
+                            dimensionKey: "communication_quality",
+                            fixHint: "retry",
+                        },
+                    ],
+                }],
+        });
+        const aggregate = getLifecycleAggregateByPlanId(approvedPlan.planId);
+        if (!aggregate?.planningCycle) {
+            throw new Error("Expected aggregate with planning cycle.");
+        }
+        aggregate.planningCycle = {
+            ...aggregate.planningCycle,
+            judgeSummary: "failed; no approved plan; best plan-approved; degraded review",
+        };
+        savePlanningReview(aggregate.requestId, aggregate.planningCycle, aggregate.planJudgements);
+        const decision = ensurePlanApprovedForExecution(approvedPlan.planId);
+        expect(decision.allowed).toBe(true);
+    });
     it("blocks when the approved plan is missing a pass judgement", () => {
         savePlans(intent, [approvedPlan]);
         persistPlanningReview({

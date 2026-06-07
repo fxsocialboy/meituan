@@ -125,6 +125,7 @@ function translatePlanText(text) {
     for (const [pattern, replacement] of directReplacements) {
         result = result.replace(pattern, replacement);
     }
+    result = result.replace(/\bcloudy weather keeps indoor and outdoor options flexible\b/giu, "多云天气下，室内和室外安排都比较灵活");
     result = result.replace(/\bTransit to\s+(.+)$/giu, "前往$1");
     result = result.replace(/\breserve\s+(.+)$/giu, "预订$1");
     result = result.replace(/\bbook\s+(.+)$/giu, "锁定$1");

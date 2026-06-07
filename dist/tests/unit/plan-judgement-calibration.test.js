@@ -178,8 +178,8 @@ describe("plan judgement calibration", () => {
         });
         const constraint = result.dimensionScores.find((item) => item.key === "constraint_satisfaction");
         const personalization = result.dimensionScores.find((item) => item.key === "personalization");
-        expect(constraint?.score).toBeLessThan(85);
-        expect(personalization?.score).toBeLessThan(82);
+        expect(constraint?.score).toBe(43);
+        expect(personalization?.score).toBe(46);
         expect(result.warnings.some((item) => item.code === "explicit_activity_preference_missed")).toBe(true);
         expect(result.warnings.some((item) => item.code === "explicit_meal_preference_missed")).toBe(true);
     });
@@ -546,7 +546,7 @@ describe("plan judgement calibration", () => {
             },
         });
         expect(result.warnings.some((item) => item.code === "time_window_moderate_overrun")).toBe(true);
-        expect(result.dimensionScores.find((item) => item.key === "time_pacing")?.score).toBeLessThan(78);
+        expect(result.dimensionScores.find((item) => item.key === "time_pacing")?.score).toBe(70);
     });
     it("adds a blocking issue for severe time-window drift", () => {
         const plan = planCandidateSchema.parse({
@@ -667,5 +667,61 @@ describe("plan judgement calibration", () => {
             },
         });
         expect(result.blockingIssues.some((item) => item.code === "time_window_severe_overrun")).toBe(false);
+    });
+    it("keeps duration-fit penalties non-blocking after score relaxation", () => {
+        const plan = planCandidateSchema.parse({
+            planId: "plan-duration-warning",
+            title: "Movie + meal",
+            suitabilityScore: 80,
+            fallbackLevel: "primary",
+            reservationNeeded: false,
+            shareMessage: "share",
+            rationale: "rationale",
+            fitSummary: [],
+            recommendedAddOns: [],
+            executionPreview: [],
+            executionReminders: [],
+            operationalRiskLevel: "low",
+            fallbackStrategySummary: [],
+            readyToGoChecklist: [],
+            executionPolicySummary: [],
+            notes: [],
+            steps: [
+                {
+                    stepId: "a1",
+                    stepType: "activity",
+                    targetId: "movie_1",
+                    targetName: "Cinema Movie",
+                    startTime: "14:00",
+                    endTime: "16:00",
+                    durationMinutes: 120,
+                    notes: ["movie cinema"],
+                },
+                {
+                    stepId: "m1",
+                    stepType: "meal",
+                    targetId: "meal_1",
+                    targetName: "Hotpot Restaurant",
+                    startTime: "16:20",
+                    endTime: "17:30",
+                    durationMinutes: 70,
+                    notes: ["hotpot"],
+                },
+            ],
+        });
+        const result = calibratePlanJudgement({
+            intent: baseIntent,
+            plan,
+            evidence: { ...baseEvidence, planId: "plan-duration-warning", durationFit: "long" },
+            judgement: makeJudgement("plan-duration-warning"),
+            externalContext: {
+                weather: {
+                    weatherCondition: "cloudy",
+                    effectiveWeatherPreference: "indoor",
+                },
+            },
+        });
+        expect(result.dimensionScores.find((item) => item.key === "time_pacing")?.score).toBe(72);
+        expect(result.dimensionScores.find((item) => item.key === "time_pacing")?.blocking).toBe(false);
     });
 });

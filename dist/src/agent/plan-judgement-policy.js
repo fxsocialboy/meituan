@@ -41,15 +41,15 @@ export function getDefaultJudgementPolicy() {
     return {
         weights,
         scoreThresholds: {
-            pass: 72,
-            revise: 60,
-            reject: 45,
+            pass: 64,
+            revise: 52,
+            reject: 40,
         },
         criticalDimensionThresholds: {
-            constraint_satisfaction: 75,
-            executability: 70,
-            personalization: 60,
-            time_pacing: 55,
+            constraint_satisfaction: 65,
+            executability: 60,
+            personalization: 45,
+            time_pacing: 45,
         },
         blockingIssueSeverities: ["blocking"],
     };

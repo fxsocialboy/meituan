@@ -343,10 +343,10 @@ describe("plan judge", () => {
                 decision: "revise",
                 scoreBand: "weak",
                 dimensionScores: [
-                    { key: "constraint_satisfaction", label: "Constraints", score: 68, weightedScore: 14.96, weight: 0.22, reasons: ["fit"], blocking: false },
-                    { key: "executability", label: "Executability", score: 70, weightedScore: 11.2, weight: 0.16, reasons: ["available"], blocking: false },
-                    { key: "personalization", label: "Personalization", score: 48, weightedScore: 8.64, weight: 0.18, reasons: ["partial"], blocking: false },
-                    { key: "time_pacing", label: "Time pacing", score: 52, weightedScore: 7.28, weight: 0.14, reasons: ["tight"], blocking: false },
+                    { key: "constraint_satisfaction", label: "Constraints", score: 63, weightedScore: 13.86, weight: 0.22, reasons: ["fit"], blocking: false },
+                    { key: "executability", label: "Executability", score: 58, weightedScore: 9.28, weight: 0.16, reasons: ["available"], blocking: false },
+                    { key: "personalization", label: "Personalization", score: 44, weightedScore: 7.92, weight: 0.18, reasons: ["partial"], blocking: false },
+                    { key: "time_pacing", label: "Time pacing", score: 43, weightedScore: 6.02, weight: 0.14, reasons: ["tight"], blocking: false },
                     { key: "distance_efficiency", label: "Distance", score: 74, weightedScore: 5.92, weight: 0.08, reasons: ["short"], blocking: false },
                     { key: "plan_integrity", label: "Integrity", score: 62, weightedScore: 6.2, weight: 0.1, reasons: ["complete"], blocking: false },
                     { key: "robustness", label: "Robustness", score: 58, weightedScore: 4.06, weight: 0.07, reasons: ["fallback"], blocking: false },
@@ -359,10 +359,10 @@ describe("plan judge", () => {
                         decision: "revise",
                         scoreBand: "weak",
                         dimensionScores: [
-                            { key: "constraint_satisfaction", label: "Constraints", score: 68, weightedScore: 14.96, weight: 0.22, reasons: ["fit"], blocking: false },
-                            { key: "executability", label: "Executability", score: 70, weightedScore: 11.2, weight: 0.16, reasons: ["available"], blocking: false },
-                            { key: "personalization", label: "Personalization", score: 48, weightedScore: 8.64, weight: 0.18, reasons: ["partial"], blocking: false },
-                            { key: "time_pacing", label: "Time pacing", score: 52, weightedScore: 7.28, weight: 0.14, reasons: ["tight"], blocking: false },
+                            { key: "constraint_satisfaction", label: "Constraints", score: 63, weightedScore: 13.86, weight: 0.22, reasons: ["fit"], blocking: false },
+                            { key: "executability", label: "Executability", score: 58, weightedScore: 9.28, weight: 0.16, reasons: ["available"], blocking: false },
+                            { key: "personalization", label: "Personalization", score: 44, weightedScore: 7.92, weight: 0.18, reasons: ["partial"], blocking: false },
+                            { key: "time_pacing", label: "Time pacing", score: 43, weightedScore: 6.02, weight: 0.14, reasons: ["tight"], blocking: false },
                             { key: "distance_efficiency", label: "Distance", score: 74, weightedScore: 5.92, weight: 0.08, reasons: ["short"], blocking: false },
                             { key: "plan_integrity", label: "Integrity", score: 62, weightedScore: 6.2, weight: 0.1, reasons: ["complete"], blocking: false },
                             { key: "robustness", label: "Robustness", score: 58, weightedScore: 4.06, weight: 0.07, reasons: ["fallback"], blocking: false },
@@ -376,10 +376,10 @@ describe("plan judge", () => {
                 decision: "reject",
                 scoreBand: "weak",
                 dimensionScores: [
-                    { key: "constraint_satisfaction", label: "Constraints", score: 70, weightedScore: 15.4, weight: 0.22, reasons: ["weak"], blocking: false },
-                    { key: "executability", label: "Executability", score: 69, weightedScore: 11.04, weight: 0.16, reasons: ["queue risk"], blocking: false },
-                    { key: "personalization", label: "Personalization", score: 55, weightedScore: 9.9, weight: 0.18, reasons: ["weak"], blocking: false },
-                    { key: "time_pacing", label: "Time pacing", score: 54, weightedScore: 7.56, weight: 0.14, reasons: ["thin"], blocking: false },
+                    { key: "constraint_satisfaction", label: "Constraints", score: 61, weightedScore: 13.42, weight: 0.22, reasons: ["weak"], blocking: false },
+                    { key: "executability", label: "Executability", score: 57, weightedScore: 9.12, weight: 0.16, reasons: ["queue risk"], blocking: false },
+                    { key: "personalization", label: "Personalization", score: 43, weightedScore: 7.74, weight: 0.18, reasons: ["weak"], blocking: false },
+                    { key: "time_pacing", label: "Time pacing", score: 42, weightedScore: 5.88, weight: 0.14, reasons: ["thin"], blocking: false },
                     { key: "distance_efficiency", label: "Distance", score: 75, weightedScore: 6, weight: 0.08, reasons: ["short"], blocking: false },
                     { key: "plan_integrity", label: "Integrity", score: 62, weightedScore: 6.2, weight: 0.1, reasons: ["complete"], blocking: false },
                     { key: "robustness", label: "Robustness", score: 55, weightedScore: 3.85, weight: 0.07, reasons: ["fragile"], blocking: false },
@@ -392,10 +392,10 @@ describe("plan judge", () => {
                         decision: "reject",
                         scoreBand: "weak",
                         dimensionScores: [
-                            { key: "constraint_satisfaction", label: "Constraints", score: 70, weightedScore: 15.4, weight: 0.22, reasons: ["weak"], blocking: false },
-                            { key: "executability", label: "Executability", score: 69, weightedScore: 11.04, weight: 0.16, reasons: ["queue risk"], blocking: false },
-                            { key: "personalization", label: "Personalization", score: 55, weightedScore: 9.9, weight: 0.18, reasons: ["weak"], blocking: false },
-                            { key: "time_pacing", label: "Time pacing", score: 54, weightedScore: 7.56, weight: 0.14, reasons: ["thin"], blocking: false },
+                            { key: "constraint_satisfaction", label: "Constraints", score: 61, weightedScore: 13.42, weight: 0.22, reasons: ["weak"], blocking: false },
+                            { key: "executability", label: "Executability", score: 57, weightedScore: 9.12, weight: 0.16, reasons: ["queue risk"], blocking: false },
+                            { key: "personalization", label: "Personalization", score: 43, weightedScore: 7.74, weight: 0.18, reasons: ["weak"], blocking: false },
+                            { key: "time_pacing", label: "Time pacing", score: 42, weightedScore: 5.88, weight: 0.14, reasons: ["thin"], blocking: false },
                             { key: "distance_efficiency", label: "Distance", score: 75, weightedScore: 6, weight: 0.08, reasons: ["short"], blocking: false },
                             { key: "plan_integrity", label: "Integrity", score: 62, weightedScore: 6.2, weight: 0.1, reasons: ["complete"], blocking: false },
                             { key: "robustness", label: "Robustness", score: 55, weightedScore: 3.85, weight: 0.07, reasons: ["fragile"], blocking: false },
@@ -415,7 +415,7 @@ describe("plan judge", () => {
         });
         expect(result.finalDecision).toBe("replan");
         expect(result.approvedPlanId).toBeUndefined();
-        expect(result.bestPlanId).toBe("plan-b");
+        expect(result.bestPlanId).toBe("plan-a");
         expect(result.feedbackForPlanner?.summary).toBe("solid plan");
     });
     it("returns failed when retry budget is exhausted", async () => {
@@ -425,10 +425,10 @@ describe("plan judge", () => {
                 decision: "reject",
                 scoreBand: "weak",
                 dimensionScores: [
-                    { key: "constraint_satisfaction", label: "Constraints", score: 74, weightedScore: 16.28, weight: 0.22, reasons: ["fit"], blocking: false },
-                    { key: "executability", label: "Executability", score: 72, weightedScore: 11.52, weight: 0.16, reasons: ["available"], blocking: false },
-                    { key: "personalization", label: "Personalization", score: 58, weightedScore: 10.44, weight: 0.18, reasons: ["weak"], blocking: false },
-                    { key: "time_pacing", label: "Time pacing", score: 50, weightedScore: 7, weight: 0.14, reasons: ["thin"], blocking: false },
+                    { key: "constraint_satisfaction", label: "Constraints", score: 60, weightedScore: 13.2, weight: 0.22, reasons: ["fit"], blocking: false },
+                    { key: "executability", label: "Executability", score: 58, weightedScore: 9.28, weight: 0.16, reasons: ["available"], blocking: false },
+                    { key: "personalization", label: "Personalization", score: 42, weightedScore: 7.56, weight: 0.18, reasons: ["weak"], blocking: false },
+                    { key: "time_pacing", label: "Time pacing", score: 41, weightedScore: 5.74, weight: 0.14, reasons: ["thin"], blocking: false },
                     { key: "distance_efficiency", label: "Distance", score: 75, weightedScore: 6, weight: 0.08, reasons: ["short"], blocking: false },
                     { key: "plan_integrity", label: "Integrity", score: 62, weightedScore: 6.2, weight: 0.1, reasons: ["complete"], blocking: false },
                     { key: "robustness", label: "Robustness", score: 55, weightedScore: 3.85, weight: 0.07, reasons: ["fragile"], blocking: false },
@@ -441,10 +441,10 @@ describe("plan judge", () => {
                         decision: "reject",
                         scoreBand: "weak",
                         dimensionScores: [
-                            { key: "constraint_satisfaction", label: "Constraints", score: 74, weightedScore: 16.28, weight: 0.22, reasons: ["fit"], blocking: false },
-                            { key: "executability", label: "Executability", score: 72, weightedScore: 11.52, weight: 0.16, reasons: ["available"], blocking: false },
-                            { key: "personalization", label: "Personalization", score: 58, weightedScore: 10.44, weight: 0.18, reasons: ["weak"], blocking: false },
-                            { key: "time_pacing", label: "Time pacing", score: 50, weightedScore: 7, weight: 0.14, reasons: ["thin"], blocking: false },
+                            { key: "constraint_satisfaction", label: "Constraints", score: 60, weightedScore: 13.2, weight: 0.22, reasons: ["fit"], blocking: false },
+                            { key: "executability", label: "Executability", score: 58, weightedScore: 9.28, weight: 0.16, reasons: ["available"], blocking: false },
+                            { key: "personalization", label: "Personalization", score: 42, weightedScore: 7.56, weight: 0.18, reasons: ["weak"], blocking: false },
+                            { key: "time_pacing", label: "Time pacing", score: 41, weightedScore: 5.74, weight: 0.14, reasons: ["thin"], blocking: false },
                             { key: "distance_efficiency", label: "Distance", score: 75, weightedScore: 6, weight: 0.08, reasons: ["short"], blocking: false },
                             { key: "plan_integrity", label: "Integrity", score: 62, weightedScore: 6.2, weight: 0.1, reasons: ["complete"], blocking: false },
                             { key: "robustness", label: "Robustness", score: 55, weightedScore: 3.85, weight: 0.07, reasons: ["fragile"], blocking: false },

@@ -68,14 +68,30 @@ describe("plan judgement policy", () => {
     it("provides a complete default policy", () => {
         const policy = getDefaultJudgementPolicy();
         expect(Object.values(policy.weights).reduce((sum, value) => sum + value, 0)).toBeCloseTo(1, 6);
-        expect(policy.scoreThresholds.pass).toBe(72);
-        expect(policy.scoreThresholds.revise).toBe(60);
-        expect(policy.scoreThresholds.reject).toBe(45);
+        expect(policy.scoreThresholds.pass).toBe(64);
+        expect(policy.scoreThresholds.revise).toBe(52);
+        expect(policy.scoreThresholds.reject).toBe(40);
     });
     it("returns pass for a high-quality judgement", () => {
         const result = applyJudgementPolicy({
             totalScore: 85,
             dimensionScores: makeDimensionScores(),
+            blockingIssues: [],
+            warnings: [],
+        });
+        expect(result.decision).toBe("pass");
+        expect(result.internalDecision).toBe("pass");
+        expect(result.shouldRetryPlanning).toBe(false);
+    });
+    it("returns pass for a mid-quality but viable judgement under relaxed thresholds", () => {
+        const result = applyJudgementPolicy({
+            totalScore: 66,
+            dimensionScores: makeDimensionScores({
+                constraint_satisfaction: 70,
+                executability: 66,
+                personalization: 52,
+                time_pacing: 50,
+            }),
             blockingIssues: [],
             warnings: [],
         });
@@ -100,7 +116,7 @@ describe("plan judgement policy", () => {
         expect(result.internalDecision).toBe("pass_with_warnings");
         expect(result.shouldRetryPlanning).toBe(false);
     });
-    it("returns revise for a borderline judgement", () => {
+    it("returns pass for a borderline judgement under relaxed thresholds", () => {
         const result = applyJudgementPolicy({
             totalScore: 68,
             dimensionScores: makeDimensionScores({
@@ -112,9 +128,9 @@ describe("plan judgement policy", () => {
             blockingIssues: [],
             warnings: [],
         });
-        expect(result.decision).toBe("revise");
-        expect(result.internalDecision).toBe("retry_recommended");
-        expect(result.shouldRetryPlanning).toBe(true);
+        expect(result.decision).toBe("pass");
+        expect(result.internalDecision).toBe("pass");
+        expect(result.shouldRetryPlanning).toBe(false);
     });
     it("returns revise when moderate time-window drift suggests replanning", () => {
         const result = applyJudgementPolicy({
@@ -146,7 +162,7 @@ describe("plan judgement policy", () => {
         expect(result.decision).toBe("revise");
         expect(result.internalDecision).toBe("retry_recommended");
         expect(result.shouldRetryPlanning).toBe(true);
-        expect(result.reasons).toContain("Score is below the revise threshold but still worth replanning.");
+        expect(result.reasons).toContain("Score requires revision.");
     });
     it("returns reject for a very low score even without explicit blocking issues", () => {
         const result = applyJudgementPolicy({
