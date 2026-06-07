@@ -51,6 +51,9 @@ export class CompositeOutingProvider {
     async getRestaurant(restaurantId) {
         return (await this.fallbackProvider.getRestaurant(restaurantId)) ?? (this.amapProvider ? this.amapProvider.getRestaurant(restaurantId) : undefined);
     }
+    async findAddOnMerchant(query) {
+        return this.providerForAnchor(query.anchor).findAddOnMerchant(query);
+    }
     async getActivityAvailability(activityId) {
         return (await this.fallbackProvider.getActivityAvailability(activityId)) ?? (this.amapProvider ? this.amapProvider.getActivityAvailability(activityId) : undefined);
     }

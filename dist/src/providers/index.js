@@ -20,6 +20,9 @@ function createLoggedProvider(baseProvider) {
         async getRestaurant(restaurantId) {
             return logProviderCall(baseProvider, "getRestaurant", [restaurantId]);
         },
+        async findAddOnMerchant(query) {
+            return logProviderCall(baseProvider, "findAddOnMerchant", [query]);
+        },
         async getActivityAvailability(activityId) {
             return logProviderCall(baseProvider, "getActivityAvailability", [activityId]);
         },

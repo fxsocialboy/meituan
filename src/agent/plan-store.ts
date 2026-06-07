@@ -12,6 +12,8 @@ import {
 } from "../domain/lifecycle.js";
 import { type ParsedIntent } from "../domain/intent.js";
 import { type PlanCandidate } from "../domain/itinerary.js";
+import { planJudgementSchema, type PlanJudgement } from "../domain/plan-judgement.js";
+import { type PlanningCycleRecord } from "../domain/planning-cycle.js";
 import { logEvent } from "./logger.js";
 
 const storeSuffix = process.env.VITEST_WORKER_ID ? `-${process.env.VITEST_WORKER_ID}` : "";
@@ -117,6 +119,7 @@ function normalizeAggregate(aggregate: RequestLifecycleAggregate): RequestLifecy
   return requestLifecycleAggregateSchema.parse({
     ...aggregate,
     plans: dedupePlans(aggregate.plans),
+    planJudgements: aggregate.planJudgements ?? [],
     securedReservationRefs: aggregate.securedReservationRefs ?? [],
   });
 }
@@ -146,6 +149,8 @@ function migrateLegacyStore(store: LegacyStoreShape): StoreShape {
       intent: current?.intent,
       lifecycleState: current ? pickLaterState(current.lifecycleState, derivedState) : derivedState,
       plans: [...(current?.plans ?? []), record.plan],
+      planJudgements: current?.planJudgements ?? [],
+      planningCycle: current?.planningCycle,
       selectedPlanId: current?.selectedPlanId ?? record.executionSummary?.planId,
       confirmedPlanId: current?.confirmedPlanId ?? record.executionSummary?.planId,
       confirmedAt: current?.confirmedAt ?? record.confirmedAt,
@@ -328,6 +333,8 @@ export function savePlans(intent: ParsedIntent, plans: PlanCandidate[]): Request
     intent,
     lifecycleState: current?.lifecycleState === "evaluated" ? current.lifecycleState : "planned",
     plans,
+    planJudgements: current?.planJudgements ?? [],
+    planningCycle: current?.planningCycle,
     selectedPlanId: current?.selectedPlanId,
     confirmedPlanId: current?.confirmedPlanId,
     confirmedAt: current?.confirmedAt,
@@ -353,6 +360,72 @@ export function savePlans(intent: ParsedIntent, plans: PlanCandidate[]): Request
     payload: {
       lifecycleState: aggregate.lifecycleState,
       planIds: plans.map((plan) => plan.planId),
+    },
+  });
+
+  return aggregate;
+}
+
+function normalizePlanJudgementsForStorage(planJudgements: PlanJudgement[]): PlanJudgement[] {
+  return planJudgements.map((judgement) =>
+    planJudgementSchema.parse({
+      ...judgement,
+      dimensionScores: judgement.dimensionScores?.length
+        ? judgement.dimensionScores
+        : [
+            {
+              key: "constraint_satisfaction",
+              label: "Constraint Satisfaction",
+              score: judgement.totalScore ?? 0,
+              weightedScore: judgement.totalScore ?? 0,
+              weight: 1,
+              reasons: [],
+              blocking: judgement.decision !== "pass",
+            },
+          ],
+    }));
+}
+
+export function savePlanningReview(
+  requestId: string,
+  planningCycle: PlanningCycleRecord,
+  planJudgements: PlanJudgement[],
+): RequestLifecycleAggregate {
+  const now = new Date().toISOString();
+  const aggregate = upsertAggregate(requestId, (current) => {
+    const normalizedPlanJudgements = normalizePlanJudgementsForStorage(planJudgements);
+    return {
+      requestId,
+      intent: current?.intent,
+      lifecycleState: current?.lifecycleState ?? "planned",
+      plans: current?.plans ?? [],
+      planJudgements: normalizedPlanJudgements,
+      planningCycle,
+      selectedPlanId: current?.selectedPlanId,
+      confirmedPlanId: current?.confirmedPlanId,
+      confirmedAt: current?.confirmedAt,
+      executionSummary: current?.executionSummary,
+      fallbackReason: current?.fallbackReason,
+      securedReservationRefs: current?.securedReservationRefs ?? [],
+      tripEvents: current?.tripEvents ?? [],
+      feedback: current?.feedback,
+      preferenceSnapshot: current?.preferenceSnapshot,
+      createdAt: current?.createdAt ?? now,
+      updatedAt: new Date().toISOString(),
+      lastError: current?.lastError,
+    };
+  });
+
+  logEvent({
+    component: "plan-store",
+    eventType: "planning.review_saved",
+    requestId,
+    planId: planningCycle.approvedPlanId,
+    payload: {
+      cycleId: planningCycle.cycleId,
+      cycleStatus: planningCycle.status,
+      approvedPlanId: planningCycle.approvedPlanId,
+      judgedPlanIds: aggregate.planJudgements.map((item) => item.planId),
     },
   });
 
@@ -446,6 +519,8 @@ export function saveExecution(
       intent: current?.intent,
       lifecycleState: deriveExecutionState(executionSummary, existingPlan.confirmedAt ?? now),
       plans: dedupePlans([...(current?.plans ?? []), existingPlan.plan]),
+      planJudgements: current?.planJudgements ?? [],
+      planningCycle: current?.planningCycle,
       selectedPlanId: current?.selectedPlanId ?? planId,
       confirmedPlanId: planId,
       confirmedAt: existingPlan.confirmedAt ?? now,

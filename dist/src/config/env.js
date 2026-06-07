@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-const DEFAULT_MODEL = "claude-sonnet-4-6";
+const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-4-6";
+const DEFAULT_OPENAI_MODEL = "gpt-5.4";
 const envPath = resolve(process.cwd(), ".env");
 let fileEnvCache;
 function loadFileEnv() {
@@ -55,14 +56,62 @@ function readNumberEnvValue(name, fallback) {
 export function hasAnthropicApiKey() {
     return Boolean(readEnvValue("ANTHROPIC_API_KEY"));
 }
-export function getAnthropicConfig() {
-    const apiKey = readEnvValue("ANTHROPIC_API_KEY");
+function inferLlmProvider() {
+    const explicitProvider = readEnvValue("LLM_PROVIDER");
+    if (explicitProvider === "anthropic" || explicitProvider === "openai") {
+        return explicitProvider;
+    }
+    const model = readEnvValue("LLM_MODEL", "OPENAI_MODEL", "ANTHROPIC_MODEL");
+    if (model?.startsWith("claude")) {
+        return "anthropic";
+    }
+    if (readEnvValue("OPENAI_API_KEY", "LLM_API_KEY")) {
+        return "openai";
+    }
+    if (readEnvValue("ANTHROPIC_API_KEY")) {
+        return "anthropic";
+    }
+    return "openai";
+}
+export function hasLlmApiKey() {
+    const provider = inferLlmProvider();
+    return provider === "anthropic"
+        ? Boolean(readEnvValue("ANTHROPIC_API_KEY", "LLM_API_KEY"))
+        : Boolean(readEnvValue("OPENAI_API_KEY", "LLM_API_KEY", "ANTHROPIC_API_KEY"));
+}
+export function getLlmConfig() {
+    const provider = inferLlmProvider();
+    if (provider === "anthropic") {
+        const apiKey = readEnvValue("ANTHROPIC_API_KEY", "LLM_API_KEY");
+        if (!apiKey) {
+            throw new Error("Missing ANTHROPIC_API_KEY or LLM_API_KEY. Add it to your local .env before running plan.");
+        }
+        return {
+            provider,
+            apiKey,
+            model: readEnvValue("ANTHROPIC_MODEL", "LLM_MODEL") ?? DEFAULT_ANTHROPIC_MODEL,
+            baseUrl: readEnvValue("ANTHROPIC_BASE_URL", "LLM_BASE_URL"),
+        };
+    }
+    const apiKey = readEnvValue("OPENAI_API_KEY", "LLM_API_KEY", "ANTHROPIC_API_KEY");
     if (!apiKey) {
-        throw new Error("Missing ANTHROPIC_API_KEY. Add it to your local .env before running plan.");
+        throw new Error("Missing OPENAI_API_KEY or LLM_API_KEY. Add it to your local .env before running plan.");
+    }
+    return {
+        provider,
+        apiKey,
+        model: readEnvValue("OPENAI_MODEL", "LLM_MODEL", "ANTHROPIC_MODEL") ?? DEFAULT_OPENAI_MODEL,
+        baseUrl: readEnvValue("OPENAI_BASE_URL", "LLM_BASE_URL", "ANTHROPIC_BASE_URL"),
+    };
+}
+export function getAnthropicConfig() {
+    const apiKey = readEnvValue("ANTHROPIC_API_KEY", "LLM_API_KEY");
+    if (!apiKey) {
+        throw new Error("Missing ANTHROPIC_API_KEY or LLM_API_KEY. Add it to your local .env before running plan.");
     }
     return {
         apiKey,
-        model: readEnvValue("ANTHROPIC_MODEL", "LLM_MODEL") ?? DEFAULT_MODEL,
+        model: readEnvValue("ANTHROPIC_MODEL", "LLM_MODEL") ?? DEFAULT_ANTHROPIC_MODEL,
         baseUrl: readEnvValue("ANTHROPIC_BASE_URL", "LLM_BASE_URL"),
     };
 }
@@ -80,7 +129,9 @@ export function getIpGeolocationConfig() {
 }
 export function getVenueProviderConfig() {
     const requestedMode = readEnvValue("OUTING_PROVIDER");
-    const mode = requestedMode ?? (process.env.VITEST_WORKER_ID ? "mock" : "composite");
+    const mode = process.env.VITEST_WORKER_ID
+        ? (process.env.OUTING_PROVIDER ?? "mock")
+        : (requestedMode ?? "composite");
     return {
         mode,
         amapApiKey: readEnvValue("AMAP_API_KEY"),

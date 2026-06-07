@@ -1,7 +1,8 @@
 import { buildShareMessage } from "./share-message.js";
 import { logEvent } from "./logger.js";
 import { buildPreferencePromptBlock } from "./preference-engine.js";
-import { callLlm } from "./llm-client.js";
+import { applyWeatherActivityBias } from "./activity-weather-ranking.js";
+import { callLlm, } from "./llm-client.js";
 import { planningAgentResultSchema } from "../domain/planning-agent.js";
 import { getOutingProvider } from "../providers/index.js";
 import { checkActivityAvailability, checkRestaurantAvailability } from "../tools/check-availability.js";
@@ -15,32 +16,39 @@ const planningSystemPrompt = [
     "Use the provided tools to inspect candidates and feasibility before proposing plans.",
     "Nearby search is already grounded on a resolved geographic anchor in the parsed intent.",
     "Prefer plans that stay close to the resolved anchor and keep the activity-to-meal transfer short.",
+    "Treat explicit user food preferences as hard constraints unless no matching restaurant candidates exist.",
+    "Do not use coffee shops, dessert shops, or drink-only venues as the main meal when the user clearly wants dinner, supper, BBQ, hotpot, or another substantive meal.",
+    "Choose meal pacing that matches the venue type: coffee and dessert stops are shorter than full meals.",
     "Return JSON only when you give the final answer.",
-    "Each final plan must include one activity step and one meal step.",
+    "Each final plan must include at least one activity step and exactly one main meal step.",
+    "Default to exactly one main activity step and exactly one main meal step unless the structure very clearly requires a richer outing.",
+    "When the request explicitly asks for movie, ktv, exhibition, museum, walk, or citywalk, make that activity the mainline anchor instead of replacing it with a generic fallback stop.",
+    "Prefer a stable core plan over a richer but fragile plan.",
+    "When the planning structure requires a richer outing, you may return two activity steps around the meal, but do not add them by default.",
     "Never invent target IDs. Only use IDs returned by the tools.",
     "Return at most 2 plans, ordered best-first.",
 ].join(" ");
 const planningRepairPrompt = [
     "Return corrected JSON only.",
     "The JSON must match this shape:",
-    '{"plans":[{"title":"string","steps":[{"stepType":"activity","targetId":"string","startTime":"HH:MM","endTime":"HH:MM","notes":["..."]},{"stepType":"meal","targetId":"string","startTime":"HH:MM","endTime":"HH:MM","notes":["..."]}],"notes":["..."],"shareMessage":"optional string","reservationNeeded":true,"suitabilityScore":85}]}',
+    '{"plans":[{"title":"string","steps":[{"stepType":"activity","targetId":"string","startTime":"HH:MM","endTime":"HH:MM","notes":["..."]},{"stepType":"activity","targetId":"optional second activity id","startTime":"HH:MM","endTime":"HH:MM","notes":["..."]},{"stepType":"meal","targetId":"string","startTime":"HH:MM","endTime":"HH:MM","notes":["..."]}],"notes":["..."],"shareMessage":"optional string","reservationNeeded":true,"suitabilityScore":85}]}',
     "Do not wrap the JSON in markdown fences.",
 ].join(" ");
 const planningTools = [
     {
         name: "search_activities",
         description: "List nearby activities that fit the parsed group type and distance constraints.",
-        input_schema: { type: "object", properties: {} },
+        inputSchema: { type: "object", properties: {} },
     },
     {
         name: "search_restaurants",
         description: "List nearby restaurants that fit the parsed group profile and distance constraints.",
-        input_schema: { type: "object", properties: {} },
+        inputSchema: { type: "object", properties: {} },
     },
     {
         name: "check_activity_fit",
         description: "Check whether a specific activity matches the outing request.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: {
                 activityId: { type: "string" },
@@ -51,7 +59,7 @@ const planningTools = [
     {
         name: "check_restaurant_fit",
         description: "Check whether a specific restaurant matches the outing request.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: {
                 restaurantId: { type: "string" },
@@ -62,7 +70,7 @@ const planningTools = [
     {
         name: "check_activity_availability",
         description: "Look up whether a specific activity is currently available.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: {
                 activityId: { type: "string" },
@@ -73,7 +81,7 @@ const planningTools = [
     {
         name: "check_restaurant_availability",
         description: "Look up whether a specific restaurant currently has availability and queue requirements.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: {
                 restaurantId: { type: "string" },
@@ -84,7 +92,7 @@ const planningTools = [
     {
         name: "check_queue",
         description: "Summarize queue guidance for a specific restaurant.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: {
                 restaurantId: { type: "string" },
@@ -94,17 +102,7 @@ const planningTools = [
     },
 ];
 function toAssistantContent(content) {
-    const assistantContent = [];
-    for (const block of content) {
-        if (block.type === "text") {
-            assistantContent.push({ type: "text", text: block.text });
-            continue;
-        }
-        if (block.type === "tool_use") {
-            assistantContent.push({ type: "tool_use", id: block.id, name: block.name, input: block.input });
-        }
-    }
-    return assistantContent;
+    return content;
 }
 function extractJson(text) {
     const trimmed = text.trim();
@@ -120,12 +118,42 @@ function extractJson(text) {
 function parsePlanningResult(text) {
     return planningAgentResultSchema.parse(extractJson(text));
 }
-function buildPlanningUserPrompt(intent, preferenceSummary) {
+function buildPlanningUserPrompt(intent, preferenceSummary, weatherContext, activityPlanningBias, structureDecision) {
     const preferenceBlock = buildPreferencePromptBlock(preferenceSummary);
+    const weatherBlock = weatherContext
+        ? [
+            "Weather planning context:",
+            JSON.stringify(weatherContext, null, 2),
+            activityPlanningBias ? `Activity planning bias: ${JSON.stringify(activityPlanningBias, null, 2)}` : undefined,
+            "Respect explicit user indoor/outdoor preference first. When the request is flexible, use the weather planning bias to prefer safer activity types.",
+        ].join("\n")
+        : undefined;
+    const structureBlock = structureDecision
+        ? [
+            "Planning structure decision:",
+            JSON.stringify(structureDecision, null, 2),
+            `Use the ${structureDecision.template} structure for this planning pass.`,
+            structureDecision.wantsMultipleActivities
+                ? "The user explicitly wants a richer plan with multiple activity moments when feasible."
+                : "Do not force extra activities unless the chosen structure clearly requires them.",
+            structureDecision.primaryActivityStrategy === "pair_with_second_activity"
+                ? "Do not force-stretch the main activity. Pair it with a second activity if the chosen structure needs it."
+                : structureDecision.primaryActivityStrategy === "stretch"
+                    ? "Let the main activity absorb more time when the chosen structure calls for a long-activity plan."
+                    : "Keep the main activity close to its natural duration.",
+        ].join("\n")
+        : undefined;
     return [
-        "Plan a nearby 4-6 hour afternoon outing.",
+        "Plan a nearby outing that matches the parsed time window and meal/activity structure.",
         "Use tools before choosing venues.",
         "Honor the current request first; use prior preferences only as a tiebreaker when the new request is underspecified.",
+        "If the parsed intent includes explicit mealCategories, keep the meal aligned with them.",
+        "Avoid light beverage venues as the main meal unless the user explicitly asked for coffee, tea, dessert, or drinks.",
+        "Prioritize a stable base plan first: one main activity plus one main meal.",
+        "Do not proactively add a second activity just because there is extra time unless the request strongly requires it.",
+        "If the user explicitly requested movie, KTV, exhibition, museum, walk, or citywalk, that activity should be the mainline anchor.",
+        weatherBlock,
+        structureBlock,
         preferenceBlock,
         "Parsed intent:",
         JSON.stringify(intent, null, 2),
@@ -133,6 +161,21 @@ function buildPlanningUserPrompt(intent, preferenceSummary) {
     ]
         .filter(Boolean)
         .join("\n");
+}
+function buildReplanPromptBlock(feedback, currentRound) {
+    if (!feedback) {
+        return currentRound && currentRound > 1 ? `Planning round: ${currentRound}` : undefined;
+    }
+    return [
+        `Planning round: ${currentRound ?? 1}`,
+        "This is a replanning pass. Preserve strong parts and repair the failed parts.",
+        "Judge feedback summary:",
+        feedback.summary,
+        `Keep: ${feedback.keep.join("; ") || "none"}`,
+        `Change: ${feedback.change.join("; ") || "none"}`,
+        `Avoid: ${feedback.avoid.join("; ") || "none"}`,
+        `Instructions: ${feedback.instructions.join("; ") || "none"}`,
+    ].join("\n");
 }
 function buildRepairMessage(intent, rawText, errorMessage) {
     return [
@@ -158,6 +201,12 @@ async function getRestaurantById(restaurantId) {
     }
     return restaurant;
 }
+async function tryGetActivityById(activityId) {
+    return getOutingProvider().getActivity(activityId).catch(() => undefined);
+}
+async function tryGetRestaurantById(restaurantId) {
+    return getOutingProvider().getRestaurant(restaurantId).catch(() => undefined);
+}
 function asObject(input) {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
         return {};
@@ -167,9 +216,9 @@ function asObject(input) {
 function buildToolResult(toolUseId, result, isError = false) {
     return {
         type: "tool_result",
-        tool_use_id: toolUseId,
+        toolUseId,
         content: JSON.stringify(result, null, 2),
-        is_error: isError,
+        isError,
     };
 }
 function logToolResult(intent, toolUse, result) {
@@ -185,7 +234,7 @@ function logToolResult(intent, toolUse, result) {
     });
     return result;
 }
-async function handleToolUse(intent, toolUse) {
+async function handleToolUse(intent, toolUse, activityPlanningBias) {
     const input = asObject(toolUse.input);
     logEvent({
         component: "planning-agent",
@@ -200,7 +249,13 @@ async function handleToolUse(intent, toolUse) {
     try {
         switch (toolUse.name) {
             case "search_activities":
-                return logToolResult(intent, toolUse, buildToolResult(toolUse.id, await searchActivities(intent)));
+                return logToolResult(intent, toolUse, buildToolResult(toolUse.id, applyWeatherActivityBias(await searchActivities(intent), activityPlanningBias ?? {
+                    mode: "neutral",
+                    penalizeOutdoor: false,
+                    promoteOutdoor: false,
+                    explicitPreferenceApplied: false,
+                    reason: "no activity planning bias applied",
+                })));
             case "search_restaurants":
                 return logToolResult(intent, toolUse, buildToolResult(toolUse.id, await searchRestaurants(intent)));
             case "check_activity_fit": {
@@ -245,11 +300,15 @@ async function repairPlanningResult(intent, rawText, errorMessage) {
     });
     return planningAgentResultSchema.parse(extractJson(response.text));
 }
-export async function runPlanningAgent(intent, preferenceSummary) {
+export async function runPlanningAgent(intent, preferenceSummary, options) {
+    const replanBlock = buildReplanPromptBlock(options?.feedback, options?.currentRound);
     const messages = [
         {
             role: "user",
-            content: buildPlanningUserPrompt(intent, preferenceSummary),
+            content: [
+                buildPlanningUserPrompt(intent, preferenceSummary, options?.weatherContext, options?.activityPlanningBias, options?.structureDecision),
+                replanBlock,
+            ].filter(Boolean).join("\n\n"),
         },
     ];
     for (let turn = 0; turn < MAX_TURNS; turn += 1) {
@@ -263,11 +322,11 @@ export async function runPlanningAgent(intent, preferenceSummary) {
         if (assistantContent.length) {
             messages.push({ role: "assistant", content: assistantContent });
         }
-        const toolUses = response.content.filter((block) => block.type === "tool_use");
+        const toolUses = response.content.filter((block) => block.type === "tool_call");
         if (toolUses.length) {
             messages.push({
                 role: "user",
-                content: await Promise.all(toolUses.map((toolUse) => handleToolUse(intent, toolUse))),
+                content: await Promise.all(toolUses.map((toolUse) => handleToolUse(intent, toolUse, options?.activityPlanningBias))),
             });
             continue;
         }
@@ -277,9 +336,13 @@ export async function runPlanningAgent(intent, preferenceSummary) {
                 plans: await Promise.all(result.plans.map(async (plan) => {
                     const activityId = plan.steps.find((step) => step.stepType === "activity")?.targetId;
                     const restaurantId = plan.steps.find((step) => step.stepType === "meal")?.targetId;
-                    const shareMessage = plan.shareMessage || !activityId || !restaurantId
+                    const [activity, restaurant] = await Promise.all([
+                        activityId ? tryGetActivityById(activityId) : Promise.resolve(undefined),
+                        restaurantId ? tryGetRestaurantById(restaurantId) : Promise.resolve(undefined),
+                    ]);
+                    const shareMessage = plan.shareMessage || !activity || !restaurant
                         ? plan.shareMessage
-                        : buildShareMessage(intent, (await getActivityById(activityId)).name, (await getRestaurantById(restaurantId)).name);
+                        : buildShareMessage(intent, activity.name, restaurant.name);
                     return {
                         ...plan,
                         shareMessage,

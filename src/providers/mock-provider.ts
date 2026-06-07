@@ -5,9 +5,11 @@ import type {
   RestaurantAvailability,
   RestaurantOption,
 } from "../domain/itinerary.js";
+import { inferRestaurantMealCategories } from "../agent/meal-preference.js";
 import type { ResolvedLocation } from "../domain/intent.js";
 import { haversineDistanceKm, parseCoordinateQuery, roundDistanceKm } from "../lib/geo.js";
 import {
+  mockAddOnMerchants,
   mockActivities,
   mockActivityAvailability,
   mockExecutionConfigs,
@@ -15,7 +17,7 @@ import {
   mockRestaurants,
   mockRestaurantAvailability,
 } from "./mock-data.js";
-import type { ActivityQuery, LocationResolutionQuery, OutingProvider, RestaurantQuery } from "./types.js";
+import type { ActivityQuery, AddOnMerchant, AddOnMerchantQuery, LocationResolutionQuery, OutingProvider, RestaurantQuery } from "./types.js";
 
 function matchesAnyTag(tags: string[], candidates: string[]): boolean {
   return !candidates.length || candidates.some((candidate) => tags.includes(candidate));
@@ -41,10 +43,22 @@ function exceedsPace(durationMinutes: number, pacePreference?: "relaxed" | "bala
   return false;
 }
 
+function isHardMobilityNeed(need: string): boolean {
+  return need === "elder-friendly" || need === "accessible";
+}
+
 function withDistance<T extends ActivityOption | RestaurantOption>(anchor: ResolvedLocation, value: T): T {
   return {
     ...value,
     distanceKm: roundDistanceKm(haversineDistanceKm(anchor.coordinates, value.coordinates)),
+  };
+}
+
+function withAddOnDistance(anchor: ResolvedLocation, value: AddOnMerchant): AddOnMerchant {
+  const coordinates = mockLocationAliases.find((location) => location.city === value.city && location.district === value.district)?.coordinates ?? anchor.coordinates;
+  return {
+    ...value,
+    distanceKm: roundDistanceKm(haversineDistanceKm(anchor.coordinates, coordinates)),
   };
 }
 
@@ -93,7 +107,7 @@ class MockOutingProvider implements OutingProvider {
           return false;
         }
 
-        if (!matchesAnyTag(activity.suitableFor, query.mobilityNeeds)) {
+        if (!matchesAnyTag(activity.suitableFor, query.mobilityNeeds.filter(isHardMobilityNeed))) {
           return false;
         }
 
@@ -168,7 +182,7 @@ class MockOutingProvider implements OutingProvider {
           return false;
         }
 
-        if (!matchesAnyTag(restaurant.dietaryTags, query.mobilityNeeds)) {
+        if (!matchesAnyTag(restaurant.dietaryTags, query.mobilityNeeds.filter(isHardMobilityNeed))) {
           return false;
         }
 
@@ -192,6 +206,14 @@ class MockOutingProvider implements OutingProvider {
           return false;
         }
 
+        if (query.mealCategories?.length) {
+          const categories = inferRestaurantMealCategories(restaurant);
+          const requested = query.mealCategories.filter((category) => category !== "unspecified");
+          if (requested.length > 0 && !requested.some((category) => categories.includes(category))) {
+            return false;
+          }
+        }
+
         return true;
       })
       .sort((left, right) => left.distanceKm - right.distanceKm);
@@ -205,6 +227,14 @@ class MockOutingProvider implements OutingProvider {
 
   async getRestaurant(restaurantId: string): Promise<RestaurantOption | undefined> {
     return this.restaurantCache.get(restaurantId) ?? mockRestaurants.find((restaurant) => restaurant.restaurantId === restaurantId);
+  }
+
+  async findAddOnMerchant(query: AddOnMerchantQuery) {
+    return mockAddOnMerchants
+      .filter((merchant) => merchant.addon === query.addon)
+      .map((merchant) => withAddOnDistance(query.anchor, merchant))
+      .sort((left, right) => left.distanceKm - right.distanceKm)
+      .find((merchant) => merchant.distanceKm <= (query.maxDistanceKm ?? 3));
   }
 
   async getActivityAvailability(activityId: string): Promise<ActivityAvailability | undefined> {

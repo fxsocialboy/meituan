@@ -1,8 +1,16 @@
 import { getRelevantHistory } from "./history-query.js";
+import { applyWeatherActivityBias } from "./activity-weather-ranking.js";
+import { inferActivityDurationProfile } from "./activity-duration.js";
+import { selectPlanStructure, type PlanStructureDecision } from "./plan-structure.js";
+import { getSuggestedMealDurationMinutes, hasExplicitMealPreference, isQuickSipVenue, wantsSubstantiveMeal } from "./meal-preference.js";
 import { savePlans, savePreferenceSnapshot } from "./plan-store.js";
 import { applyPreferenceDefaults, buildPreferenceSummary } from "./preference-engine.js";
 import { buildShareMessage } from "./share-message.js";
+import { resolveActivityPlanningBias } from "./weather-activity-bias.js";
+import { buildWeatherQueryWindow } from "./weather-query-window.js";
 import { runPlanningAgent } from "./planning-agent.js";
+import { type PlannerFeedback } from "../domain/plan-judgement.js";
+import { getWeatherPlanningContext, resolveEffectiveWeatherPreference, type WeatherPlanningContext } from "../tools/get-weather.js";
 import { type ClarificationField, type ParsedIntent } from "../domain/intent.js";
 import {
   planCandidateSchema,
@@ -17,6 +25,8 @@ import { getOutingProvider } from "../providers/index.js";
 import { checkActivityAvailability, checkRestaurantAvailability } from "../tools/check-availability.js";
 import { checkActivityFit, checkRestaurantFit } from "../tools/check-fit.js";
 import { checkQueue } from "../tools/check-queue.js";
+import { searchActivities } from "../tools/search-activities.js";
+import { searchRestaurants } from "../tools/search-restaurants.js";
 
 type DraftPlanStep = {
   stepType: "activity" | "meal" | "add_on";
@@ -73,6 +83,47 @@ type OperationalSignals = {
   operationalRiskLevel: OperationalRiskLevel;
 };
 
+type CandidateCatalog = {
+  activities: ActivityOption[];
+  restaurants: RestaurantOption[];
+  activitiesById: Map<string, ActivityOption>;
+  restaurantsById: Map<string, RestaurantOption>;
+};
+
+type CoreDraftStep = DraftPlanStep & {
+  stepType: "activity" | "meal";
+};
+
+type DraftPlanCandidate = {
+  title: string;
+  steps: DraftPlanStep[];
+  notes: string[];
+  shareMessage?: string;
+  reservationNeeded?: boolean;
+  suitabilityScore?: number;
+};
+
+type BaseMainlineMode = "movie_meal" | "ktv_meal" | "exhibition_meal" | "walk_meal" | "generic";
+
+const PRIMARY_ACTIVITY_PREFERENCE_PRIORITY: Record<string, number> = {
+  movie: 100,
+  ktv: 100,
+  performance: 95,
+  museum: 90,
+  exhibition: 90,
+  sports: 85,
+  playground: 80,
+  indoor_play: 80,
+  tea_house: 75,
+  arcade: 70,
+  walk: 60,
+  citywalk: 60,
+  outdoor_sightseeing: 60,
+  mall: 45,
+  shopping: 45,
+  park: 40,
+};
+
 function parseClock(value: string): number {
   const [hours, minutes] = value.split(":").map((part) => Number(part));
   return hours * 60 + minutes;
@@ -102,6 +153,109 @@ function clamp(value: number, min: number, max: number): number {
 
 function unique<T>(items: T[]): T[] {
   return Array.from(new Set(items));
+}
+
+function extractExplicitPrimaryActivityPreferences(intent: ParsedIntent): string[] {
+  const explicit = intent.request.activityCategories.filter((category) => category !== "unspecified");
+  const text = [intent.request.rawText, ...intent.keywords, ...intent.request.softPreferences, ...intent.request.hardConstraints]
+    .join(" ")
+    .toLowerCase();
+  const inferred = new Set<string>(explicit);
+
+  if (/movie|cinema|影院|影城|电影/u.test(text)) {
+    inferred.add("movie");
+  }
+  if (/ktv|karaoke|唱歌/u.test(text)) {
+    inferred.add("ktv");
+  }
+  if (/museum|gallery|exhibition|博物馆|美术馆|展览/u.test(text)) {
+    inferred.add("museum");
+  }
+  if (/walk|citywalk|散步|步行|逛街/u.test(text)) {
+    inferred.add("walk");
+  }
+  if (/shopping mall|mall\b|shopping\b|逛商场|去商场|商场里逛/u.test(text)) {
+    inferred.add("mall");
+  }
+  if (/park\b|去公园|逛公园|公园走走/u.test(text)) {
+    inferred.add("park");
+  }
+
+  return Array.from(inferred);
+}
+
+export function resolvePrimaryAnchorPreferences(intent: ParsedIntent): string[] {
+  const explicitPrefs = extractExplicitPrimaryActivityPreferences(intent);
+
+  if (explicitPrefs.length === 0) {
+    return [];
+  }
+
+  const highestPriority = Math.max(
+    ...explicitPrefs.map((preference) => PRIMARY_ACTIVITY_PREFERENCE_PRIORITY[preference] ?? 10),
+  );
+
+  return explicitPrefs.filter((preference) => (PRIMARY_ACTIVITY_PREFERENCE_PRIORITY[preference] ?? 10) === highestPriority);
+}
+
+function matchesExplicitPrimaryActivityPreference(activity: ActivityOption, preferences: string[]): boolean {
+  if (preferences.length === 0) {
+    return true;
+  }
+
+  const text = [activity.name, activity.type, activity.suitableFor.join(" "), activity.ambienceTags.join(" ")]
+    .join(" ")
+    .toLowerCase();
+
+  const patterns: Record<string, RegExp[]> = {
+    movie: [/movie|cinema|影院|影城|电影/iu],
+    ktv: [/ktv|karaoke|唱歌/iu],
+    walk: [/walk|citywalk|散步|步行/iu],
+    citywalk: [/citywalk|walk|散步|街区/iu],
+    shopping: [/shopping|mall|商场|广场/iu],
+    mall: [/mall|shopping|商场|广场/iu],
+    park: [/park|公园/iu],
+    museum: [/museum|gallery|展览|博物馆|美术馆/iu],
+    exhibition: [/exhibition|gallery|展览|博物馆|美术馆/iu],
+    tea_house: [/tea|teahouse|茶馆|茶室/iu],
+    performance: [/performance|theatre|theater|剧场|演出/iu],
+    sports: [/sports|fitness|运动|体育/iu],
+    arcade: [/arcade|电玩|游戏/iu],
+    playground: [/playground|乐园|亲子|游乐/iu],
+    indoor_play: [/indoor|playground|乐园|游乐/iu],
+    outdoor_sightseeing: [/outdoor|park|citywalk|散步|景点|公园/iu],
+  };
+
+  return preferences.some((preference) => patterns[preference]?.some((pattern) => pattern.test(text)));
+}
+
+function resolveBaseMainlineMode(intent: ParsedIntent): BaseMainlineMode {
+  const explicitPrefs = resolvePrimaryAnchorPreferences(intent);
+
+  if (explicitPrefs.includes("movie")) {
+    return "movie_meal";
+  }
+  if (explicitPrefs.includes("ktv")) {
+    return "ktv_meal";
+  }
+  if (explicitPrefs.includes("museum") || explicitPrefs.includes("exhibition")) {
+    return "exhibition_meal";
+  }
+  if (
+    explicitPrefs.includes("walk")
+    || explicitPrefs.includes("citywalk")
+    || explicitPrefs.includes("park")
+    || explicitPrefs.includes("mall")
+    || explicitPrefs.includes("shopping")
+  ) {
+    return "walk_meal";
+  }
+
+  return "generic";
+}
+
+function shouldUseLocalMainlinePlanning(intent: ParsedIntent): boolean {
+  return resolveBaseMainlineMode(intent) !== "generic";
 }
 
 function getGroupSize(intent: ParsedIntent): number {
@@ -155,19 +309,6 @@ function pickDefaultExtraActivity(intent: ParsedIntent): { targetId: string; tar
   }
 }
 
-function getMealDurationMinutes(intent: ParsedIntent): number {
-  switch (intent.groupProfile.groupType) {
-    case "family":
-      return 75;
-    case "couple":
-      return 90;
-    case "friends":
-      return 95;
-    case "mixed_group":
-      return 85;
-  }
-}
-
 function estimateTransitMinutes(intent: ParsedIntent, activity: ActivityOption, restaurant: RestaurantOption): number {
   const base = estimateTravelMinutesBetweenPoints(activity.coordinates, restaurant.coordinates, intent.request.transitPreference);
   const groupAdjustment = intent.groupProfile.children > 0 ? 4 : 0;
@@ -176,133 +317,385 @@ function estimateTransitMinutes(intent: ParsedIntent, activity: ActivityOption, 
   return clamp(base + groupAdjustment + mobilityAdjustment, 8, 45);
 }
 
-function buildPlanTimeline(
+function estimateTransitBetweenPoints(
+  intent: ParsedIntent,
+  from: { lat: number; lng: number },
+  to: { lat: number; lng: number },
+): number {
+  const base = estimateTravelMinutesBetweenPoints(from, to, intent.request.transitPreference);
+  const groupAdjustment = intent.groupProfile.children > 0 ? 4 : 0;
+  const mobilityAdjustment = intent.request.mobilityNeeds.length ? 4 : 0;
+
+  return clamp(base + groupAdjustment + mobilityAdjustment, 8, 45);
+}
+
+function getActivityProfile(activity: ActivityOption) {
+  return inferActivityDurationProfile({
+    name: activity.name,
+    type: activity.type,
+    suitableFor: activity.suitableFor,
+    ambienceTags: activity.ambienceTags,
+    sourceText: `${activity.type} ${activity.name}`,
+  });
+}
+
+function resolveActivityDurationMinutes(
   intent: ParsedIntent,
   activity: ActivityOption,
   restaurant: RestaurantOption,
   queue: ReturnType<typeof checkQueue>,
-  draftSteps: DraftPlanStep[],
-): PlanTimeline {
-  const activityDraft = draftSteps.find((step) => step.stepType === "activity");
-  const planStart = activityDraft?.startTime ?? intent.request.preferredStartTime ?? "14:00";
-  const targetDurationHours = intent.request.durationHours ?? 5;
+): number {
+  const profile = getActivityProfile(activity);
+
+  if (!profile.stretchable) {
+    return profile.defaultDurationMinutes;
+  }
+
+  const targetPlanMinutes = (intent.request.durationHours ?? 5) * 60;
+  const mealDurationMinutes = getSuggestedMealDurationMinutes(intent, restaurant);
   const transitMinutes = estimateTransitMinutes(intent, activity, restaurant);
   const queueAllowance =
     intent.request.queueTolerance === "low" ? 10 : intent.request.queueTolerance === "high" ? 30 : 20;
   const queueBufferMinutes = queue.queueRequired ? Math.min(queue.queueMinutes, queueAllowance) : 0;
-  const activityEnd = addMinutes(planStart, activity.durationMinutes);
-  const transitStart = addMinutes(activityEnd, intent.request.mealBufferMinutes);
-  const transitEnd = addMinutes(transitStart, transitMinutes);
-  const mealStart = addMinutes(transitEnd, intent.request.arrivalBufferMinutes + queueBufferMinutes);
-  const mealEnd = addMinutes(mealStart, getMealDurationMinutes(intent));
-  const targetEnd = addMinutes(planStart, targetDurationHours * 60);
-  const extraStart = addMinutes(mealEnd, 15);
-  const remainingMinutes = diffMinutes(extraStart, targetEnd);
+  const fixedOverheadMinutes =
+    intent.request.mealBufferMinutes +
+    transitMinutes +
+    intent.request.arrivalBufferMinutes +
+    queueBufferMinutes +
+    mealDurationMinutes;
+  const targetActivityMinutes = targetPlanMinutes - fixedOverheadMinutes;
 
-  return {
-    activityStart: planStart,
-    activityEnd,
-    transitStart,
-    transitEnd,
-    mealStart,
-    mealEnd,
-    extraStart: remainingMinutes >= 45 ? extraStart : undefined,
-    extraEnd: remainingMinutes >= 45 ? addMinutes(extraStart, Math.min(75, remainingMinutes)) : undefined,
-    transitMinutes,
-    queueBufferMinutes,
-  };
+  return clamp(targetActivityMinutes, profile.minDurationMinutes, profile.maxDurationMinutes);
 }
 
-async function normalizeSteps(intent: ParsedIntent, draftSteps: DraftPlanStep[]): Promise<PlanStep[]> {
-  const activityDraft = draftSteps.find((step) => step.stepType === "activity");
-  const mealDraft = draftSteps.find((step) => step.stepType === "meal");
+function getCoreDraftSteps(draftSteps: DraftPlanStep[]): CoreDraftStep[] {
+  return draftSteps.filter((step): step is CoreDraftStep => step.stepType === "activity" || step.stepType === "meal");
+}
+
+function resolveQueueBufferMinutes(intent: ParsedIntent, queue: ReturnType<typeof checkQueue>): number {
+  const queueAllowance =
+    intent.request.queueTolerance === "low" ? 10 : intent.request.queueTolerance === "high" ? 30 : 20;
+  return queue.queueRequired ? Math.min(queue.queueMinutes, queueAllowance) : 0;
+}
+
+function allocateActivityDurations(
+  availableMinutes: number,
+  profiles: Array<ReturnType<typeof getActivityProfile>>,
+  strategy: PlanStructureDecision["primaryActivityStrategy"],
+): number[] {
+  const mins = profiles.map((profile) => profile.minDurationMinutes);
+  const defaults = profiles.map((profile) => profile.defaultDurationMinutes);
+  const maxes = profiles.map((profile) => profile.maxDurationMinutes);
+  const minTotal = mins.reduce((sum, value) => sum + value, 0);
+  const defaultTotal = defaults.reduce((sum, value) => sum + value, 0);
+
+  if (profiles.length === 1) {
+    if (!profiles[0]?.stretchable) {
+      return [profiles[0]?.defaultDurationMinutes ?? defaults[0] ?? 0];
+    }
+
+    return [clamp(availableMinutes, mins[0] ?? 0, maxes[0] ?? 0)];
+  }
+
+  if (availableMinutes <= minTotal) {
+    return mins;
+  }
+
+  if (availableMinutes < defaultTotal) {
+    const durations = [...defaults];
+    let deficit = defaultTotal - availableMinutes;
+    const shrinkOrder = strategy === "pair_with_second_activity" ? [1, 0] : [0, 1];
+
+    for (const index of shrinkOrder) {
+      const shrinkable = Math.max(0, durations[index] - mins[index]);
+      const reduction = Math.min(deficit, shrinkable);
+      durations[index] -= reduction;
+      deficit -= reduction;
+      if (deficit <= 0) {
+        break;
+      }
+    }
+
+    return durations.map((duration, index) => clamp(duration, mins[index], maxes[index]));
+  }
+
+  const durations = [...defaults];
+  let surplus = availableMinutes - defaultTotal;
+  const expandOrder = strategy === "pair_with_second_activity" ? [1, 0] : [0, 1];
+
+  for (const index of expandOrder) {
+    const expandable = Math.max(0, maxes[index] - durations[index]);
+    const addition = Math.min(surplus, expandable);
+    durations[index] += addition;
+    surplus -= addition;
+    if (surplus <= 0) {
+      break;
+    }
+  }
+
+  return durations.map((duration, index) => clamp(duration, mins[index], maxes[index]));
+}
+
+async function normalizeSteps(
+  intent: ParsedIntent,
+  draftSteps: DraftPlanStep[],
+  structureDecision?: PlanStructureDecision,
+): Promise<PlanStep[]> {
+  const activityDrafts = draftSteps.filter((step): step is DraftPlanStep & { stepType: "activity" } => step.stepType === "activity");
+  const mealDraft = draftSteps.find((step): step is DraftPlanStep & { stepType: "meal" } => step.stepType === "meal");
   const addOnDraft = draftSteps.find((step) => step.stepType === "add_on");
 
-  if (!activityDraft || !mealDraft) {
+  if (activityDrafts.length === 0 || !mealDraft) {
     throw new Error("Planner output must include both activity and meal steps.");
   }
 
-  const [activity, restaurant] = await Promise.all([getActivity(activityDraft.targetId), getRestaurant(mealDraft.targetId)]);
+  const coreDraftSteps = getCoreDraftSteps(draftSteps);
+  const coreSequence =
+    coreDraftSteps.length >= 2 && coreDraftSteps.some((step) => step.stepType === "meal")
+      ? coreDraftSteps
+      : ([activityDrafts[0], mealDraft] satisfies CoreDraftStep[]);
+
+  const activityIds = unique(coreSequence.filter((step) => step.stepType === "activity").map((step) => step.targetId));
+  const activitiesById = new Map(
+    (await Promise.all(activityIds.map(async (activityId) => [activityId, await getActivity(activityId)] as const))),
+  );
+  const restaurant = await getRestaurant(mealDraft.targetId);
   const restaurantAvailability = await checkRestaurantAvailability(restaurant.restaurantId);
   const queue = checkQueue(restaurant.queueMinutes, restaurantAvailability?.queueRequired);
-  const timeline = buildPlanTimeline(intent, activity, restaurant, queue, draftSteps);
+  const queueBufferMinutes = resolveQueueBufferMinutes(intent, queue);
+  const mealDurationMinutes = getSuggestedMealDurationMinutes(intent, restaurant);
+  const planStart = activityDrafts[0]?.startTime && activityDrafts[0].startTime !== "00:00"
+    ? activityDrafts[0].startTime
+    : intent.request.preferredStartTime ?? "14:00";
+  const targetPlanMinutes = (intent.request.durationHours ?? 5) * 60;
+  const activityProfiles = coreSequence
+    .filter((step): step is DraftPlanStep & { stepType: "activity" } => step.stepType === "activity")
+    .map((step) => getActivityProfile(activitiesById.get(step.targetId)!));
 
-  const steps: PlanStep[] = [
-    {
-      stepId: normalizeStepId("activity"),
-      stepType: "activity",
-      targetId: activity.activityId,
-      targetName: activity.name,
-      startTime: timeline.activityStart,
-      endTime: timeline.activityEnd,
-      durationMinutes: activity.durationMinutes,
-      bufferBeforeMinutes: 0,
-      bufferAfterMinutes: intent.request.mealBufferMinutes,
-      executionPolicy: activity.bookingRequired ? "required" : "recommended",
-      failureImpact: activity.bookingRequired ? "blocker" : "degrade",
-      notes: unique([
-        `${activity.type}`,
-        `${activity.durationMinutes} minute activity block`,
-        activity.bookingRequired ? "booking recommended before departure" : "walk-in friendly",
-        ...activityDraft.notes,
-      ]),
-    },
-    {
-      stepId: normalizeStepId("transit"),
-      stepType: "transit",
-      targetId: `transit_${activity.activityId}_${restaurant.restaurantId}`,
-      targetName: `Transit to ${restaurant.name}`,
-      startTime: timeline.transitStart,
-      endTime: timeline.transitEnd,
-      durationMinutes: timeline.transitMinutes,
-      travelMinutesFromPrevious: timeline.transitMinutes,
-      dependencyStepId: normalizeStepId("activity"),
-      executionPolicy: "recommended",
-      failureImpact: "degrade",
-      notes: unique([
-        `${timeline.transitMinutes} minute transfer`,
-        intent.request.transitPreference === "walk"
-          ? "walking-friendly handoff"
-          : intent.request.transitPreference === "taxi"
-            ? "taxi-first handoff"
-            : "flexible transfer mode",
-      ]),
-    },
-    {
+  let fixedOverheadMinutes = mealDurationMinutes;
+  for (let index = 1; index < coreSequence.length; index += 1) {
+    const previous = coreSequence[index - 1];
+    const current = coreSequence[index];
+
+    if (previous.stepType === "activity" && current.stepType === "activity") {
+      const from = activitiesById.get(previous.targetId)!;
+      const to = activitiesById.get(current.targetId)!;
+      fixedOverheadMinutes += 10 + estimateTransitBetweenPoints(intent, from.coordinates, to.coordinates);
+      continue;
+    }
+
+    if (previous.stepType === "activity" && current.stepType === "meal") {
+      const from = activitiesById.get(previous.targetId)!;
+      fixedOverheadMinutes +=
+        intent.request.mealBufferMinutes +
+        estimateTransitBetweenPoints(intent, from.coordinates, restaurant.coordinates) +
+        intent.request.arrivalBufferMinutes +
+        queueBufferMinutes;
+      continue;
+    }
+
+    if (previous.stepType === "meal" && current.stepType === "activity") {
+      const to = activitiesById.get(current.targetId)!;
+      fixedOverheadMinutes += 15 + estimateTransitBetweenPoints(intent, restaurant.coordinates, to.coordinates);
+    }
+  }
+
+  const availableActivityMinutes = Math.max(0, targetPlanMinutes - fixedOverheadMinutes);
+  const activityDurations = allocateActivityDurations(
+    availableActivityMinutes,
+    activityProfiles,
+    structureDecision?.primaryActivityStrategy ?? "stretch",
+  );
+
+  const steps: PlanStep[] = [];
+  let activityIndex = 0;
+  let previousCoreStep: CoreDraftStep | undefined;
+  let previousCoreEnd: string | undefined;
+
+  for (const coreStep of coreSequence) {
+    if (coreStep.stepType === "activity") {
+      const activity = activitiesById.get(coreStep.targetId)!;
+      const startTime = (() => {
+        if (!previousCoreStep || !previousCoreEnd) {
+          return planStart;
+        }
+
+        if (previousCoreStep.stepType === "activity") {
+          const previousActivity = activitiesById.get(previousCoreStep.targetId)!;
+          const transitMinutes = estimateTransitBetweenPoints(intent, previousActivity.coordinates, activity.coordinates);
+          const transitStart = addMinutes(previousCoreEnd, 10);
+          const transitEnd = addMinutes(transitStart, transitMinutes);
+          steps.push({
+            stepId: `step-transit-${steps.filter((step) => step.stepType === "transit").length + 1}`,
+            stepType: "transit",
+            targetId: `transit_${previousActivity.activityId}_${activity.activityId}`,
+            targetName: `Transit to ${activity.name}`,
+            startTime: transitStart,
+            endTime: transitEnd,
+            durationMinutes: transitMinutes,
+            travelMinutesFromPrevious: transitMinutes,
+            dependencyStepId: `step-activity-${activityIndex}`,
+            executionPolicy: "recommended",
+            failureImpact: "degrade",
+            notes: unique([
+              `${transitMinutes} minute transfer`,
+              intent.request.transitPreference === "walk"
+                ? "walking-friendly handoff"
+                : intent.request.transitPreference === "taxi"
+                  ? "taxi-first handoff"
+                  : "flexible transfer mode",
+            ]),
+          });
+          return transitEnd;
+        }
+
+        const transitMinutes = estimateTransitBetweenPoints(intent, restaurant.coordinates, activity.coordinates);
+        const transitStart = addMinutes(previousCoreEnd, 15);
+        const transitEnd = addMinutes(transitStart, transitMinutes);
+        steps.push({
+          stepId: `step-transit-${steps.filter((step) => step.stepType === "transit").length + 1}`,
+          stepType: "transit",
+          targetId: `transit_${restaurant.restaurantId}_${activity.activityId}`,
+          targetName: `Transit to ${activity.name}`,
+          startTime: transitStart,
+          endTime: transitEnd,
+          durationMinutes: transitMinutes,
+          travelMinutesFromPrevious: transitMinutes,
+          dependencyStepId: normalizeStepId("meal"),
+          executionPolicy: "recommended",
+          failureImpact: "degrade",
+          notes: unique([
+            `${transitMinutes} minute transfer`,
+            intent.request.transitPreference === "walk"
+              ? "walking-friendly handoff"
+              : intent.request.transitPreference === "taxi"
+                ? "taxi-first handoff"
+                : "flexible transfer mode",
+          ]),
+        });
+        return transitEnd;
+      })();
+
+      const durationMinutes = activityDurations[activityIndex] ?? getActivityProfile(activity).defaultDurationMinutes;
+      const endTime = addMinutes(startTime, durationMinutes);
+      const nextCoreStep = coreSequence[coreSequence.indexOf(coreStep) + 1];
+      const bufferAfterMinutes = !nextCoreStep
+        ? 0
+        : nextCoreStep.stepType === "meal"
+          ? intent.request.mealBufferMinutes
+          : 10;
+
+      steps.push({
+        stepId: `step-activity-${activityIndex + 1}`,
+        stepType: "activity",
+        targetId: activity.activityId,
+        targetName: activity.name,
+        startTime,
+        endTime,
+        durationMinutes,
+        bufferBeforeMinutes: 0,
+        bufferAfterMinutes,
+        dependencyStepId:
+          previousCoreStep?.stepType === "meal"
+            ? normalizeStepId("meal")
+            : previousCoreStep?.stepType === "activity"
+              ? `step-transit-${steps.filter((step) => step.stepType === "transit").length}`
+              : undefined,
+        executionPolicy: activity.bookingRequired ? "required" : "recommended",
+        failureImpact: activity.bookingRequired ? "blocker" : "degrade",
+        notes: unique([
+          `${activity.type}`,
+          `${durationMinutes} minute activity block`,
+          activity.bookingRequired ? "booking recommended before departure" : "walk-in friendly",
+          ...coreStep.notes,
+        ]),
+      });
+      previousCoreStep = coreStep;
+      previousCoreEnd = endTime;
+      activityIndex += 1;
+      continue;
+    }
+
+    const startTime = (() => {
+      if (!previousCoreStep || !previousCoreEnd || previousCoreStep.stepType !== "activity") {
+        return addMinutes(planStart, intent.request.arrivalBufferMinutes + queueBufferMinutes);
+      }
+
+      const previousActivity = activitiesById.get(previousCoreStep.targetId)!;
+      const transitMinutes = estimateTransitBetweenPoints(intent, previousActivity.coordinates, restaurant.coordinates);
+      const transitStart = addMinutes(previousCoreEnd, intent.request.mealBufferMinutes);
+      const transitEnd = addMinutes(transitStart, transitMinutes);
+      steps.push({
+        stepId: `step-transit-${steps.filter((step) => step.stepType === "transit").length + 1}`,
+        stepType: "transit",
+        targetId: `transit_${previousActivity.activityId}_${restaurant.restaurantId}`,
+        targetName: `Transit to ${restaurant.name}`,
+        startTime: transitStart,
+        endTime: transitEnd,
+        durationMinutes: transitMinutes,
+        travelMinutesFromPrevious: transitMinutes,
+        dependencyStepId: `step-activity-${activityIndex}`,
+        executionPolicy: "recommended",
+        failureImpact: "degrade",
+        notes: unique([
+          `${transitMinutes} minute transfer`,
+          intent.request.transitPreference === "walk"
+            ? "walking-friendly handoff"
+            : intent.request.transitPreference === "taxi"
+              ? "taxi-first handoff"
+              : "flexible transfer mode",
+        ]),
+      });
+      return addMinutes(transitEnd, intent.request.arrivalBufferMinutes + queueBufferMinutes);
+    })();
+
+    const endTime = addMinutes(startTime, mealDurationMinutes);
+    steps.push({
       stepId: normalizeStepId("meal"),
       stepType: "meal",
       targetId: restaurant.restaurantId,
       targetName: restaurant.name,
-      startTime: timeline.mealStart,
-      endTime: timeline.mealEnd,
-      durationMinutes: getMealDurationMinutes(intent),
-      bufferBeforeMinutes: intent.request.arrivalBufferMinutes + timeline.queueBufferMinutes,
-      dependencyStepId: normalizeStepId("transit"),
+      startTime,
+      endTime,
+      durationMinutes: mealDurationMinutes,
+      bufferBeforeMinutes: intent.request.arrivalBufferMinutes + queueBufferMinutes,
+      dependencyStepId: steps.filter((step) => step.stepType === "transit").at(-1)?.stepId,
       executionPolicy: "required",
       failureImpact: "blocker",
       notes: unique([
         `${restaurant.cuisine}`,
         `queue about ${queue.queueMinutes} minutes`,
         queue.queueRequired ? "advance queue recommended" : "no advance queue needed",
-        ...mealDraft.notes,
+        ...coreStep.notes,
       ]),
-    },
-  ];
+    });
+    previousCoreStep = coreStep;
+    previousCoreEnd = endTime;
+  }
 
-  const extraTarget = addOnDraft
-    ? { targetId: addOnDraft.targetId, targetName: (await getActivity(addOnDraft.targetId)).name }
+  const extraActivity = addOnDraft ? await getActivity(addOnDraft.targetId).catch(() => undefined) : undefined;
+  const extraTarget = extraActivity
+    ? { targetId: extraActivity.activityId, targetName: extraActivity.name }
     : pickDefaultExtraActivity(intent);
+  const lastStepEnd = steps.at(-1)?.endTime ?? previousCoreEnd ?? planStart;
+  const targetEnd = addMinutes(planStart, targetPlanMinutes);
+  const extraStart = addMinutes(lastStepEnd, 15);
+  const remainingMinutes = diffMinutes(extraStart, targetEnd);
+  const shouldAppendExtraAddOn =
+    Boolean(addOnDraft)
+    && activityDrafts.length === 1
+    && coreSequence.at(-1)?.stepType === "meal"
+    && remainingMinutes >= 45;
 
-  if (timeline.extraStart && timeline.extraEnd) {
-    const extraActivity = addOnDraft ? await getActivity(addOnDraft.targetId) : undefined;
+  if (shouldAppendExtraAddOn) {
     steps.push({
       stepId: normalizeStepId("add_on"),
       stepType: "add_on",
       targetId: extraTarget.targetId,
       targetName: extraTarget.targetName,
-      startTime: timeline.extraStart,
-      endTime: timeline.extraEnd,
-      durationMinutes: diffMinutes(timeline.extraStart, timeline.extraEnd),
+      startTime: extraStart,
+      endTime: addMinutes(extraStart, Math.min(75, remainingMinutes)),
+      durationMinutes: Math.min(75, remainingMinutes),
       dependencyStepId: normalizeStepId("meal"),
       executionPolicy: "optional",
       failureImpact: "cosmetic",
@@ -402,6 +795,16 @@ async function collectOperationalSignals(intent: ParsedIntent, steps: PlanStep[]
     pressureNotes.push("restaurant is a weaker indoor follow-up option");
   }
 
+  if (wantsSubstantiveMeal(intent) && isQuickSipVenue(restaurant)) {
+    penalty += 28;
+    pressureNotes.push("restaurant is too light for the requested meal style");
+  }
+
+  if (hasExplicitMealPreference(intent) && isQuickSipVenue(restaurant) && intent.request.mealCategories.some((category) => !["coffee", "tea", "dessert", "drink"].includes(category))) {
+    penalty += 12;
+    pressureNotes.push("restaurant does not strongly match the requested cuisine");
+  }
+
   if (intent.groupProfile.groupType === "couple" && restaurant.ambienceTags.includes("formal") && intent.groupProfile.dietaryNotes.includes("dieting-friendly")) {
     penalty += 3;
     pressureNotes.push("formal dining may slow down a light evening plan");
@@ -477,7 +880,7 @@ function recommendAddOns(intent: ParsedIntent): Array<"cake" | "flowers" | "ball
     recommended.add("cake");
   }
 
-  if (intent.groupProfile.groupType === "couple") {
+  if (intent.groupProfile.groupType === "couple" && intent.request.celebrationType !== "none") {
     recommended.add("flowers");
   }
 
@@ -568,12 +971,17 @@ function buildRationale(
   fallbackLevel: "primary" | "fallback",
   recommendedAddOns: Array<"cake" | "flowers" | "balloons" | "gift">,
   signals: OperationalSignals,
+  weatherContext?: WeatherPlanningContext,
 ): string {
   const segments = [
     `${intent.groupProfile.groupType} outing`,
     `${intent.request.budgetLevel} budget`,
     intent.request.weatherPreference === "flexible" ? "flexible weather plan" : `${intent.request.weatherPreference} preference`,
   ];
+
+  if (weatherContext && intent.request.weatherPreference === "flexible") {
+    segments.push(weatherContext.summary);
+  }
 
   if (signals.transitMinutes <= 15) {
     segments.push("short transfer between play and meal");
@@ -680,8 +1088,10 @@ function buildExecutionPolicySummary(
 async function evaluateDraftPlan(
   intent: ParsedIntent,
   plan: { title: string; steps: DraftPlanStep[]; notes: string[]; shareMessage?: string; reservationNeeded?: boolean; suitabilityScore?: number },
+  weatherContext?: WeatherPlanningContext,
+  structureDecision?: PlanStructureDecision,
 ): Promise<EvaluatedDraftPlan> {
-  const steps = await normalizeSteps(intent, plan.steps);
+  const steps = await normalizeSteps(intent, plan.steps, structureDecision);
   const signals = await collectOperationalSignals(intent, steps);
   const fitSummary = buildFitSummary(intent, signals.activity, signals.restaurant);
   const reservationNeeded = plan.reservationNeeded ?? deriveReservationNeeded(signals);
@@ -693,7 +1103,7 @@ async function evaluateDraftPlan(
     steps,
     score,
     reservationNeeded,
-    rationale: buildRationale(intent, fitSummary, pressureNotes, "primary", recommendedAddOns, signals),
+    rationale: buildRationale(intent, fitSummary, pressureNotes, "primary", recommendedAddOns, signals, weatherContext),
     fitSummary,
     recommendedAddOns,
     executionPreview: buildExecutionPreview(steps, signals, reservationNeeded, recommendedAddOns),
@@ -708,8 +1118,364 @@ async function evaluateDraftPlan(
   };
 }
 
+function buildCandidateCatalog(activities: ActivityOption[], restaurants: RestaurantOption[]): CandidateCatalog {
+  return {
+    activities,
+    restaurants,
+    activitiesById: new Map(activities.map((activity) => [activity.activityId, activity])),
+    restaurantsById: new Map(restaurants.map((restaurant) => [restaurant.restaurantId, restaurant])),
+  };
+}
+
+function buildSyntheticActivityDraft(
+  targetId: string,
+  notes: string[],
+): DraftPlanStep {
+  return {
+    stepType: "activity",
+    targetId,
+    startTime: "00:00",
+    endTime: "00:00",
+    notes,
+  };
+}
+
+function pickPrimaryActivityDraft(
+  intent: ParsedIntent,
+  activityDrafts: Array<DraftPlanStep & { stepType: "activity" }>,
+  catalog: CandidateCatalog,
+): DraftPlanStep & { stepType: "activity" } {
+  const explicitPrefs = resolvePrimaryAnchorPreferences(intent);
+
+  if (explicitPrefs.length === 0) {
+    return activityDrafts[0];
+  }
+
+  for (const draft of activityDrafts) {
+    const activity = catalog.activitiesById.get(draft.targetId);
+    if (activity && matchesExplicitPrimaryActivityPreference(activity, explicitPrefs)) {
+      return draft;
+    }
+  }
+
+  return activityDrafts[0];
+}
+
+function buildBaseFallbackDraftPlan(intent: ParsedIntent, catalog: CandidateCatalog): DraftPlanCandidate | undefined {
+  const explicitPrefs = resolvePrimaryAnchorPreferences(intent);
+  const activity =
+    catalog.activities.find((item) => matchesExplicitPrimaryActivityPreference(item, explicitPrefs))
+    ?? catalog.activities[0];
+  const restaurant = catalog.restaurants[0];
+
+  if (!activity || !restaurant) {
+    return undefined;
+  }
+
+  return {
+    title: `${activity.name} + ${restaurant.name}`,
+    steps: [
+      buildSyntheticActivityDraft(activity.activityId, ["base mainline fallback around the requested primary activity"]),
+      {
+        stepType: "meal",
+        targetId: restaurant.restaurantId,
+        startTime: "00:00",
+        endTime: "00:00",
+        notes: ["base mainline fallback meal"],
+      },
+    ],
+    notes: ["planner base fallback synthesized from nearby primary activity and meal candidates"],
+  };
+}
+
+function buildLocalMainlineTitle(intent: ParsedIntent, activity: ActivityOption, restaurant: RestaurantOption): string {
+  const groupLabel =
+    intent.groupProfile.groupType === "couple"
+      ? "约会"
+      : intent.groupProfile.groupType === "friends"
+        ? "朋友出游"
+        : intent.groupProfile.groupType === "family"
+          ? "家庭出游"
+          : "附近出游";
+
+  return `${groupLabel}｜${activity.name} + ${restaurant.name}`;
+}
+
+function rankActivitiesForBaseMainline(intent: ParsedIntent, activities: ActivityOption[]): ActivityOption[] {
+  const explicitPrefs = resolvePrimaryAnchorPreferences(intent);
+  const matchedActivities = explicitPrefs.length > 0
+    ? activities.filter((activity) => matchesExplicitPrimaryActivityPreference(activity, explicitPrefs))
+    : [];
+  const pool = matchedActivities.length > 0 ? matchedActivities : activities;
+
+  return pool
+    .filter((activity) => checkActivityFit(intent, activity).passed)
+    .sort((left, right) => {
+      const leftHit = matchesExplicitPrimaryActivityPreference(left, explicitPrefs);
+      const rightHit = matchesExplicitPrimaryActivityPreference(right, explicitPrefs);
+
+      if (leftHit !== rightHit) {
+        return leftHit ? -1 : 1;
+      }
+
+      const leftProfile = getActivityProfile(left);
+      const rightProfile = getActivityProfile(right);
+      const leftRigid = leftProfile.stretchable ? 0 : 1;
+      const rightRigid = rightProfile.stretchable ? 0 : 1;
+      if (leftRigid !== rightRigid) {
+        return rightRigid - leftRigid;
+      }
+
+      return left.distanceKm - right.distanceKm;
+    });
+}
+
+function rankRestaurantsForBaseMainline(intent: ParsedIntent, restaurants: RestaurantOption[]): RestaurantOption[] {
+  const substantiveRequested = wantsSubstantiveMeal(intent);
+
+  return restaurants
+    .filter((restaurant) => checkRestaurantFit(intent, restaurant).passed)
+    .sort((left, right) => {
+      const leftQuick = isQuickSipVenue(left);
+      const rightQuick = isQuickSipVenue(right);
+
+      if (substantiveRequested && leftQuick !== rightQuick) {
+        return leftQuick ? 1 : -1;
+      }
+
+      if (left.queueMinutes !== right.queueMinutes) {
+        return left.queueMinutes - right.queueMinutes;
+      }
+
+      return left.distanceKm - right.distanceKm;
+    });
+}
+
+function buildLocalBaseMainlineDrafts(
+  intent: ParsedIntent,
+  catalog: CandidateCatalog,
+): DraftPlanCandidate[] {
+  const activities = rankActivitiesForBaseMainline(intent, catalog.activities);
+  const restaurants = rankRestaurantsForBaseMainline(intent, catalog.restaurants);
+
+  if (!activities.length || !restaurants.length) {
+    return [];
+  }
+
+  const drafts: DraftPlanCandidate[] = [];
+  const seenKeys = new Set<string>();
+  for (const activity of activities.slice(0, 2)) {
+    for (const restaurant of restaurants.slice(0, 3)) {
+      const key = `${activity.activityId}::${restaurant.restaurantId}`;
+      if (seenKeys.has(key)) {
+        continue;
+      }
+      seenKeys.add(key);
+      drafts.push({
+        title: buildLocalMainlineTitle(intent, activity, restaurant),
+        steps: [
+          buildSyntheticActivityDraft(activity.activityId, ["local base mainline activity anchor"]),
+          {
+            stepType: "meal",
+            targetId: restaurant.restaurantId,
+            startTime: "00:00",
+            endTime: "00:00",
+            notes: ["local base mainline meal anchor"],
+          },
+        ],
+        notes: ["local base mainline synthesized before llm expansion"],
+      });
+      if (drafts.length >= 2) {
+        return drafts;
+      }
+    }
+  }
+
+  return drafts;
+}
+
+function assessPlanMainlinePriority(steps: PlanStep[]): number {
+  const activityCount = steps.filter((step) => step.stepType === "activity").length;
+  const optionalCount = steps.filter((step) => step.stepType === "add_on").length;
+  const transitCount = steps.filter((step) => step.stepType === "transit").length;
+
+  return 100 - (activityCount - 1) * 20 - optionalCount * 15 - Math.max(0, transitCount - 1) * 5;
+}
+
+function pickSecondaryActivity(
+  intent: ParsedIntent,
+  primaryActivityId: string,
+  catalog: CandidateCatalog,
+  placement: "before_meal" | "after_meal",
+): ActivityOption | undefined {
+  const preferredKinds =
+    placement === "after_meal"
+      ? ["tea_house", "park", "citywalk", "arcade_mall_entertainment", "generic_indoor", "generic_outdoor"]
+      : ["museum_exhibition", "arcade_mall_entertainment", "citywalk", "park", "tea_house", "generic_indoor", "generic_outdoor"];
+
+  const candidates = catalog.activities.filter((activity) => activity.activityId !== primaryActivityId);
+
+  const preferred = candidates.find((activity) => {
+    const profile = getActivityProfile(activity);
+    return preferredKinds.includes(profile.kind) && activity.distanceKm <= intent.request.maxDistanceKm;
+  });
+
+  return preferred ?? candidates[0];
+}
+
+function alignPlanToStructure(
+  plan: DraftPlanCandidate,
+  structureDecision: PlanStructureDecision,
+  catalog: CandidateCatalog,
+  intent: ParsedIntent,
+): DraftPlanCandidate {
+  const activityDrafts = plan.steps.filter((step): step is DraftPlanStep & { stepType: "activity" } => step.stepType === "activity");
+  const mealDraft = plan.steps.find((step): step is DraftPlanStep & { stepType: "meal" } => step.stepType === "meal");
+  const addOnDraft = plan.steps.find((step) => step.stepType === "add_on");
+
+  if (!activityDrafts.length || !mealDraft) {
+    return plan;
+  }
+
+  const primaryActivityDraft = pickPrimaryActivityDraft(intent, activityDrafts, catalog);
+  const remainingActivityDrafts = activityDrafts.filter((step) => step !== primaryActivityDraft);
+  const secondBeforeMeal = activityDrafts[1];
+  const secondAfterMeal = remainingActivityDrafts.find((step) => plan.steps.indexOf(step) > plan.steps.indexOf(mealDraft));
+
+  if (structureDecision.template === "two_activities_then_meal") {
+    const syntheticSecondary = pickSecondaryActivity(intent, primaryActivityDraft.targetId, catalog, "before_meal");
+    const secondary =
+      secondBeforeMeal ??
+      (syntheticSecondary
+        ? buildSyntheticActivityDraft(
+            syntheticSecondary.activityId,
+            ["secondary activity inserted to satisfy richer plan structure"],
+          )
+        : undefined);
+
+    if (!secondary) {
+      return { ...plan, steps: [primaryActivityDraft, mealDraft], notes: unique([...plan.notes, "structure fallback: secondary activity unavailable"]) };
+    }
+
+    return {
+      ...plan,
+      steps: [primaryActivityDraft, secondary, mealDraft],
+      notes: unique([...plan.notes, "structure materialized: two_activities_then_meal"]),
+    };
+  }
+
+  if (structureDecision.template === "activity_meal_activity") {
+    const syntheticSecondary = pickSecondaryActivity(intent, primaryActivityDraft.targetId, catalog, "after_meal");
+    const secondary =
+      secondAfterMeal ??
+      (syntheticSecondary
+        ? buildSyntheticActivityDraft(
+            syntheticSecondary.activityId,
+            ["post-meal activity inserted to satisfy richer plan structure"],
+          )
+        : undefined);
+
+    if (!secondary) {
+      return { ...plan, steps: [primaryActivityDraft, mealDraft], notes: unique([...plan.notes, "structure fallback: post-meal activity unavailable"]) };
+    }
+
+    return {
+      ...plan,
+      steps: [primaryActivityDraft, mealDraft, secondary],
+      notes: unique([...plan.notes, "structure materialized: activity_meal_activity"]),
+    };
+  }
+
+  if (structureDecision.template === "single_activity_then_meal" || structureDecision.template === "long_activity_then_meal") {
+    return {
+      ...plan,
+      steps: [primaryActivityDraft, mealDraft],
+      notes: addOnDraft
+        ? unique([...plan.notes, "stable mainline preferred: optional follow-up is kept out of the base structure"])
+        : plan.notes,
+    };
+  }
+
+  return plan;
+}
+
+async function validateDraftPlanCandidates(
+  intent: ParsedIntent,
+  plan: DraftPlanCandidate,
+  catalog: CandidateCatalog,
+): Promise<{ valid: boolean; invalidReasons: string[]; sanitizedSteps: DraftPlanStep[] }> {
+  const invalidReasons: string[] = [];
+  const sanitizedSteps = (
+    await Promise.all(plan.steps.map(async (step) => {
+    if (step.stepType === "activity") {
+      const valid = catalog.activitiesById.has(step.targetId) || Boolean(await getOutingProvider().getActivity(step.targetId).catch(() => undefined));
+      if (!valid) {
+        invalidReasons.push(`unknown activity candidate: ${step.targetId}`);
+      }
+      return valid ? step : undefined;
+    }
+
+    if (step.stepType === "meal") {
+      const valid = catalog.restaurantsById.has(step.targetId) || Boolean(await getOutingProvider().getRestaurant(step.targetId).catch(() => undefined));
+      if (!valid) {
+        invalidReasons.push(`unknown restaurant candidate: ${step.targetId}`);
+      }
+      return valid ? step : undefined;
+    }
+
+    const valid = catalog.activitiesById.has(step.targetId) || Boolean(await getOutingProvider().getActivity(step.targetId).catch(() => undefined));
+    if (!valid) {
+      invalidReasons.push(`dropped unknown add-on candidate: ${step.targetId}`);
+      return undefined;
+    }
+
+    return step;
+  }))).filter((step): step is DraftPlanStep => Boolean(step));
+
+  const hasCore = sanitizedSteps.some((step) => step.stepType === "activity") && sanitizedSteps.some((step) => step.stepType === "meal");
+  if (!hasCore) {
+    return {
+      valid: false,
+      invalidReasons,
+      sanitizedSteps,
+    };
+  }
+
+  const explicitPrefs = extractExplicitPrimaryActivityPreferences(intent);
+  if (explicitPrefs.length > 0) {
+    const anchorPrefs = resolvePrimaryAnchorPreferences(intent);
+    const hasFeasibleAnchorCandidate = catalog.activities.some((activity) => {
+      if (!matchesExplicitPrimaryActivityPreference(activity, anchorPrefs)) {
+        return false;
+      }
+
+      return checkActivityFit(intent, activity).passed;
+    });
+    const primaryActivityDraft = sanitizedSteps.find((step): step is DraftPlanStep & { stepType: "activity" } => step.stepType === "activity");
+    const primaryActivity = primaryActivityDraft
+      ? (catalog.activitiesById.get(primaryActivityDraft.targetId)
+        ?? await getOutingProvider().getActivity(primaryActivityDraft.targetId).catch(() => undefined))
+      : undefined;
+
+    if (hasFeasibleAnchorCandidate && (!primaryActivity || !matchesExplicitPrimaryActivityPreference(primaryActivity, anchorPrefs))) {
+      invalidReasons.push("explicit_primary_activity_preference_missed");
+      return {
+        valid: false,
+        invalidReasons,
+        sanitizedSteps,
+      };
+    }
+  }
+
+  return {
+    valid: true,
+    invalidReasons,
+    sanitizedSteps,
+  };
+}
+
 function buildPlanId(intent: ParsedIntent, activityId: string, restaurantId: string, fallbackLevel: "primary" | "fallback"): string {
-  return `${intent.groupProfile.groupType}_${activityId}_${restaurantId}_${fallbackLevel}`;
+  return `${intent.request.requestId}_${intent.groupProfile.groupType}_${activityId}_${restaurantId}_${fallbackLevel}`;
 }
 
 function hasBlockingClarification(intent: ParsedIntent): boolean {
@@ -729,7 +1495,13 @@ function hasBlockingClarification(intent: ParsedIntent): boolean {
   });
 }
 
-export async function generatePlans(intent: ParsedIntent): Promise<PlanCandidate[]> {
+export async function generatePlans(
+  intent: ParsedIntent,
+  options?: {
+    feedback?: PlannerFeedback;
+    currentRound?: number;
+  },
+): Promise<PlanCandidate[]> {
   if (hasBlockingClarification(intent)) {
     throw new Error(intent.clarification?.question ?? "This request still needs clarification before planning.");
   }
@@ -740,12 +1512,93 @@ export async function generatePlans(intent: ParsedIntent): Promise<PlanCandidate
 
   const history = getRelevantHistory(intent);
   const preferenceSummary = history.length ? buildPreferenceSummary(history) : undefined;
-  const effectiveIntent = applyPreferenceDefaults(intent, preferenceSummary);
-  const result = await runPlanningAgent(effectiveIntent, preferenceSummary);
-  const evaluated = await Promise.all(result.plans.slice(0, 2).map((plan) => evaluateDraftPlan(effectiveIntent, plan)));
+  const baseIntent = applyPreferenceDefaults(intent, preferenceSummary);
+  const weatherContext = await getWeatherPlanningContext(baseIntent, buildWeatherQueryWindow(baseIntent));
+  const effectiveWeatherPreference = resolveEffectiveWeatherPreference(baseIntent.request.weatherPreference, weatherContext);
+  const activityPlanningBias = resolveActivityPlanningBias(baseIntent.request.weatherPreference, weatherContext);
+  const effectiveIntent = effectiveWeatherPreference === baseIntent.request.weatherPreference
+    ? baseIntent
+    : {
+      ...baseIntent,
+      request: {
+        ...baseIntent.request,
+        weatherPreference: effectiveWeatherPreference,
+      },
+    };
+  const [rawActivityCandidates, restaurantCandidates] = await Promise.all([
+    searchActivities(effectiveIntent),
+    searchRestaurants(effectiveIntent),
+  ]);
+  const activityCandidates = applyWeatherActivityBias(rawActivityCandidates, activityPlanningBias);
+  const structureDecision = selectPlanStructure(effectiveIntent, activityCandidates);
+  const candidateCatalog = buildCandidateCatalog(activityCandidates, restaurantCandidates);
+  const localBaseDrafts = buildLocalBaseMainlineDrafts(effectiveIntent, candidateCatalog);
+  const shouldPreferLocalPlanning = shouldUseLocalMainlinePlanning(effectiveIntent) && localBaseDrafts.length > 0;
+  const result = shouldPreferLocalPlanning
+    ? { plans: [] }
+    : await runPlanningAgent(effectiveIntent, preferenceSummary, {
+      ...options,
+      weatherContext,
+      activityPlanningBias,
+      structureDecision,
+    });
+  const validatedPlans = (
+    await Promise.all([...localBaseDrafts, ...result.plans].slice(0, 4).map(async (rawPlan) => {
+      const alignedPlan = alignPlanToStructure(rawPlan, structureDecision, candidateCatalog, effectiveIntent);
+      const validation = await validateDraftPlanCandidates(effectiveIntent, alignedPlan, candidateCatalog);
+      return {
+        ...alignedPlan,
+        steps: validation.sanitizedSteps,
+        notes: unique([
+          ...alignedPlan.notes,
+          ...validation.invalidReasons,
+          `structure template: ${structureDecision.template}`,
+          `structure reason: ${structureDecision.reason}`,
+        ]),
+        valid: validation.valid,
+      };
+    }))
+  )
+    .filter((plan) => plan.valid)
+    .map(({ valid: _valid, ...plan }) => plan);
+  if (!validatedPlans.length) {
+    const fallbackPlan = buildBaseFallbackDraftPlan(effectiveIntent, candidateCatalog);
+    if (fallbackPlan) {
+      validatedPlans.push(fallbackPlan);
+    }
+  }
+  const evaluated = await Promise.all(
+    validatedPlans.map((plan) => evaluateDraftPlan(effectiveIntent, plan, weatherContext, structureDecision)),
+  );
 
   const plans = evaluated
-    .sort((left, right) => right.score - left.score)
+    .sort((left, right) => {
+      const leftPrimary = left.steps.find((step) => step.stepType === "activity");
+      const rightPrimary = right.steps.find((step) => step.stepType === "activity");
+      const explicitPrefs = resolvePrimaryAnchorPreferences(effectiveIntent);
+      const leftActivity = leftPrimary ? candidateCatalog.activitiesById.get(leftPrimary.targetId) : undefined;
+      const rightActivity = rightPrimary ? candidateCatalog.activitiesById.get(rightPrimary.targetId) : undefined;
+      const leftHit = leftActivity && matchesExplicitPrimaryActivityPreference(leftActivity, explicitPrefs);
+      const rightHit = rightActivity && matchesExplicitPrimaryActivityPreference(rightActivity, explicitPrefs);
+
+      if (leftHit !== rightHit) {
+        return leftHit ? -1 : 1;
+      }
+
+      const mainlineDelta = assessPlanMainlinePriority(right.steps) - assessPlanMainlinePriority(left.steps);
+      if (mainlineDelta !== 0) {
+        return mainlineDelta;
+      }
+
+      return right.score - left.score;
+    })
+    .filter((plan, index, all) => all.findIndex((candidate) => {
+      const candidateActivity = candidate.steps.find((step) => step.stepType === "activity")?.targetId ?? "";
+      const candidateMeal = candidate.steps.find((step) => step.stepType === "meal")?.targetId ?? "";
+      const planActivity = plan.steps.find((step) => step.stepType === "activity")?.targetId ?? "";
+      const planMeal = plan.steps.find((step) => step.stepType === "meal")?.targetId ?? "";
+      return candidateActivity === planActivity && candidateMeal === planMeal;
+    }) === index)
     .map((plan, index) => {
       const fallbackLevel = index === 0 ? "primary" : "fallback";
       const activityStep = plan.steps.find((step) => step.stepType === "activity");

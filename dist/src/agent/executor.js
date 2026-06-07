@@ -1,7 +1,8 @@
-import { executionSummarySchema } from "../domain/execution.js";
+import { executionSummarySchema, } from "../domain/execution.js";
+import { ensurePlanApprovedForExecution, ExecutionGateError, logExecutionGateBlocked } from "./execution-gate.js";
 import { finalizeExecution, markBookingInProgress, markPlanConfirmed, selectPlan } from "./lifecycle-service.js";
 import { logEvent } from "./logger.js";
-import { getStoredPlan, saveExecution } from "./plan-store.js";
+import { getLifecycleAggregateByPlanId, getStoredPlan, saveExecution } from "./plan-store.js";
 import { getOutingProvider } from "../providers/index.js";
 import { bookActivity } from "../tools/book-activity.js";
 import { buildExecutionAction } from "../tools/build-execution-action.js";
@@ -24,7 +25,7 @@ function buildActionMessage(actionType, success, target) {
     if (!success) {
         switch (actionType) {
             case "join_waitlist":
-                return `排队占位失败：${target}`;
+                return `加入排队队列失败：${target}`;
             case "reserve_restaurant":
                 return `餐厅预订失败：${target}`;
             case "hold_activity_slot":
@@ -87,12 +88,28 @@ async function runProviderAction(actionType, planId, referenceId, targetLabel, f
 function buildReceiptSummary(summary) {
     const succeeded = summary.actions.filter((action) => action.status === "succeeded");
     const failed = summary.actions.filter((action) => action.status === "failed");
+    const blockingFailed = failed.filter((action) => action.blocking);
+    const addonFailed = failed.filter((action) => action.actionType === "order_addon");
+    const activityFailed = failed.filter((action) => action.actionType === "book_activity" || action.actionType === "hold_activity_slot");
+    const mealFailed = failed.filter((action) => action.actionType === "reserve_restaurant" || action.actionType === "join_waitlist");
     const lines = [
         `已完成 ${succeeded.length} 个动作`,
         failed.length ? `${failed.length} 个动作失败` : "所有核心动作都已处理完成",
     ];
     if (summary.executionStatus === "ready_to_go") {
         lines.push("当前方案已达到可直接出发状态");
+    }
+    else if (blockingFailed.length > 0) {
+        lines.push("当前还有核心步骤未锁定，暂时不能按原计划直接出发");
+    }
+    if (mealFailed.length > 0) {
+        lines.push("餐厅环节存在失败，需要先处理用餐安排");
+    }
+    if (activityFailed.length > 0) {
+        lines.push("活动环节存在失败，需要先确认主活动名额或票务");
+    }
+    if (addonFailed.length > 0 && blockingFailed.length === 0) {
+        lines.push("失败主要集中在附加项，主计划仍可继续推进");
     }
     if (summary.blockingIssues.length) {
         lines.push(...summary.blockingIssues.slice(0, 3));
@@ -103,16 +120,22 @@ function buildReceiptSummary(summary) {
     return lines;
 }
 function buildOutcomeMessage(summary) {
+    const failed = summary.actions.filter((action) => action.status === "failed");
+    const blockingFailed = failed.filter((action) => action.blocking);
+    const addonOnlyFailure = failed.length > 0 && blockingFailed.length === 0 && failed.every((action) => action.actionType === "order_addon");
     switch (summary.executionStatus) {
         case "ready_to_go":
             return summary.degradedExperienceNotes.length
                 ? `核心动作已完成，可以出发；但仍有体验降级项：${summary.degradedExperienceNotes[0]}`
                 : "主要预订和分享动作都已提交完成，可以直接把行程发给同行人。";
         case "partially_ready":
+            if (addonOnlyFailure) {
+                return "主计划已经锁定完成，可以按原计划出发；当前失败只影响附加项。";
+            }
             return "大部分动作已完成，核心行程可执行，但有部分非阻塞项未达成。";
         case "needs_attention":
             return summary.blockingIssues.length
-                ? `还有关键动作需要处理：${summary.blockingIssues[0]}`
+                ? `还有关键动作需要处理，当前不能直接出发：${summary.blockingIssues[0]}`
                 : "还有关键动作需要处理后再出发。";
         case "failed":
             return "关键预订未完成，当前方案还不能直接出发。";
@@ -120,6 +143,7 @@ function buildOutcomeMessage(summary) {
 }
 function buildNextSteps(summary) {
     const failed = summary.actions.filter((action) => action.status === "failed");
+    const blockingFailed = failed.filter((action) => action.blocking);
     const nextSteps = [...summary.departureAdvice];
     if (failed.some((action) => action.actionType === "order_addon")) {
         nextSteps.push("如需附加服务，建议改用其他商家或去掉失败的 add-on 后重试。");
@@ -133,6 +157,13 @@ function buildNextSteps(summary) {
     if (summary.executionStatus === "ready_to_go") {
         nextSteps.push("直接把分享文案发给同行人即可。");
     }
+    else if (blockingFailed.length > 0) {
+        nextSteps.push("你也可以直接改时间、地点、人数或偏好，我会基于当前会话重新规划。");
+        nextSteps.push("如果只是想换一版方案，可以直接说换一个方案或改需求后重试。");
+    }
+    else if (failed.length > 0) {
+        nextSteps.push("如果不在意失败的附加项，可以直接按主计划出发。");
+    }
     return Array.from(new Set(nextSteps));
 }
 function resolveSelectedAddOns(storedAddOns, selectedAddOns) {
@@ -145,6 +176,113 @@ function resolveSelectedAddOns(storedAddOns, selectedAddOns) {
     return {
         addOns: storedAddOns,
         usedRecommendedAddOns: storedAddOns.length > 0,
+    };
+}
+function buildActivitySearchText(activityStep, activity) {
+    return [
+        activityStep.targetName,
+        ...(activityStep.notes ?? []),
+        activity?.name,
+        activity?.type,
+        ...(activity?.ambienceTags ?? []),
+    ]
+        .filter(Boolean)
+        .join(" ");
+}
+function isMovieLikeActivity(activityStep, activity) {
+    return /(电影|影院|cinema|movie)/iu.test(buildActivitySearchText(activityStep, activity));
+}
+function isPerformanceLikeActivity(activityStep, activity) {
+    if (isMovieLikeActivity(activityStep, activity)) {
+        return false;
+    }
+    return /(剧场|演出|音乐会|话剧|theatre|theater|performance|livehouse)/iu.test(buildActivitySearchText(activityStep, activity));
+}
+function isVenueVisitLikeActivity(activityStep, activity) {
+    const text = buildActivitySearchText(activityStep, activity);
+    return /(博物馆|美术馆|展览|科技馆|museum|gallery|exhibition)/iu.test(text)
+        && !isMovieLikeActivity(activityStep, activity)
+        && !isPerformanceLikeActivity(activityStep, activity);
+}
+function isKtvLikeActivity(activityStep, activity) {
+    const text = buildActivitySearchText(activityStep, activity);
+    return /(KTV|ktv|唱歌|包厢)/u.test(text);
+}
+function buildMovieTicketSummary(planId, activityStep, activity) {
+    if (!isMovieLikeActivity(activityStep, activity)) {
+        return undefined;
+    }
+    const aggregate = getLifecycleAggregateByPlanId(planId);
+    const ticketCount = (aggregate?.intent?.groupProfile.adults ?? 0) + (aggregate?.intent?.groupProfile.children ?? 0);
+    return {
+        venueName: activityStep.targetName,
+        mockShowTime: activityStep.startTime,
+        ticketCount: Math.max(ticketCount, 1),
+        arrivalHint: "建议开场前 15 分钟到场取票或检票",
+    };
+}
+function buildPerformanceTicketSummary(planId, activityStep, activity) {
+    if (!isPerformanceLikeActivity(activityStep, activity)) {
+        return undefined;
+    }
+    const aggregate = getLifecycleAggregateByPlanId(planId);
+    const ticketCount = (aggregate?.intent?.groupProfile.adults ?? 0) + (aggregate?.intent?.groupProfile.children ?? 0);
+    return {
+        venueName: activityStep.targetName,
+        mockShowTime: activityStep.startTime,
+        ticketCount: Math.max(ticketCount, 1),
+        arrivalHint: "建议开场前 20 分钟到场检票",
+    };
+}
+function buildVenueVisitSummary(planId, activityStep, activity) {
+    if (!isVenueVisitLikeActivity(activityStep, activity)) {
+        return undefined;
+    }
+    const aggregate = getLifecycleAggregateByPlanId(planId);
+    const visitorCount = (aggregate?.intent?.groupProfile.adults ?? 0) + (aggregate?.intent?.groupProfile.children ?? 0);
+    return {
+        venueName: activityStep.targetName,
+        mockEntryWindow: activityStep.startTime,
+        visitorCount: Math.max(visitorCount, 1),
+        entryHint: "建议提前 10 分钟到场核验预约信息",
+    };
+}
+function resolveKtvRoomType(partySize) {
+    if (partySize <= 2) {
+        return "小包";
+    }
+    if (partySize <= 6) {
+        return "中包";
+    }
+    return "大包";
+}
+function buildKtvBookingSummary(planId, activityStep, activity) {
+    if (!isKtvLikeActivity(activityStep, activity)) {
+        return undefined;
+    }
+    const aggregate = getLifecycleAggregateByPlanId(planId);
+    const partySize = (aggregate?.intent?.groupProfile.adults ?? 0) + (aggregate?.intent?.groupProfile.children ?? 0);
+    const safePartySize = Math.max(partySize, 1);
+    const roomType = resolveKtvRoomType(safePartySize);
+    return {
+        venueName: activityStep.targetName,
+        mockRoomWindow: `${activityStep.startTime}-${activityStep.endTime}`,
+        roomType,
+        partySizeHint: `当前 ${safePartySize} 人，适合${roomType}`,
+        arrivalHint: "建议提前 10 分钟到店确认包厢与时段",
+    };
+}
+function buildRestaurantBookingSummary(planId, mealStep, actions) {
+    const aggregate = getLifecycleAggregateByPlanId(planId);
+    const partySize = (aggregate?.intent?.groupProfile.adults ?? 0) + (aggregate?.intent?.groupProfile.children ?? 0);
+    const joinedQueue = actions.some((action) => action.actionType === "join_waitlist" && action.status === "succeeded");
+    return {
+        venueName: mealStep.targetName,
+        mockArrivalTime: mealStep.startTime,
+        partySize: Math.max(partySize, 1),
+        arrivalHint: joinedQueue
+            ? "已加入队列，建议到店前再确认当前叫号进度"
+            : "建议按预订时间前后 10-15 分钟内到店",
     };
 }
 function summarizeExecution(actions, storedPlan) {
@@ -182,6 +320,15 @@ export async function confirmPlan(planId, selectedAddOns = []) {
             selectedAddOns,
         },
     });
+    try {
+        ensurePlanApprovedForExecution(planId);
+    }
+    catch (error) {
+        if (error instanceof ExecutionGateError) {
+            logExecutionGateBlocked(error);
+        }
+        throw error;
+    }
     selectPlan(planId);
     markPlanConfirmed(planId);
     markBookingInProgress(planId);
@@ -211,10 +358,19 @@ export async function confirmPlan(planId, selectedAddOns = []) {
     const addonActions = executionState.readyToGo ? await Promise.all(addOns.map((addon) => orderAddon(planId, addon))) : [];
     actions.push(...addonActions.map((action, index) => ({
         ...action,
-        message: buildActionMessage("order_addon", action.status === "succeeded", addOns[index] ?? "addon"),
+        message: action.message || buildActionMessage("order_addon", action.status === "succeeded", addOns[index] ?? "addon"),
     })));
     actions.push(await runProviderAction("send_share", planId, stored.plan.planId, stored.plan.title, "Plan share handoff failed."));
     const finalState = summarizeExecution(actions, stored.plan);
+    const movieTicketSummary = bookAction.status === "succeeded" ? buildMovieTicketSummary(planId, activityStep, activity) : undefined;
+    const performanceTicketSummary = bookAction.status === "succeeded"
+        ? buildPerformanceTicketSummary(planId, activityStep, activity)
+        : undefined;
+    const venueVisitSummary = bookAction.status === "succeeded" ? buildVenueVisitSummary(planId, activityStep, activity) : undefined;
+    const ktvBookingSummary = bookAction.status === "succeeded" ? buildKtvBookingSummary(planId, activityStep, activity) : undefined;
+    const restaurantBookingSummary = reserveAction.status === "succeeded"
+        ? buildRestaurantBookingSummary(planId, mealStep, actions)
+        : undefined;
     const summary = executionSummarySchema.parse({
         planId,
         actions,
@@ -227,8 +383,13 @@ export async function confirmPlan(planId, selectedAddOns = []) {
         degradedExperienceNotes: finalState.degradedExperienceNotes,
         departureAdvice: finalState.departureAdvice,
         receiptSummary: buildReceiptSummary({ ...finalState, actions }),
-        outcomeMessage: buildOutcomeMessage(finalState),
+        outcomeMessage: buildOutcomeMessage({ ...finalState, actions }),
         nextSteps: buildNextSteps({ ...finalState, actions }),
+        movieTicketSummary,
+        performanceTicketSummary,
+        venueVisitSummary,
+        ktvBookingSummary,
+        restaurantBookingSummary,
     });
     saveExecution(planId, summary, {
         requestId: stored.requestId,

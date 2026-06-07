@@ -1,5 +1,6 @@
+import { inferRestaurantMealCategories } from "../agent/meal-preference.js";
 import { haversineDistanceKm, parseCoordinateQuery, roundDistanceKm } from "../lib/geo.js";
-import { mockActivities, mockActivityAvailability, mockExecutionConfigs, mockLocationAliases, mockRestaurants, mockRestaurantAvailability, } from "./mock-data.js";
+import { mockAddOnMerchants, mockActivities, mockActivityAvailability, mockExecutionConfigs, mockLocationAliases, mockRestaurants, mockRestaurantAvailability, } from "./mock-data.js";
 function matchesAnyTag(tags, candidates) {
     return !candidates.length || candidates.some((candidate) => tags.includes(candidate));
 }
@@ -18,10 +19,20 @@ function exceedsPace(durationMinutes, pacePreference) {
     }
     return false;
 }
+function isHardMobilityNeed(need) {
+    return need === "elder-friendly" || need === "accessible";
+}
 function withDistance(anchor, value) {
     return {
         ...value,
         distanceKm: roundDistanceKm(haversineDistanceKm(anchor.coordinates, value.coordinates)),
+    };
+}
+function withAddOnDistance(anchor, value) {
+    const coordinates = mockLocationAliases.find((location) => location.city === value.city && location.district === value.district)?.coordinates ?? anchor.coordinates;
+    return {
+        ...value,
+        distanceKm: roundDistanceKm(haversineDistanceKm(anchor.coordinates, coordinates)),
     };
 }
 class MockOutingProvider {
@@ -59,7 +70,7 @@ class MockOutingProvider {
             if (!matchesWeather(activity.suitableFor, query.weatherPreference)) {
                 return false;
             }
-            if (!matchesAnyTag(activity.suitableFor, query.mobilityNeeds)) {
+            if (!matchesAnyTag(activity.suitableFor, query.mobilityNeeds.filter(isHardMobilityNeed))) {
                 return false;
             }
             if (query.keywords.some((keyword) => keyword.includes("约会")) && !activity.suitableFor.includes("date-night")) {
@@ -115,7 +126,7 @@ class MockOutingProvider {
             if (!matchesBudget(restaurant.dietaryTags, query.budgetLevel)) {
                 return false;
             }
-            if (!matchesAnyTag(restaurant.dietaryTags, query.mobilityNeeds)) {
+            if (!matchesAnyTag(restaurant.dietaryTags, query.mobilityNeeds.filter(isHardMobilityNeed))) {
                 return false;
             }
             if (query.celebrationType !== "none" && !restaurant.dietaryTags.includes("celebration")) {
@@ -133,6 +144,13 @@ class MockOutingProvider {
             if (query.pacePreference === "relaxed" && restaurant.ambienceTags.includes("busy")) {
                 return false;
             }
+            if (query.mealCategories?.length) {
+                const categories = inferRestaurantMealCategories(restaurant);
+                const requested = query.mealCategories.filter((category) => category !== "unspecified");
+                if (requested.length > 0 && !requested.some((category) => categories.includes(category))) {
+                    return false;
+                }
+            }
             return true;
         })
             .sort((left, right) => left.distanceKm - right.distanceKm);
@@ -143,6 +161,13 @@ class MockOutingProvider {
     }
     async getRestaurant(restaurantId) {
         return this.restaurantCache.get(restaurantId) ?? mockRestaurants.find((restaurant) => restaurant.restaurantId === restaurantId);
+    }
+    async findAddOnMerchant(query) {
+        return mockAddOnMerchants
+            .filter((merchant) => merchant.addon === query.addon)
+            .map((merchant) => withAddOnDistance(query.anchor, merchant))
+            .sort((left, right) => left.distanceKm - right.distanceKm)
+            .find((merchant) => merchant.distanceKm <= (query.maxDistanceKm ?? 3));
     }
     async getActivityAvailability(activityId) {
         return mockActivityAvailability[activityId] ?? { available: true, queueMinutes: 0, slots: 12, holdSupported: false, holdExpiresInMinutes: 0 };

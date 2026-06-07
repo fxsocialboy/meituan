@@ -2,10 +2,12 @@ import type {
   ActivityAvailability,
   ActivityOption,
   ExecutionConfig,
+  ProviderMetadata,
   RestaurantAvailability,
   RestaurantOption,
 } from "../domain/itinerary.js";
 import type { ResolvedLocation } from "../domain/intent.js";
+import type { AddOnMerchant } from "./types.js";
 
 function withProvider<T extends ActivityOption | RestaurantOption>(
   value: Omit<T, "providerMetadata">,
@@ -210,6 +212,23 @@ export const mockActivities: ActivityOption[] = [
     backupTargetIds: ["activity_couple_art_cafe", "activity_mixed_group_teahouse"],
   }, "activity_couple_river_cruise"),
   withProvider({
+    activityId: "activity_couple_movie_cinema",
+    name: "Moonbeam Cinema",
+    type: "cinema",
+    suitableFor: ["couple", "adults", "indoor", "rainy-day", "budget-medium", "date-night"],
+    durationMinutes: 110,
+    distanceKm: 0,
+    coordinates: { lat: 39.9878, lng: 116.3182 },
+    address: "Mock 11 Plaza Cinema, Haidian",
+    city: "Beijing",
+    district: "Haidian",
+    country: "China",
+    bookingRequired: true,
+    ambienceTags: ["movie", "cinema", "romantic"],
+    ageSuitabilityTags: ["adult-focused"],
+    backupTargetIds: ["activity_couple_art_cafe", "activity_mixed_group_teahouse"],
+  }, "activity_couple_movie_cinema"),
+  withProvider({
     activityId: "activity_mixed_group_museum",
     name: "City Memory Museum",
     type: "museum",
@@ -301,7 +320,7 @@ export const mockRestaurants: RestaurantOption[] = [
     restaurantId: "restaurant_friends_bbq",
     name: "Charcoal Yard BBQ",
     cuisine: "bbq",
-    dietaryTags: ["friends", "sharing", "budget-low"],
+    dietaryTags: ["friends", "sharing", "bbq", "budget-low", "budget-medium"],
     capacityState: "full",
     queueMinutes: 45,
     distanceKm: 0,
@@ -409,6 +428,7 @@ export const mockActivityAvailability: Record<string, ActivityAvailability> = {
   activity_shared_park: { available: true, queueMinutes: 0, slots: 99, holdSupported: false, holdExpiresInMinutes: 0 },
   activity_couple_art_cafe: { available: true, queueMinutes: 0, slots: 4, holdSupported: true, holdExpiresInMinutes: 15 },
   activity_couple_river_cruise: { available: false, queueMinutes: 15, slots: 0, holdSupported: false, holdExpiresInMinutes: 0 },
+  activity_couple_movie_cinema: { available: true, queueMinutes: 0, slots: 12, holdSupported: true, holdExpiresInMinutes: 20 },
   activity_mixed_group_museum: { available: true, queueMinutes: 5, slots: 18, holdSupported: false, holdExpiresInMinutes: 0 },
   activity_mixed_group_teahouse: { available: true, queueMinutes: 0, slots: 10, holdSupported: false, holdExpiresInMinutes: 0 },
 };
@@ -436,3 +456,61 @@ export const mockExecutionConfigs: Record<string, ExecutionConfig> = {
   "order_addon:balloons": { success: true, prefix: "balloons", outcomeCode: "confirmed", retryable: false, blocksReadyToGo: false, degradesPlan: false },
   "order_addon:gift": { success: true, prefix: "gift", outcomeCode: "confirmed", retryable: false, blocksReadyToGo: false, degradesPlan: false },
 };
+
+function withAddOnProvider(
+  value: Omit<AddOnMerchant, "providerMetadata">,
+  sourceId: string,
+  sourceType: string,
+): AddOnMerchant {
+  return {
+    ...value,
+    providerMetadata: {
+      provider: "mock",
+      sourceId,
+      sourceType,
+    } satisfies ProviderMetadata,
+  };
+}
+
+export const mockAddOnMerchants: AddOnMerchant[] = [
+  withAddOnProvider({
+    addon: "flowers",
+    merchantId: "mock-florist-haidian-1",
+    name: "Bloom Corner Florist",
+    distanceKm: 0,
+    address: "Mock 18 Garden Plaza, Haidian",
+    city: "Beijing",
+    district: "Haidian",
+    country: "China",
+  }, "mock-florist-haidian-1", "florist"),
+  withAddOnProvider({
+    addon: "cake",
+    merchantId: "mock-cake-haidian-1",
+    name: "Sweet Day Cake Studio",
+    distanceKm: 0,
+    address: "Mock 6 Olive Terrace, Haidian",
+    city: "Beijing",
+    district: "Haidian",
+    country: "China",
+  }, "mock-cake-haidian-1", "cake_shop"),
+  withAddOnProvider({
+    addon: "flowers",
+    merchantId: "mock-florist-chaoyang-1",
+    name: "West Lane Flowers",
+    distanceKm: 0,
+    address: "Mock Lane 8, Chaoyang",
+    city: "Beijing",
+    district: "Chaoyang",
+    country: "China",
+  }, "mock-florist-chaoyang-1", "florist"),
+  withAddOnProvider({
+    addon: "cake",
+    merchantId: "mock-cake-chaoyang-1",
+    name: "Velvet Slice Patisserie",
+    distanceKm: 0,
+    address: "Mock Art Lane, Chaoyang",
+    city: "Beijing",
+    district: "Chaoyang",
+    country: "China",
+  }, "mock-cake-chaoyang-1", "cake_shop"),
+];

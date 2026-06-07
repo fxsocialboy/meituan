@@ -3,13 +3,16 @@ import type {
   ActivityAvailability,
   ActivityOption,
   ExecutionConfig,
+  ProviderMetadata,
   RestaurantAvailability,
   RestaurantOption,
 } from "../domain/itinerary.js";
+import { inferActivityDurationMinutes } from "../agent/activity-duration.js";
+import { inferRestaurantMealCategories, isQuickSipVenue } from "../agent/meal-preference.js";
 import { getVenueProviderConfig } from "../config/env.js";
 import { fetchJson } from "../lib/http.js";
 import { formatLngLat, haversineDistanceKm, roundDistanceKm } from "../lib/geo.js";
-import type { ActivityQuery, LocationResolutionQuery, OutingProvider, RestaurantQuery } from "./types.js";
+import type { ActivityQuery, AddOnMerchant, AddOnMerchantQuery, LocationResolutionQuery, OutingProvider, RestaurantQuery } from "./types.js";
 
 type NominatimResult = {
   display_name?: string;
@@ -87,13 +90,22 @@ function buildRestaurantTags(tags: Record<string, string>): string[] {
   const base = ["family-friendly", "friends", "mixed-group-friendly", "couple-friendly", "budget-medium"];
   const joined = `${tags.amenity ?? ""} ${tags.cuisine ?? ""} ${tags.name ?? ""}`.toLowerCase();
   if (/(cafe|coffee|tea)/u.test(joined)) {
-    base.push("dieting-friendly", "date-night", "quiet", "indoor-friendly");
+    base.push("dieting-friendly", "date-night", "quiet", "indoor-friendly", "coffee");
   }
   if (/(restaurant|bistro|french|italian|mediterranean)/u.test(joined)) {
     base.push("celebration", "date-night", "indoor-friendly");
   }
   if (/(fast_food|food_court)/u.test(joined)) {
-    base.push("budget-low", "quick-meal", "indoor-friendly");
+    base.push("budget-low", "quick-meal", "indoor-friendly", "snack");
+  }
+  if (/(bbq|barbecue|grill)/u.test(joined)) {
+    base.push("bbq");
+  }
+  if (/(hotpot)/u.test(joined)) {
+    base.push("hotpot");
+  }
+  if (/(dessert|bakery|cake)/u.test(joined)) {
+    base.push("dessert");
   }
   if (/(mall|hotel|accessible)/u.test(joined)) {
     base.push("accessible", "elder-friendly", "stroller-friendly", "indoor-friendly");
@@ -133,6 +145,8 @@ function scoreActivity(query: ActivityQuery, activity: ActivityOption): number {
 
 function scoreRestaurant(query: RestaurantQuery, restaurant: RestaurantOption): number {
   let score = 100 - restaurant.distanceKm * 8 - restaurant.queueMinutes;
+  const mealCategories = inferRestaurantMealCategories(restaurant);
+  const requestedCategories = (query.mealCategories ?? []).filter((category) => category !== "unspecified");
 
   if (query.groupType === "family" && restaurant.dietaryTags.includes("family-friendly")) {
     score += 14;
@@ -161,6 +175,15 @@ function scoreRestaurant(query: RestaurantQuery, restaurant: RestaurantOption): 
   if (query.pacePreference === "relaxed" && restaurant.dietaryTags.includes("quiet")) {
     score += 6;
   }
+
+  if (requestedCategories.length > 0) {
+    score += requestedCategories.some((category) => mealCategories.includes(category)) ? 24 : -36;
+  }
+
+  if (requestedCategories.some((category) => ["bbq", "hotpot", "western", "chinese", "japanese", "korean", "seafood", "buffet"].includes(category))) {
+    score += isQuickSipVenue(restaurant) ? -28 : 10;
+  }
+
   return score;
 }
 
@@ -260,7 +283,13 @@ export class GlobalFallbackOutingProvider implements OutingProvider {
         name,
         type: guessActivityType(tags),
         suitableFor: buildActivityTags(tags),
-        durationMinutes: tags.leisure === "park" ? 75 : 90,
+        durationMinutes: inferActivityDurationMinutes({
+          name,
+          type: guessActivityType(tags),
+          tags: buildActivityTags(tags),
+          ambienceTags: [tags.tourism, tags.leisure, tags.amenity].filter(Boolean) as string[],
+          sourceText: `${tags.tourism ?? ""} ${tags.leisure ?? ""} ${tags.amenity ?? ""} ${tags.name ?? ""}`,
+        }),
         distanceKm: roundDistanceKm(haversineDistanceKm(query.anchor.coordinates, point)),
         coordinates: point,
         address: tags["addr:street"] ?? query.anchor.displayName,
@@ -362,6 +391,63 @@ export class GlobalFallbackOutingProvider implements OutingProvider {
 
   async getRestaurant(restaurantId: string): Promise<RestaurantOption | undefined> {
     return this.restaurantCache.get(restaurantId);
+  }
+
+  async findAddOnMerchant(query: AddOnMerchantQuery): Promise<AddOnMerchant | undefined> {
+    const config = getVenueProviderConfig();
+    const radiusMeters = Math.round((query.maxDistanceKm ?? 3) * 1000);
+    const clauses = query.addon === "flowers"
+      ? [
+          'node["shop"="florist"](around:{{radius}},{{lat}},{{lng}});',
+          'way["shop"="florist"](around:{{radius}},{{lat}},{{lng}});',
+          'relation["shop"="florist"](around:{{radius}},{{lat}},{{lng}});',
+        ]
+      : [
+          'node["shop"~"bakery|pastry"](around:{{radius}},{{lat}},{{lng}});',
+          'way["shop"~"bakery|pastry"](around:{{radius}},{{lat}},{{lng}});',
+          'relation["shop"~"bakery|pastry"](around:{{radius}},{{lat}},{{lng}});',
+          'node["amenity"="cafe"]["cuisine"~"cake|dessert"](around:{{radius}},{{lat}},{{lng}});',
+          'way["amenity"="cafe"]["cuisine"~"cake|dessert"](around:{{radius}},{{lat}},{{lng}});',
+          'relation["amenity"="cafe"]["cuisine"~"cake|dessert"](around:{{radius}},{{lat}},{{lng}});',
+        ];
+
+    const response = await fetchJson(config.overpassBaseUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": "outing-plan-exec/0.1",
+      },
+      body: new URLSearchParams({
+        data: buildOverpassQuery(query.anchor, radiusMeters, clauses),
+      }).toString(),
+      timeoutMs: 20000,
+    }).catch(() => ({ elements: [] }));
+
+    const elements = Array.isArray((response as { elements?: unknown[] }).elements)
+      ? ((response as { elements: OverpassElement[] }).elements)
+      : [];
+    const candidate = elements.find((element) => getPoint(element) && element.tags?.name);
+    if (!candidate) {
+      return undefined;
+    }
+
+    const point = getPoint(candidate)!;
+    const tags = candidate.tags ?? {};
+    return {
+      addon: query.addon,
+      merchantId: `osm-addon-${candidate.type}-${candidate.id}`,
+      name: tags.name!,
+      distanceKm: roundDistanceKm(haversineDistanceKm(query.anchor.coordinates, point)),
+      address: tags["addr:street"] ?? query.anchor.displayName,
+      city: query.anchor.city,
+      district: query.anchor.district,
+      country: query.anchor.country,
+      providerMetadata: {
+        provider: "overpass",
+        sourceId: `addon-${candidate.type}-${candidate.id}`,
+        sourceType: tags.shop ?? tags.amenity ?? (query.addon === "flowers" ? "florist" : "cake_shop"),
+      } satisfies ProviderMetadata,
+    };
   }
 
   async getActivityAvailability(activityId: string): Promise<ActivityAvailability | undefined> {

@@ -2,6 +2,8 @@ import { z } from "zod";
 import { executionSummarySchema } from "./execution.js";
 import { parsedIntentSchema } from "./intent.js";
 import { planCandidateSchema } from "./itinerary.js";
+import { planJudgementSchema } from "./plan-judgement.js";
+import { planningCycleRecordSchema } from "./planning-cycle.js";
 export const lifecycleStateSchema = z.enum([
     "received",
     "planned",
@@ -86,6 +88,8 @@ export const requestLifecycleAggregateSchema = z.object({
     intent: parsedIntentSchema.optional(),
     lifecycleState: lifecycleStateSchema,
     plans: z.array(planCandidateSchema).default([]),
+    planJudgements: z.array(planJudgementSchema).default([]),
+    planningCycle: planningCycleRecordSchema.optional(),
     selectedPlanId: z.string().optional(),
     confirmedPlanId: z.string().optional(),
     confirmedAt: z.string().optional(),

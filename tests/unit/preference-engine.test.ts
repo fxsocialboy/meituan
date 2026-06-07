@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { applyPreferenceDefaults, buildPreferencePromptBlock, buildPreferenceSummary } from "../../src/agent/preference-engine.js";
 import { parsedIntentSchema } from "../../src/domain/intent.js";
-import { requestLifecycleAggregateSchema } from "../../src/domain/lifecycle.js";
+import { type PreferenceSummary, requestLifecycleAggregateSchema } from "../../src/domain/lifecycle.js";
 
 const intent = parsedIntentSchema.parse({
   request: {
@@ -111,5 +111,26 @@ describe("preference engine", () => {
     expect(effectiveIntent.request.weatherPreference).toBe("flexible");
     expect(promptBlock).toContain("preferred add-ons: gift");
     expect(promptBlock).toContain("positive signals: quiet_dinner, prefer_quiet_dinner");
+  });
+
+  it("does not inject stroller-friendly from history unless the new request explicitly asks for it", () => {
+    const summary: PreferenceSummary = {
+      preferredActivityTypes: [],
+      preferredCuisines: [],
+      avoidedActivityTypes: [],
+      avoidedCuisines: [],
+      preferredAddOns: [],
+      dislikedAddOns: [],
+      preferredBudgetLevel: undefined,
+      preferredWeatherPreference: undefined,
+      mobilityDefaults: ["stroller-friendly"],
+      queueTolerance: "medium" as const,
+      positiveSignals: [],
+      negativeSignals: [],
+    };
+
+    const effectiveIntent = applyPreferenceDefaults(intent, summary);
+
+    expect(effectiveIntent.request.mobilityNeeds).toEqual([]);
   });
 });

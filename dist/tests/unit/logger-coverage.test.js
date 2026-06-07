@@ -10,6 +10,7 @@ import { recordFeedback, trackTripEvent } from "../../src/agent/lifecycle-servic
 import { callLlm } from "../../src/agent/llm-client.js";
 import { generatePlans } from "../../src/agent/planner.js";
 import { parsedIntentSchema } from "../../src/domain/intent.js";
+import { persistPlanningReview } from "../helpers/planning-review.js";
 const mockedCallLlm = vi.mocked(callLlm);
 const storeSuffix = process.env.VITEST_WORKER_ID ? `-${process.env.VITEST_WORKER_ID}` : "";
 const storePath = resolve(process.cwd(), ".claude", "tmp", `outing-plan-store${storeSuffix}.json`);
@@ -137,6 +138,11 @@ describe("logging coverage", () => {
             ],
         });
         const [plan] = await generatePlans(friendsIntent);
+        persistPlanningReview({
+            requestId: friendsIntent.request.requestId,
+            approvedPlanId: plan.planId,
+            candidatePlanIds: [plan.planId],
+        });
         await confirmPlan(plan.planId, ["cake"]);
         trackTripEvent(friendsIntent.request.requestId, "completed", "great outing");
         recordFeedback(friendsIntent.request.requestId, {

@@ -19,5 +19,6 @@ export async function searchRestaurants(intent) {
         queueTolerance: intent.request.queueTolerance,
         mustEndBy: intent.request.preferredStartTime,
         pacePreference: intent.groupProfile.children > 0 ? "relaxed" : "balanced",
+        mealCategories: intent.request.mealCategories,
     });
 }

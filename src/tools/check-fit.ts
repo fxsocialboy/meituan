@@ -1,5 +1,11 @@
 import { type ParsedIntent } from "../domain/intent.js";
 import { type ActivityOption, type RestaurantOption } from "../domain/itinerary.js";
+import {
+  getRequestedMealCategories,
+  isQuickSipVenue,
+  restaurantMatchesRequestedMeals,
+  wantsSubstantiveMeal,
+} from "../agent/meal-preference.js";
 
 export type FitCheckResult = {
   passed: boolean;
@@ -12,6 +18,10 @@ function activityHasTag(activity: ActivityOption, tag: string): boolean {
 
 function restaurantHasTag(restaurant: RestaurantOption, tag: string): boolean {
   return restaurant.dietaryTags.includes(tag);
+}
+
+function isHardMobilityNeed(need: string): boolean {
+  return need === "elder-friendly" || need === "accessible";
 }
 
 export function checkActivityFit(intent: ParsedIntent, activity: ActivityOption): FitCheckResult {
@@ -44,7 +54,7 @@ export function checkActivityFit(intent: ParsedIntent, activity: ActivityOption)
   }
 
   for (const need of intent.request.mobilityNeeds) {
-    if (!activityHasTag(activity, need)) {
+    if (isHardMobilityNeed(need) && !activityHasTag(activity, need)) {
       return { passed: false, reasons: [`activity does not support ${need}`] };
     }
   }
@@ -80,6 +90,13 @@ export function checkActivityFit(intent: ParsedIntent, activity: ActivityOption)
     reasons.push(
       youngestChild !== undefined && youngestChild <= 5 ? `comfortable for a ${youngestChild}-year-old child` : "family-friendly pacing for kids",
     );
+    if (intent.request.mobilityNeeds.includes("stroller-friendly")) {
+      reasons.push(
+        activityHasTag(activity, "stroller-friendly")
+          ? "stroller access is supported"
+          : "stroller access is not fully confirmed",
+      );
+    }
   }
 
   if (intent.groupProfile.groupType === "friends") {
@@ -111,6 +128,7 @@ export function checkRestaurantFit(intent: ParsedIntent, restaurant: RestaurantO
   const reasons: string[] = [];
   const groupSize = intent.groupProfile.adults + intent.groupProfile.children;
   const youngestChild = intent.groupProfile.childAges.length ? Math.min(...intent.groupProfile.childAges) : undefined;
+  const requestedMealCategories = getRequestedMealCategories(intent);
 
   if (!intent.request.location) {
     return { passed: false, reasons: ["location must be resolved before checking nearby restaurant fit"] };
@@ -144,8 +162,12 @@ export function checkRestaurantFit(intent: ParsedIntent, restaurant: RestaurantO
     return { passed: false, reasons: ["restaurant does not fit the budget"] };
   }
 
+  if (requestedMealCategories.length > 0 && !restaurantMatchesRequestedMeals(intent, restaurant)) {
+    return { passed: false, reasons: ["restaurant does not match the requested meal style"] };
+  }
+
   for (const need of intent.request.mobilityNeeds) {
-    if (!restaurantHasTag(restaurant, need)) {
+    if (isHardMobilityNeed(need) && !restaurantHasTag(restaurant, need)) {
       return { passed: false, reasons: [`restaurant does not support ${need}`] };
     }
   }
@@ -178,8 +200,19 @@ export function checkRestaurantFit(intent: ParsedIntent, restaurant: RestaurantO
     return { passed: false, reasons: ["restaurant queue is too long for a young child"] };
   }
 
+  if (wantsSubstantiveMeal(intent) && isQuickSipVenue(restaurant)) {
+    return { passed: false, reasons: ["restaurant is too light for the requested main meal"] };
+  }
+
   if (intent.groupProfile.groupType === "family") {
     reasons.push(youngestChild !== undefined ? `easy to handle with a ${youngestChild}-year-old child` : "family-friendly seating and pacing");
+    if (intent.request.mobilityNeeds.includes("stroller-friendly")) {
+      reasons.push(
+        restaurantHasTag(restaurant, "stroller-friendly")
+          ? "stroller access is supported"
+          : "stroller access is not fully confirmed",
+      );
+    }
   }
 
   if (intent.groupProfile.groupType === "couple") {
@@ -196,6 +229,14 @@ export function checkRestaurantFit(intent: ParsedIntent, restaurant: RestaurantO
 
   if (restaurant.queueMinutes <= 10) {
     reasons.push("low-friction arrival with short queue pressure");
+  }
+
+  if (requestedMealCategories.length > 0) {
+    reasons.push(`matches requested meal style: ${requestedMealCategories.join(", ")}`);
+  }
+
+  if (wantsSubstantiveMeal(intent) && !isQuickSipVenue(restaurant)) {
+    reasons.push("supports a substantive sit-down meal");
   }
 
   reasons.push(`${restaurant.cuisine} option matches the group`);

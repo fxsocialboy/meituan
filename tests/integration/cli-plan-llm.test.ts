@@ -9,6 +9,7 @@ import { getLifecycleStatusByRequestId, recordFeedback, trackTripEvent } from ".
 import { generatePlans } from "../../src/agent/planner.js";
 import { callLlm } from "../../src/agent/llm-client.js";
 import { parsedIntentSchema } from "../../src/domain/intent.js";
+import { persistPlanningReview } from "../helpers/planning-review.js";
 
 const mockedCallLlm = vi.mocked(callLlm);
 
@@ -122,6 +123,11 @@ describe("plan to confirm integration", () => {
 
     const reserveHeavyPlan = plans.find((plan) => plan.title === "展览 + 聚餐");
     expect(reserveHeavyPlan).toBeDefined();
+    persistPlanningReview({
+      requestId: friendsIntent.request.requestId,
+      approvedPlanId: reserveHeavyPlan!.planId,
+      candidatePlanIds: plans.map((plan) => plan.planId),
+    });
 
     const summary = await confirmPlan(reserveHeavyPlan!.planId, ["cake", "flowers"]);
     expect(summary.selectedAddOns).toEqual(["cake", "flowers"]);

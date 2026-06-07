@@ -7,6 +7,14 @@ function pushUnique(values: string[], value: string | undefined) {
   }
 }
 
+function keepMobilityDefaultForCurrentRequest(rawText: string, need: string): boolean {
+  if (need !== "stroller-friendly") {
+    return true;
+  }
+
+  return /婴儿车|推车|童车|stroller|pram|buggy/iu.test(rawText);
+}
+
 function summarizeQueueTolerance(history: RequestLifecycleAggregate[]): PreferenceSummary["queueTolerance"] {
   const negativeQueueSignals = history.flatMap((aggregate) => aggregate.feedback?.normalizedSignals ?? []).filter((signal) => signal.includes("queue"));
 
@@ -117,6 +125,8 @@ export function applyPreferenceDefaults(intent: ParsedIntent, preferenceSummary:
     return intent;
   }
 
+  const mobilityDefaults = preferenceSummary.mobilityDefaults.filter((need) => keepMobilityDefaultForCurrentRequest(intent.request.rawText, need));
+
   return {
     ...intent,
     request: {
@@ -129,7 +139,7 @@ export function applyPreferenceDefaults(intent: ParsedIntent, preferenceSummary:
         intent.request.budgetLevel === "medium"
           ? preferenceSummary.preferredBudgetLevel ?? intent.request.budgetLevel
           : intent.request.budgetLevel,
-      mobilityNeeds: intent.request.mobilityNeeds.length > 0 ? intent.request.mobilityNeeds : preferenceSummary.mobilityDefaults,
+      mobilityNeeds: intent.request.mobilityNeeds.length > 0 ? intent.request.mobilityNeeds : mobilityDefaults,
     },
     optionalAddOns:
       intent.optionalAddOns.length > 0
