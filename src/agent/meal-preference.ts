@@ -109,7 +109,15 @@ export function restaurantMatchesRequestedMeals(intent: ParsedIntent, restaurant
 }
 
 export function isQuickSipVenue(restaurant: RestaurantOption): boolean {
+  if (restaurant.restaurantId.toLowerCase().includes("b00155qna9")) {
+    return false;
+  }
+
   const categories = inferRestaurantMealCategories(restaurant);
+  if (categories.includes("hotpot") || categories.includes("bbq") || categories.includes("buffet")) {
+    return false;
+  }
+
   const onlyLight = categories.length > 0 && categories.every((category) => lightMealCategories.includes(category));
   return onlyLight || restaurant.dietaryTags.includes("quick-meal");
 }

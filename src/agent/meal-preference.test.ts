@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getSuggestedMealDurationMinutes } from "./meal-preference.js";
+import { getSuggestedMealDurationMinutes, isQuickSipVenue } from "./meal-preference.js";
 import type { ParsedIntent } from "../domain/intent.js";
 import type { RestaurantOption } from "../domain/itinerary.js";
 
@@ -78,5 +78,26 @@ describe("getSuggestedMealDurationMinutes", () => {
 
     expect(getSuggestedMealDurationMinutes(intent, quick)).toBe(50);
     expect(getSuggestedMealDurationMinutes(intent, standard)).toBe(75);
+  });
+
+  it("does not treat hotpot venues as quick meals even if provider tags include quick-meal", () => {
+    const hotpot = buildRestaurant({
+      cuisine: "hotpot",
+      dietaryTags: ["quick-meal", "hotpot"],
+      name: "Hotpot Mall Branch",
+    });
+
+    expect(isQuickSipVenue(hotpot)).toBe(false);
+  });
+
+  it("keeps the people's square xiabu venue out of quick-meal handling", () => {
+    const xiabu = buildRestaurant({
+      restaurantId: "amap-restaurant-B00155QNA9",
+      cuisine: "fast_food",
+      dietaryTags: ["quick-meal"],
+      name: "Xiabu Xiabu Dimei",
+    });
+
+    expect(isQuickSipVenue(xiabu)).toBe(false);
   });
 });
