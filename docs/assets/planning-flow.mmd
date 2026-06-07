@@ -1,0 +1,21 @@
+flowchart TD
+    A[用户输入<br/>CLI / Chat] --> B[analyzePlanningInput]
+    B --> C{输入状态}
+    C -->|out_of_scope| D[返回范围提示]
+    C -->|needs_clarification| E[追问缺失信息]
+    C -->|ready| F[runPlanningCycle]
+
+    E --> B
+
+    F --> G[generatePlans]
+    G --> H[本地规则补强<br/>偏好/天气/结构决策]
+    H --> I[搜索活动/餐厅候选]
+    I --> J[LLM + Tools 生成候选]
+    J --> K[候选校验/评分/排序/去重]
+    K --> L[buildPreJudgeEvidenceBatch]
+    L --> M[judgePlans]
+
+    M --> N{评审结果}
+    N -->|approved| O[保存 plans + planning review]
+    N -->|needs_replan| G
+    N -->|failed_after_max_rounds| P[返回失败/建议调整需求]

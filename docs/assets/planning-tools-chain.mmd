@@ -1,0 +1,19 @@
+flowchart LR
+    A[ParsedIntent] --> B[Planner]
+    B --> C[搜索类工具]
+    C --> C1[search_activities]
+    C --> C2[search_restaurants]
+
+    B --> D[校验类工具]
+    D --> D1[check_activity_fit]
+    D --> D2[check_restaurant_fit]
+    D --> D3[check_activity_availability]
+    D --> D4[check_restaurant_availability]
+    D --> D5[check_queue]
+
+    C --> E[候选池]
+    D --> E
+    E --> F[LLM Planning Agent]
+    F --> G[结构化候选方案]
+    G --> H[本地校验/评分/排序]
+    H --> I[Judge / Replan]
